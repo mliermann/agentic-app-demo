@@ -1,0 +1,35 @@
+{
+  "id": "dwarf",
+  "name": "Dwarf",
+  "source": "BFRPG Core SRD",
+  "description": "Stout, hardy miners and smiths of the deep halls, renowned for their stubborn resilience against magic and poison.",
+  "ability_min": {"CON": 9},
+  "ability_max": {"CHA": 17},
+  "max_hit_die": 8,
+  "allowed_classes": ["cleric", "fighter", "thief"],
+  "xp_bonus_pct": 0,
+  "base_languages": ["Common", "Dwarvish"],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 4,
+    "magic_wands": 4,
+    "paralysis_petrify": 4,
+    "dragon_breath": 3,
+    "spells": 4
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "no_large_weapons",
+  "traits": [
+    "Darkvision: 60 feet range.",
+    "Stonecraft: Detect new construction, shifting walls, slanting passages, and traps (1–2 on d6 when searching).",
+    "Weapon Limit: Cannot use two-handed weapons or large weapons over 4 ft (longbows, two-handed swords, polearms).",
+    "Hardy Saves: +4 vs Death Ray/Poison, Wands, Paralysis/Petrify, Spells; +3 vs Dragon Breath."
+  ],
+  "typical_height": "4'0\" – 4'6\"",
+  "typical_weight": "130 – 170 lbs",
+  "typical_age": "40 – 90 years"
+}

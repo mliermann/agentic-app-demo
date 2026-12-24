@@ -1,0 +1,21 @@
+Basic Fantasy Folio ({{ .Chart.AppVersion }}) deployed!
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Replicas: {{ .Values.replicaCount }} (per-pod JSON ConfigMaps: {{ .Values.configMap.perPodIsolated }})
+Storage backend: {{ .Values.persistence.backend }} (PVC: {{ if .Values.persistence.enabled }}{{ include "bfrpg-folio.pvcName" . }}{{ else }}disabled{{ end }})
+
+1. Access the application:
+{{- if .Values.ingress.enabled }}
+{{- range $host := .Values.ingress.hosts }}
+  {{- range .paths }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
+  {{- end }}
+{{- end }}
+{{- else }}
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "bfrpg-folio.fullname" . }} 3000:{{ .Values.service.port }}
+  Then open http://127.0.0.1:3000
+{{- end }}
+
+2. Run Helm tests (verifies health, metrics, APIs, persistent rosters, and concurrent requests):
+  helm test {{ .Release.Name }} --namespace {{ .Release.Namespace }}

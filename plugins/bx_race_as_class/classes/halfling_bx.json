@@ -1,0 +1,41 @@
+{
+  "id": "halfling_bx",
+  "name": "Halfling (B/X)",
+  "role": "fighter",
+  "source": "Plugin: B/X Race-as-Class",
+  "description": "Classic B/X D&D demihuman race-as-class excelling at missile combat, stealth in woods and stone shadows, defense against giants, and saving throws (maximum Level 8).",
+  "hit_die": 6,
+  "hp_after_9": 0,
+  "max_level": 8,
+  "ignore_race_hd_cap": true,
+  "ignore_racial_save_bonuses": true,
+  "allowed_races": ["halfling"],
+  "prime_requisites": ["DEX", "STR"],
+  "ability_min": {"CON": 9, "DEX": 9},
+  "armor_allowed": ["none", "leather", "metal"],
+  "shield_allowed": true,
+  "weapon_restriction": "none",
+  "turn_undead": false,
+  "spellcaster": null,
+  "magic_item_profile": "fighter",
+  "features": [
+    "B/X Level Limit: Maximum Level 8.",
+    "Arms & Armor: Uses halfling-sized armor/weapons (cannot wield large/two-handed weapons or longbows).",
+    "Missile Accuracy: +1 bonus to attack rolls with all missile weapons.",
+    "Small-Folk Defense: +2 bonus to Armor Class against creatures larger than human-sized.",
+    "Hiding: 90% chance to hide motionless in woods/undergrowth; 2-in-6 chance in shadows/dungeons.",
+    "Listen at Doors: 2-in-6 chance to hear noises behind doors.",
+    "Quick Initiative: +1 to individual initiative rolls (when used).",
+    "Superior B/X Saves: Built into class table (already includes halfling luck)."
+  ],
+  "levels": {
+    "1": {"xp": 0, "attack_bonus": 1, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 10, "dragon_breath": 13, "spells": 12}, "spells_l1": 0},
+    "2": {"xp": 2000, "attack_bonus": 2, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 10, "dragon_breath": 13, "spells": 12}, "spells_l1": 0},
+    "3": {"xp": 4000, "attack_bonus": 2, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 10, "dragon_breath": 13, "spells": 12}, "spells_l1": 0},
+    "4": {"xp": 8000, "attack_bonus": 3, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 8, "dragon_breath": 10, "spells": 10}, "spells_l1": 0},
+    "5": {"xp": 16000, "attack_bonus": 4, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 8, "dragon_breath": 10, "spells": 10}, "spells_l1": 0},
+    "6": {"xp": 32000, "attack_bonus": 4, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 8, "dragon_breath": 10, "spells": 10}, "spells_l1": 0},
+    "7": {"xp": 64000, "attack_bonus": 5, "saves": {"death_ray_poison": 4, "magic_wands": 5, "paralysis_petrify": 6, "dragon_breath": 7, "spells": 8}, "spells_l1": 0},
+    "8": {"xp": 120000, "attack_bonus": 6, "saves": {"death_ray_poison": 4, "magic_wands": 5, "paralysis_petrify": 6, "dragon_breath": 7, "spells": 8}, "spells_l1": 0}
+  }
+}

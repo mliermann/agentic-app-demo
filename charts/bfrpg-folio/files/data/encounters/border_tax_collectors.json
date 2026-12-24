@@ -1,0 +1,78 @@
+{
+  "id": "border_tax_collectors",
+  "name": "Border Tax Collectors",
+  "category": "human",
+  "weight": 6,
+  "terrains": [
+    "road",
+    "clear",
+    "settlement"
+  ],
+  "summary": "A stern magistrate and armed bailiffs levying duties on wagons and foreign adventurers.",
+  "alignment_weights": {
+    "Lawful": 70,
+    "Neutral": 25,
+    "Chaotic": 5
+  },
+  "reaction_mod": 0,
+  "scale_tiers": {
+    "small": {
+      "group_dice": "1d3+2",
+      "label": "Reeve & Bailiffs"
+    },
+    "standard": {
+      "group_dice": "1d6+4",
+      "label": "Tax Escort"
+    },
+    "large": {
+      "group_dice": "2d6+6",
+      "label": "Treasury Train"
+    }
+  },
+  "base_units": [
+    {
+      "role": "Armed Bailiff",
+      "count_expr": "remaining",
+      "ac": 14,
+      "ac_desc": 5,
+      "hd": "1",
+      "hp_avg": 5,
+      "attack": "+1 (Halberd 1d10 or Club 1d4)",
+      "move": "30' (10')",
+      "morale": 8,
+      "save_as": "F1",
+      "xp": 25,
+      "equipment": "Studded leather, surcoat, halberd, wax stamp box"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Magistrate / Reeve",
+      "class_id": "fighter",
+      "min_group_size": 1,
+      "level_range": [
+        1,
+        3
+      ],
+      "count_dice": "1",
+      "morale": 8,
+      "role_note": "Reads out royal writs and inspects cargo for untaxed silver."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "1 locked iron strongbox mounted on a two-wheeled cart"
+  ],
+  "activities": [
+    "Setting up a folding desk across the road to weigh coin pouches."
+  ],
+  "motives": [
+    "Collecting overdue road levies before dusk."
+  ],
+  "hooks": [
+    "Offers to waive the toll if the party delivers a warrant to the next village."
+  ],
+  "treasure_notes": [
+    "Strongbox contains 3d10 gp and 4d10 sp in stamped silver."
+  ],
+  "source": "Custom JSON: data/encounters/border_tax_collectors.json"
+}

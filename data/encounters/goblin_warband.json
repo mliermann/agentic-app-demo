@@ -1,0 +1,85 @@
+{
+  "id": "goblin_warband",
+  "name": "Goblin Warband",
+  "category": "humanoid",
+  "weight": 12,
+  "terrains": ["forest", "hills", "mountains", "borderlands", "dungeon", "swamp"],
+  "summary": "Shrill, opportunistic tunnel-dwellers favoring ambush, traps, slings, and overwhelming numbers.",
+  "alignment_weights": {"Lawful": 0, "Neutral": 10, "Chaotic": 90},
+  "reaction_mod": -2,
+  "scale_tiers": {
+    "small": {"group_dice": "2d4", "label": "Sneak Party"},
+    "standard": {"group_dice": "3d6+4", "label": "Goblin Warband"},
+    "large": {"group_dice": "6d10", "label": "Full Warren Levy"}
+  },
+  "base_units": [
+    {
+      "role": "Goblin Skirmisher",
+      "count_expr": "remaining",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1-1",
+      "hp_avg": 3,
+      "attack": "+0 (Short Sword 1d6 or Spear 1d6)",
+      "move": "20' (10')",
+      "morale": 7,
+      "save_as": "NM",
+      "xp": 10,
+      "equipment": "Patched leather armor, wooden shield, rusty blade, soot cloak"
+    },
+    {
+      "role": "Goblin Slinger",
+      "count_expr": "30%",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1-1",
+      "hp_avg": 3,
+      "attack": "+0 (Sling 1d4 or Shortbow 1d6)",
+      "move": "20' (10')",
+      "morale": 7,
+      "save_as": "NM",
+      "xp": 10,
+      "equipment": "Leather jerkin, sling with smooth stones, ragged hood"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Goblin King / Boss",
+      "min_group_size": 1,
+      "ac": 15,
+      "ac_desc": 4,
+      "hd": "3",
+      "hp_avg": 13,
+      "attack": "+3 (Short Sword 1d6+1)",
+      "move": "20' (10')",
+      "morale": 9,
+      "xp": 145,
+      "equipment": "Stolen chain shirt, tin crown, silver dagger, wolf-pelt cape",
+      "role_note": "Commands from behind the line (raises goblin morale from 7 to 9)."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "1d4 mangy dire wolves kept on frayed iron chains (large bands may ride them)"
+  ],
+  "activities": [
+    "Setting crude tripwires and noisemaker bells across a forest hollow.",
+    "Scrabbling frantically to shove shiny junk into burlap sacks.",
+    "Taunting a trapped badger or hound from up in the low branches.",
+    "Hiding inside a hollow culvert watching for lone horses or unguarded packs."
+  ],
+  "motives": [
+    "Stealing food, livestock, lanterns, and shiny copper trinkets.",
+    "Fleeing a hobgoblin or bugbear warband that seized their lower caves.",
+    "Testing the defenses of a nearby farm or tollhouse."
+  ],
+  "hooks": [
+    "Offers to betray a bigger monster's secret back door to save its own skin.",
+    "Hates dwarves intensely and suffers -1 to attack rolls in bright sunlight.",
+    "Clutches a stolen glass spyglass or map case pulled from a vanished courier."
+  ],
+  "treasure_notes": [
+    "Pocket junk: 1d6 sp, 2d6 cp, bent forks, teeth, and 1d4 stolen brass buttons per goblin.",
+    "Chief's pouch: 2d6 gp, a shiny garnet (25 gp), and a stolen ring of iron keys."
+  ],
+  "source": "Core: B/X & OSE Classic Stats (AC 6 [13], HD 1-1, ML 7/9)"
+}

@@ -1,0 +1,65 @@
+{
+  "id": "bugbear_band",
+  "name": "Bugbear Band",
+  "category": "humanoid",
+  "weight": 7,
+  "terrains": ["forest", "hills", "mountains", "borderlands", "dungeon"],
+  "summary": "Massive, shaggy goblinoids that move with eerie stealth despite their hulking bulk.",
+  "alignment_weights": {"Lawful": 0, "Neutral": 10, "Chaotic": 90},
+  "reaction_mod": -2,
+  "scale_tiers": {
+    "small": {"group_dice": "1d4", "label": "Stalking Pair / Pack"},
+    "standard": {"group_dice": "2d4", "label": "Ambush Band"},
+    "large": {"group_dice": "5d4", "label": "War-Den Band"}
+  },
+  "base_units": [
+    {
+      "role": "Bugbear Marauder",
+      "count_expr": "remaining",
+      "ac": 14,
+      "ac_desc": 5,
+      "hd": "3+1",
+      "hp_avg": 14,
+      "attack": "+3 (Morningstar 1d8+1 or Spear 1d6+1)",
+      "move": "30' (10')",
+      "morale": 9,
+      "save_as": "F3",
+      "xp": 145,
+      "equipment": "Studded leather, hide shield, heavy club or morningstar"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Bugbear Brute-Chief",
+      "min_group_size": 5,
+      "ac": 16,
+      "ac_desc": 3,
+      "hd": "4+1",
+      "hp_avg": 20,
+      "attack": "+4 (Great Club 1d10+2)",
+      "move": "30' (10')",
+      "morale": 10,
+      "xp": 280,
+      "equipment": "Pilfered chain shirt, brass arm-bands, skull necklace",
+      "role_note": "Surprises opponents on 1–3 on d6 (classic B/X ambush stealth)."
+    }
+  ],
+  "mounts_and_vehicles": [],
+  "activities": [
+    "Waiting motionless in deep shadow beside a bottleneck or ravine.",
+    "Bullying a frightened goblin captive into pointing toward a merchant trail.",
+    "Silently skinning a deer behind thick brambles."
+  ],
+  "motives": [
+    "Ambushing careless travelers to seize fresh weapons and shiny coin.",
+    "Enforcing tribute over weaker orc and goblin tribes nearby."
+  ],
+  "hooks": [
+    "Wears a cracked leather baldric stitched with the emblem of a missing ranger.",
+    "Moves silently: surprises the party on 1–3 on d6 rather than 1–2."
+  ],
+  "treasure_notes": [
+    "2d10 gp and 3d10 sp in mismatched pouches, plus a stolen ivory comb (30 gp)."
+  ],
+  "source": "Plugin: Wilderness Humanoid Tribes (B/X AC 5 [14], HD 3+1, ML 9)"
+}

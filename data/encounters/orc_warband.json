@@ -1,0 +1,100 @@
+{
+  "id": "orc_warband",
+  "name": "Orc Warband",
+  "category": "humanoid",
+  "weight": 12,
+  "terrains": ["hills", "mountains", "forest", "borderlands", "dungeon", "clear"],
+  "summary": "Sullen, pig-snouted raiders marching in ragged ranks by night or overcast day.",
+  "alignment_weights": {"Lawful": 0, "Neutral": 15, "Chaotic": 85},
+  "reaction_mod": -2,
+  "scale_tiers": {
+    "small": {"group_dice": "2d4", "label": "Dungeon / Scout Patrol"},
+    "standard": {"group_dice": "2d6+4", "label": "Raiding Warband"},
+    "large": {"group_dice": "1d6*10", "label": "Tribal Horde"}
+  },
+  "base_units": [
+    {
+      "role": "Orc Warrior",
+      "count_expr": "remaining",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1",
+      "hp_avg": 4,
+      "attack": "+1 (Spear 1d6, Battle Axe 1d8, or Short Sword 1d6)",
+      "move": "30' (10')",
+      "morale": 6,
+      "save_as": "F1",
+      "xp": 25,
+      "equipment": "Hide or leather armor, notched shield, spear or axe, iron rations"
+    },
+    {
+      "role": "Orc Archer",
+      "count_expr": "25%",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1",
+      "hp_avg": 4,
+      "attack": "+1 (Shortbow 1d6 or Dagger 1d4)",
+      "move": "30' (10')",
+      "morale": 6,
+      "save_as": "F1",
+      "xp": 25,
+      "equipment": "Leather armor, crude shortbow, 12 black-fletched arrows"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Orc Chieftain",
+      "min_group_size": 1,
+      "ac": 15,
+      "ac_desc": 4,
+      "hd": "4",
+      "hp_avg": 18,
+      "attack": "+4 (Great Axe 1d10+2)",
+      "move": "30' (10')",
+      "morale": 8,
+      "xp": 240,
+      "equipment": "Chain mail, iron helm, tusked war-axe, trophy pouch",
+      "role_note": "Bullies the warband forward (raises morale from 6 to 8 while alive)."
+    },
+    {
+      "title": "Tribal Shaman",
+      "min_group_size": 12,
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "2",
+      "hp_avg": 9,
+      "attack": "+2 (Bone Mace 1d6)",
+      "move": "30' (10')",
+      "morale": 8,
+      "xp": 75,
+      "equipment": "Fetish necklace, hide vest, skull rattle",
+      "spells": ["Cause Light Wounds", "Darkness"],
+      "role_note": "Chants omens and threatens cowards with ancestral curses."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "1 crude hand-sled dragging a stolen cask of ale and bruised armor"
+  ],
+  "activities": [
+    "Bickering loudly over a carcass while flames lick the brush around them.",
+    "Hunkering beneath rock overhangs waiting for sunset before moving on.",
+    "Marching with ragged crimson banners nailed to stolen fence posts.",
+    "Testing rusty grappling hooks against a collapsed stone tower."
+  ],
+  "motives": [
+    "Pushing out weaker goblins to claim a dry cave complex.",
+    "Collecting tribute, iron blades, or captives for a deeper underground master.",
+    "Scavenging battlefields and ambushing careless caravans after dusk."
+  ],
+  "hooks": [
+    "Carries a battered town militia shield bearing the crest of a missing patrol.",
+    "A rival orc faction hides nearby and might bargain with the party if paid in steel.",
+    "Bright daylight penalizes orc attack rolls by -1 (classic B/X sensitivity)."
+  ],
+  "treasure_notes": [
+    "Each orc holds 1d6 sp and 1d4 gp; chieftain carries 2d10 gp and a battered silver bracelet (35 gp).",
+    "Stolen blacksmith tongs, three sacks of moldy oats, and a brass horn (20 gp)."
+  ],
+  "source": "Core: B/X & OSE Classic Stats (AC 6 [13], HD 1, ML 6/8)"
+}

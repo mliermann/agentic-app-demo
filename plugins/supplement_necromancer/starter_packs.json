@@ -1,0 +1,21 @@
+{
+  "necromancer": {
+    "label": "Necromancer Pack",
+    "armor": "none",
+    "shield": "none",
+    "weapons": [
+      "quarterstaff",
+      "dagger"
+    ],
+    "gear": [
+      "backpack",
+      "spellbook",
+      "lantern",
+      "oil_flask",
+      "rations_dry",
+      "waterskin",
+      "flint_steel",
+      "chalk_10"
+    ]
+  }
+}

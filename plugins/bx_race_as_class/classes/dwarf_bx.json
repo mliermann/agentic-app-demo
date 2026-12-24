@@ -1,0 +1,43 @@
+{
+  "id": "dwarf_bx",
+  "name": "Dwarf (B/X)",
+  "role": "fighter",
+  "source": "Plugin: B/X Race-as-Class",
+  "description": "Classic B/X D&D demihuman race-as-class combining fighter combat, d8 Hit Dice, infravision, stonework detection, and superior saving throws (maximum Level 12).",
+  "hit_die": 8,
+  "hp_after_9": 3,
+  "max_level": 12,
+  "ignore_race_hd_cap": true,
+  "ignore_racial_save_bonuses": true,
+  "allowed_races": ["dwarf"],
+  "prime_requisites": ["STR"],
+  "ability_min": {"CON": 9},
+  "armor_allowed": ["none", "leather", "metal"],
+  "shield_allowed": true,
+  "weapon_restriction": "none",
+  "turn_undead": false,
+  "spellcaster": null,
+  "magic_item_profile": "fighter",
+  "features": [
+    "B/X Level Limit: Maximum Level 12 (gains +3 HP per level after Level 9, no CON mod).",
+    "Arms & Armor: May wear any armor and shield, but cannot wield large/two-handed weapons or longbows.",
+    "Darkvision / Infravision: 60 feet in darkness.",
+    "Detect Construction Tricks: 2-in-6 chance to spot sliding walls, sloping passages, new stonework, and stone traps.",
+    "Listen at Doors: 2-in-6 chance to hear noises behind doors.",
+    "Superior B/X Saves: Built into class table (already includes dwarven resilience)."
+  ],
+  "levels": {
+    "1": {"xp": 0, "attack_bonus": 1, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 10, "dragon_breath": 13, "spells": 12}, "spells_l1": 0},
+    "2": {"xp": 2200, "attack_bonus": 2, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 10, "dragon_breath": 13, "spells": 12}, "spells_l1": 0},
+    "3": {"xp": 4400, "attack_bonus": 2, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 10, "dragon_breath": 13, "spells": 12}, "spells_l1": 0},
+    "4": {"xp": 8800, "attack_bonus": 3, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 8, "dragon_breath": 10, "spells": 10}, "spells_l1": 0},
+    "5": {"xp": 17000, "attack_bonus": 4, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 8, "dragon_breath": 10, "spells": 10}, "spells_l1": 0},
+    "6": {"xp": 35000, "attack_bonus": 4, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 8, "dragon_breath": 10, "spells": 10}, "spells_l1": 0},
+    "7": {"xp": 70000, "attack_bonus": 5, "saves": {"death_ray_poison": 4, "magic_wands": 5, "paralysis_petrify": 6, "dragon_breath": 7, "spells": 8}, "spells_l1": 0},
+    "8": {"xp": 140000, "attack_bonus": 6, "saves": {"death_ray_poison": 4, "magic_wands": 5, "paralysis_petrify": 6, "dragon_breath": 7, "spells": 8}, "spells_l1": 0},
+    "9": {"xp": 270000, "attack_bonus": 6, "saves": {"death_ray_poison": 4, "magic_wands": 5, "paralysis_petrify": 6, "dragon_breath": 7, "spells": 8}, "spells_l1": 0},
+    "10": {"xp": 400000, "attack_bonus": 6, "saves": {"death_ray_poison": 2, "magic_wands": 3, "paralysis_petrify": 4, "dragon_breath": 4, "spells": 6}, "spells_l1": 0},
+    "11": {"xp": 530000, "attack_bonus": 7, "saves": {"death_ray_poison": 2, "magic_wands": 3, "paralysis_petrify": 4, "dragon_breath": 4, "spells": 6}, "spells_l1": 0},
+    "12": {"xp": 660000, "attack_bonus": 7, "saves": {"death_ray_poison": 2, "magic_wands": 3, "paralysis_petrify": 4, "dragon_breath": 4, "spells": 6}, "spells_l1": 0}
+  }
+}

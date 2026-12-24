@@ -1,0 +1,479 @@
+{
+  "id": "paladin",
+  "name": "Paladin",
+  "role": "fighter",
+  "source": "Plugin: Rangers & Paladins",
+  "description": "Sworn holy knight armored in steel and virtue, wielding healing hands, resistance to disease, and righteous resolve against undead.",
+  "hit_die": 8,
+  "hp_after_9": 2,
+  "prime_requisites": [
+    "STR",
+    "WIS",
+    "CHA"
+  ],
+  "ability_min": {
+    "STR": 9,
+    "WIS": 11,
+    "CHA": 11
+  },
+  "armor_allowed": [
+    "none",
+    "leather",
+    "metal"
+  ],
+  "shield_allowed": true,
+  "weapon_restriction": "none",
+  "turn_undead": true,
+  "spellcaster": null,
+  "features": [
+    "Lay on Hands: Once per day heal 2 HP per level by touch.",
+    "Detect Evil: Concentrate to sense evil intent or cursed items within 60 feet.",
+    "Immune to Disease: Naturally immune to all mundane and magical diseases.",
+    "Turn Undead: Turns undead as a Cleric two levels lower starting at Level 3.",
+    "Post-9th Level HP: Gains +2 HP per level after Level 9 (no CON modifier)."
+  ],
+  "turn_undead_table": {
+    "1": {
+      "Skeleton (1 HD)": "No",
+      "Zombie (2 HD)": "No",
+      "Ghoul (2 HD)": "No",
+      "Wight (3 HD)": "No",
+      "Wraith (4 HD)": "No",
+      "Mummy (5 HD)": "No",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "2": {
+      "Skeleton (1 HD)": "No",
+      "Zombie (2 HD)": "No",
+      "Ghoul (2 HD)": "No",
+      "Wight (3 HD)": "No",
+      "Wraith (4 HD)": "No",
+      "Mummy (5 HD)": "No",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "3": {
+      "Skeleton (1 HD)": "13",
+      "Zombie (2 HD)": "17",
+      "Ghoul (2 HD)": "19",
+      "Wight (3 HD)": "No",
+      "Wraith (4 HD)": "No",
+      "Mummy (5 HD)": "No",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "4": {
+      "Skeleton (1 HD)": "11",
+      "Zombie (2 HD)": "15",
+      "Ghoul (2 HD)": "18",
+      "Wight (3 HD)": "20",
+      "Wraith (4 HD)": "No",
+      "Mummy (5 HD)": "No",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "5": {
+      "Skeleton (1 HD)": "9",
+      "Zombie (2 HD)": "13",
+      "Ghoul (2 HD)": "17",
+      "Wight (3 HD)": "19",
+      "Wraith (4 HD)": "No",
+      "Mummy (5 HD)": "No",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "6": {
+      "Skeleton (1 HD)": "7",
+      "Zombie (2 HD)": "11",
+      "Ghoul (2 HD)": "15",
+      "Wight (3 HD)": "18",
+      "Wraith (4 HD)": "20",
+      "Mummy (5 HD)": "No",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "7": {
+      "Skeleton (1 HD)": "5",
+      "Zombie (2 HD)": "9",
+      "Ghoul (2 HD)": "13",
+      "Wight (3 HD)": "17",
+      "Wraith (4 HD)": "19",
+      "Mummy (5 HD)": "No",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "8": {
+      "Skeleton (1 HD)": "3",
+      "Zombie (2 HD)": "7",
+      "Ghoul (2 HD)": "11",
+      "Wight (3 HD)": "15",
+      "Wraith (4 HD)": "18",
+      "Mummy (5 HD)": "20",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "9": {
+      "Skeleton (1 HD)": "2",
+      "Zombie (2 HD)": "5",
+      "Ghoul (2 HD)": "9",
+      "Wight (3 HD)": "13",
+      "Wraith (4 HD)": "17",
+      "Mummy (5 HD)": "19",
+      "Spectre (6 HD)": "No",
+      "Vampire (7-9 HD)": "No"
+    },
+    "10": {
+      "Skeleton (1 HD)": "T",
+      "Zombie (2 HD)": "3",
+      "Ghoul (2 HD)": "7",
+      "Wight (3 HD)": "11",
+      "Wraith (4 HD)": "15",
+      "Mummy (5 HD)": "18",
+      "Spectre (6 HD)": "20",
+      "Vampire (7-9 HD)": "No"
+    },
+    "11": {
+      "Skeleton (1 HD)": "T",
+      "Zombie (2 HD)": "2",
+      "Ghoul (2 HD)": "5",
+      "Wight (3 HD)": "9",
+      "Wraith (4 HD)": "13",
+      "Mummy (5 HD)": "17",
+      "Spectre (6 HD)": "19",
+      "Vampire (7-9 HD)": "No"
+    },
+    "12": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "T",
+      "Ghoul (2 HD)": "3",
+      "Wight (3 HD)": "7",
+      "Wraith (4 HD)": "11",
+      "Mummy (5 HD)": "15",
+      "Spectre (6 HD)": "18",
+      "Vampire (7-9 HD)": "20"
+    },
+    "13": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "T",
+      "Ghoul (2 HD)": "2",
+      "Wight (3 HD)": "5",
+      "Wraith (4 HD)": "9",
+      "Mummy (5 HD)": "13",
+      "Spectre (6 HD)": "17",
+      "Vampire (7-9 HD)": "19"
+    },
+    "14": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "D",
+      "Ghoul (2 HD)": "T",
+      "Wight (3 HD)": "3",
+      "Wraith (4 HD)": "7",
+      "Mummy (5 HD)": "11",
+      "Spectre (6 HD)": "15",
+      "Vampire (7-9 HD)": "18"
+    },
+    "15": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "D",
+      "Ghoul (2 HD)": "T",
+      "Wight (3 HD)": "2",
+      "Wraith (4 HD)": "5",
+      "Mummy (5 HD)": "9",
+      "Spectre (6 HD)": "13",
+      "Vampire (7-9 HD)": "17"
+    },
+    "16": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "D",
+      "Ghoul (2 HD)": "D",
+      "Wight (3 HD)": "T",
+      "Wraith (4 HD)": "3",
+      "Mummy (5 HD)": "7",
+      "Spectre (6 HD)": "11",
+      "Vampire (7-9 HD)": "15"
+    },
+    "17": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "D",
+      "Ghoul (2 HD)": "D",
+      "Wight (3 HD)": "T",
+      "Wraith (4 HD)": "2",
+      "Mummy (5 HD)": "5",
+      "Spectre (6 HD)": "9",
+      "Vampire (7-9 HD)": "13"
+    },
+    "18": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "D",
+      "Ghoul (2 HD)": "D",
+      "Wight (3 HD)": "D",
+      "Wraith (4 HD)": "T",
+      "Mummy (5 HD)": "3",
+      "Spectre (6 HD)": "7",
+      "Vampire (7-9 HD)": "11"
+    },
+    "19": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "D",
+      "Ghoul (2 HD)": "D",
+      "Wight (3 HD)": "D",
+      "Wraith (4 HD)": "T",
+      "Mummy (5 HD)": "2",
+      "Spectre (6 HD)": "5",
+      "Vampire (7-9 HD)": "9"
+    },
+    "20": {
+      "Skeleton (1 HD)": "D",
+      "Zombie (2 HD)": "D",
+      "Ghoul (2 HD)": "D",
+      "Wight (3 HD)": "D",
+      "Wraith (4 HD)": "D",
+      "Mummy (5 HD)": "T",
+      "Spectre (6 HD)": "3",
+      "Vampire (7-9 HD)": "7"
+    }
+  },
+  "levels": {
+    "1": {
+      "xp": 0,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 14,
+        "dragon_breath": 15,
+        "spells": 17
+      },
+      "spells_l1": 0
+    },
+    "2": {
+      "xp": 2200,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 14,
+        "dragon_breath": 15,
+        "spells": 17
+      },
+      "spells_l1": 0
+    },
+    "3": {
+      "xp": 4400,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 14,
+        "dragon_breath": 15,
+        "spells": 17
+      },
+      "spells_l1": 0
+    },
+    "4": {
+      "xp": 8800,
+      "attack_bonus": 3,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 12,
+        "dragon_breath": 13,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "5": {
+      "xp": 17600,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 12,
+        "dragon_breath": 13,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "6": {
+      "xp": 35200,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 12,
+        "dragon_breath": 13,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "7": {
+      "xp": 70400,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 10,
+        "dragon_breath": 10,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "8": {
+      "xp": 132000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 10,
+        "dragon_breath": 10,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "9": {
+      "xp": 264000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 10,
+        "dragon_breath": 10,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "10": {
+      "xp": 396000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 8,
+        "dragon_breath": 8,
+        "spells": 11
+      },
+      "spells_l1": 0
+    },
+    "11": {
+      "xp": 528000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 8,
+        "dragon_breath": 8,
+        "spells": 11
+      },
+      "spells_l1": 0
+    },
+    "12": {
+      "xp": 660000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 8,
+        "dragon_breath": 8,
+        "spells": 11
+      },
+      "spells_l1": 0
+    },
+    "13": {
+      "xp": 792000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 6,
+        "dragon_breath": 5,
+        "spells": 9
+      },
+      "spells_l1": 0
+    },
+    "14": {
+      "xp": 924000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 6,
+        "dragon_breath": 5,
+        "spells": 9
+      },
+      "spells_l1": 0
+    },
+    "15": {
+      "xp": 1056000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 6,
+        "dragon_breath": 5,
+        "spells": 9
+      },
+      "spells_l1": 0
+    },
+    "16": {
+      "xp": 1188000,
+      "attack_bonus": 9,
+      "saves": {
+        "death_ray_poison": 3,
+        "magic_wands": 4,
+        "paralysis_petrify": 5,
+        "dragon_breath": 4,
+        "spells": 7
+      },
+      "spells_l1": 0
+    },
+    "17": {
+      "xp": 1320000,
+      "attack_bonus": 9,
+      "saves": {
+        "death_ray_poison": 3,
+        "magic_wands": 4,
+        "paralysis_petrify": 5,
+        "dragon_breath": 4,
+        "spells": 7
+      },
+      "spells_l1": 0
+    },
+    "18": {
+      "xp": 1452000,
+      "attack_bonus": 10,
+      "saves": {
+        "death_ray_poison": 3,
+        "magic_wands": 4,
+        "paralysis_petrify": 5,
+        "dragon_breath": 4,
+        "spells": 7
+      },
+      "spells_l1": 0
+    },
+    "19": {
+      "xp": 1584000,
+      "attack_bonus": 10,
+      "saves": {
+        "death_ray_poison": 2,
+        "magic_wands": 3,
+        "paralysis_petrify": 4,
+        "dragon_breath": 3,
+        "spells": 6
+      },
+      "spells_l1": 0
+    },
+    "20": {
+      "xp": 1716000,
+      "attack_bonus": 10,
+      "saves": {
+        "death_ray_poison": 2,
+        "magic_wands": 3,
+        "paralysis_petrify": 4,
+        "dragon_breath": 3,
+        "spells": 6
+      },
+      "spells_l1": 0
+    }
+  }
+}

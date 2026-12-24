@@ -1,0 +1,96 @@
+{
+  "id": "308445403e",
+  "name": "Garrick",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "",
+  "height": "",
+  "weight": "",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "STR": 18,
+    "CON": 17,
+    "DEX": 12,
+    "WIS": 12,
+    "INT": 11,
+    "CHA": 11
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 18,
+      "formula": "4d6 drop lowest"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 17,
+      "formula": "4d6 drop lowest"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest"
+    }
+  },
+  "race_id": "human",
+  "class_id": "fighter",
+  "hp_rolls": [
+    7
+  ],
+  "hp_override": null,
+  "hp": 9,
+  "starting_gold": 80,
+  "gold_dice": [
+    2,
+    5,
+    1
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [],
+  "gear": [],
+  "spells_known": [],
+  "bonus_languages": [],
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Grave-digger who swore an oath to lay a restless knight to rest",
+      "keepsake": "Tiny iron key with no matching lock",
+      "quirk": "Counts steps aloud when climbing stairs"
+    }
+  },
+  "updated_at": "2026-12-23T19:44:01.968930+00:00"
+}

@@ -1,0 +1,218 @@
+{
+  "system_name": "Basic Fantasy RPG",
+  "srd_url": "https://bfsrd.opengamingnetwork.com/",
+  "abilities": [
+    {"key": "STR", "name": "Strength", "short": "STR", "desc": "Melee attack & damage, opening doors, carrying capacity"},
+    {"key": "INT", "name": "Intelligence", "short": "INT", "desc": "Additional languages, arcane spellcasting"},
+    {"key": "WIS", "name": "Wisdom", "short": "WIS", "desc": "Mental saves (GM option), divine spellcasting"},
+    {"key": "DEX", "name": "Dexterity", "short": "DEX", "desc": "Armor Class, missile attack bonus, initiative"},
+    {"key": "CON", "name": "Constitution", "short": "CON", "desc": "Hit points per Hit Die (minimum 1 hp/level)"},
+    {"key": "CHA", "name": "Charisma", "short": "CHA", "desc": "Reaction rolls, maximum retainers & loyalty"}
+  ],
+  "ability_modifiers": [
+    {"min": 3, "max": 3, "mod": -3, "retainers": 1, "loyalty": 4},
+    {"min": 4, "max": 5, "mod": -2, "retainers": 2, "loyalty": 5},
+    {"min": 6, "max": 8, "mod": -1, "retainers": 3, "loyalty": 6},
+    {"min": 9, "max": 12, "mod": 0, "retainers": 4, "loyalty": 7},
+    {"min": 13, "max": 15, "mod": 1, "retainers": 5, "loyalty": 8},
+    {"min": 16, "max": 17, "mod": 2, "retainers": 6, "loyalty": 9},
+    {"min": 18, "max": 18, "mod": 3, "retainers": 7, "loyalty": 10}
+  ],
+  "roll_methods": [
+    {
+      "id": "3d6_order",
+      "label": "3d6 in order",
+      "assignable": false,
+      "description": "Classic BFRPG roll: roll 3d6 straight down for STR, INT, WIS, DEX, CON, and CHA."
+    },
+    {
+      "id": "3d6_assign",
+      "label": "3d6, assign freely",
+      "assignable": true,
+      "description": "Roll six 3d6 totals and assign or swap them across abilities as you prefer."
+    },
+    {
+      "id": "4d6_drop_lowest",
+      "label": "4d6 drop lowest, assign",
+      "assignable": true,
+      "description": "Roll four d6 per score, drop the lowest die, and arrange the six results freely."
+    },
+    {
+      "id": "4d6_drop_lowest_order",
+      "label": "4d6 drop lowest in order",
+      "assignable": false,
+      "description": "Roll 4d6 dropping the lowest die for each ability strictly in order."
+    },
+    {
+      "id": "3d6_reroll_1s",
+      "label": "3d6 reroll 1s, assign",
+      "assignable": true,
+      "description": "Heroic house rule: roll 3d6, rerolling any die showing a 1, then assign freely."
+    },
+    {
+      "id": "2d6_plus_6",
+      "label": "2d6 + 6, assign",
+      "assignable": true,
+      "description": "High-powered pulp roll (range 8–18); roll six totals and assign freely."
+    },
+    {
+      "id": "standard_array",
+      "label": "Standard array (15, 14, 13, 12, 10, 8)",
+      "assignable": true,
+      "description": "Fixed balanced set of scores assigned to your preferred abilities."
+    },
+    {
+      "id": "manual",
+      "label": "Manual entry",
+      "assignable": true,
+      "description": "Type your own rolled ability scores directly (3–18)."
+    }
+  ],
+  "saving_throw_categories": [
+    {"key": "death_ray_poison", "label": "Death Ray / Poison", "short": "DR / P"},
+    {"key": "magic_wands", "label": "Magic Wands", "short": "Wands"},
+    {"key": "paralysis_petrify", "label": "Paralysis / Petrify", "short": "P / P"},
+    {"key": "dragon_breath", "label": "Dragon Breath", "short": "Breath"},
+    {"key": "spells", "label": "Spells", "short": "Spells"}
+  ],
+  "alignments": ["Lawful", "Neutral", "Chaotic", "Lawful Good", "Neutral Good", "Chaotic Good", "Lawful Neutral", "True Neutral", "Chaotic Neutral", "Unspecified"],
+  "bonus_languages": [
+    "Common", "Alignment Tongue", "Dwarvish", "Elvish", "Halfling", "Gnomish",
+    "Goblin", "Orc", "Hobgoblin", "Kobold", "Gnoll", "Bugbear", "Ogre",
+    "Giant", "Dragon", "Sylvan", "Undercommon", "Ancient Imperial", "Sailor's Cant"
+  ],
+  "prime_req_xp_rules": [
+    {"min": 3, "max": 5, "pct": -20},
+    {"min": 6, "max": 8, "pct": -10},
+    {"min": 9, "max": 12, "pct": 0},
+    {"min": 13, "max": 15, "pct": 5},
+    {"min": 16, "max": 18, "pct": 10}
+  ],
+  "encumbrance": {
+    "light_max_lbs": 50,
+    "heavy_max_lbs": 100,
+    "max_lbs": 150,
+    "unarmored_base_move": 40,
+    "leather_base_move": 30,
+    "metal_base_move": 20,
+    "heavy_load_penalty_ft": 10,
+    "strength_bonus_per_mod_lbs": 15
+  },
+  "starting_gold": {
+    "dice": "3d6",
+    "multiplier": 10
+  },
+  "retinue_rules": {
+    "retainer_min_level": 2,
+    "follower_min_level": 9,
+    "retainer_xp_share": "1/2 XP share",
+    "retainer_treasure_share": "15% share + upkeep",
+    "stronghold_followers": {
+      "fighter": {
+        "dice": "3d6",
+        "stronghold": "Keep or Castle",
+        "title": "Men-at-Arms & Archers",
+        "roles": ["Heavy Footman", "Longbowman", "Scout", "Shieldbearer"],
+        "lieutenant": "Sergeant-at-Arms"
+      },
+      "barbarian": {
+        "dice": "3d6",
+        "stronghold": "Highland Hall or War-Camp",
+        "title": "Clansfolk & Berserkers",
+        "roles": ["Hill Warrior", "Spear-Skirmisher", "Tracker", "Shieldmaiden"],
+        "lieutenant": "War-Skald Champion"
+      },
+      "ranger": {
+        "dice": "3d6",
+        "stronghold": "Border Watchtower or Timber Lodge",
+        "title": "Foresters & Border Scouts",
+        "roles": ["Woodland Archer", "Trailblazer", "Hound-Handler", "Pike Guard"],
+        "lieutenant": "Warden-Lieutenant"
+      },
+      "paladin": {
+        "dice": "3d6",
+        "stronghold": "Bastion Chapel",
+        "title": "Sworn Men-at-Arms & Squires",
+        "roles": ["Squire", "Crossbowman", "Watch-Knight", "Bannerman"],
+        "lieutenant": "Knight-Errant"
+      },
+      "cleric": {
+        "dice": "2d8",
+        "stronghold": "Temple or Abbey",
+        "title": "Acolytes & Temple Wardens",
+        "roles": ["Acolyte", "Zealot", "Temple Guard", "Novice Healer"],
+        "lieutenant": "Curate"
+      },
+      "druid": {
+        "dice": "2d8",
+        "stronghold": "Sacred Grove",
+        "title": "Initiates & Grove Wardens",
+        "roles": ["Druid Initiate", "Slinger Warden", "Herb-Gatherer", "Beast-Tender"],
+        "lieutenant": "Grove Keeper"
+      },
+      "thief": {
+        "dice": "2d6",
+        "stronghold": "Guildhall or Safehouse",
+        "title": "Guild Rogues & Lookouts",
+        "roles": ["Cutpurse", "Burglar", "Street Lookout", "Fence"],
+        "lieutenant": "Guildmaster's Second"
+      },
+      "assassin": {
+        "dice": "2d6",
+        "stronghold": "Shadow Den or Safe-Manor",
+        "title": "Agents & Informers",
+        "roles": ["Footpad", "Spy", "Poison-Mixer", "Roof-Runner"],
+        "lieutenant": "Blade-Captain"
+      },
+      "magic_user": {
+        "dice": "1d8",
+        "stronghold": "Wizard's Tower or Sanctum",
+        "title": "Apprentices & Arcane Guards",
+        "roles": ["Apprentice", "Scribe", "Component Runner", "Tower Guard"],
+        "lieutenant": "Senior Apprentice"
+      },
+      "necromancer": {
+        "dice": "1d8",
+        "stronghold": "Ossuary Tower or Crypt",
+        "title": "Disciples & Tomb-Watchers",
+        "roles": ["Initiate", "Bone-Scribe", "Lantern-Bearer", "Crypt Guard"],
+        "lieutenant": "Acolyte of Shadows"
+      },
+      "dwarf_bx": {
+        "dice": "3d6",
+        "stronghold": "Mountain Delve or Stone Hold",
+        "title": "Dwarven Hold-Guard",
+        "roles": ["Axe-Warden", "Crossbowman", "Sapper", "Shield-Bearer"],
+        "lieutenant": "Thane-Captain"
+      },
+      "elf_bx": {
+        "dice": "2d6",
+        "stronghold": "Forest Canopy Hold",
+        "title": "Elven Wardens & Spell-Blades",
+        "roles": ["Forest Archer", "Spell-Blade", "Tree-Scout", "Lore-Scribe"],
+        "lieutenant": "Captain of the Watch"
+      },
+      "fighter_magic_user": {
+        "dice": "2d6",
+        "stronghold": "Ward-Tower & Barracks",
+        "title": "Arcane Blades & Squires",
+        "roles": ["Sword-Ward", "Apprentice Scribe", "Tower Archer", "Scout"],
+        "lieutenant": "Spell-Sergeant"
+      },
+      "magic_user_thief": {
+        "dice": "2d6",
+        "stronghold": "Hidden Archive",
+        "title": "Shadow Scholars & Lookouts",
+        "roles": ["Vault Scribe", "Street Informer", "Night-Watch", "Lock-Pick"],
+        "lieutenant": "Archivist's Agent"
+      },
+      "default": {
+        "dice": "2d6",
+        "stronghold": "Frontier Stronghold",
+        "title": "Loyal Stronghold Followers",
+        "roles": ["Man-at-Arms", "Scout", "Archer", "Steward"],
+        "lieutenant": "Trusted Lieutenant"
+      }
+    }
+  }
+}

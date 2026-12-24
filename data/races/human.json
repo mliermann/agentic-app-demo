@@ -1,0 +1,33 @@
+{
+  "id": "human",
+  "name": "Human",
+  "source": "BFRPG Core SRD",
+  "description": "Versatile, ambitious, and adaptable, humans are the most numerous folk across the realms. They gain a 10% bonus to all earned experience points.",
+  "ability_min": {},
+  "ability_max": {},
+  "max_hit_die": 8,
+  "allowed_classes": ["cleric", "fighter", "magic_user", "thief"],
+  "xp_bonus_pct": 10,
+  "base_languages": ["Common"],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 0,
+    "paralysis_petrify": 0,
+    "dragon_breath": 0,
+    "spells": 0
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Bonus Experience: +10% on all earned XP.",
+    "May choose any core class without racial ability limits."
+  ],
+  "typical_height": "5'2\" – 6'2\"",
+  "typical_weight": "120 – 220 lbs",
+  "typical_age": "16 – 28 years"
+}

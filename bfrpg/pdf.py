@@ -1,0 +1,714 @@
+"""Zero-dependency PDF 1.4 generator for Basic Fantasy Folio character sheets and party packets."""
+
+from __future__ import annotations
+
+import zlib
+from typing import Any
+
+from .data_loader import GameData
+from .rules import ABILITY_KEYS, compute_sheet, fmt_mod
+
+PAGE_WIDTH = 612.0   # US Letter width in points (8.5 in)
+PAGE_HEIGHT = 792.0  # US Letter height in points (11 in)
+MARGIN_X = 36.0      # 0.5 in horizontal margin
+MARGIN_TOP = 36.0
+MARGIN_BOTTOM = 36.0
+CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN_X
+
+# Archival ink & paper palette (RGB 0..1)
+CLR_INK = (0.12, 0.11, 0.10)
+CLR_INK_2 = (0.28, 0.25, 0.22)
+CLR_MUTED = (0.44, 0.41, 0.37)
+CLR_ACCENT = (0.55, 0.16, 0.14)
+CLR_RULE = (0.76, 0.72, 0.65)
+CLR_RULE_LIGHT = (0.88, 0.85, 0.80)
+CLR_BG_BOX = (0.96, 0.94, 0.90)
+CLR_BG_ALT = (0.98, 0.97, 0.95)
+CLR_WHITE = (1.0, 1.0, 1.0)
+
+FONT_MAP = {
+    "sans": "F1",        # Helvetica
+    "sans_bold": "F2",   # Helvetica-Bold
+    "serif": "F3",       # Times-Roman
+    "serif_bold": "F4",  # Times-Bold
+    "mono": "F5",        # Courier
+    "mono_bold": "F6",   # Courier-Bold
+}
+
+_UNICODE_ASCII_SUBS = str.maketrans(
+    {
+        "\u2265": ">=",
+        "\u2264": "<=",
+        "\u2192": "->",
+        "\u2190": "<-",
+        "\u2212": "-",
+        "\u2026": "...",
+        "\u2022": "*",
+        "\u2605": "*",
+        "\u00a0": " ",
+    }
+)
+
+
+def _to_winansi_bytes(text: str) -> bytes:
+    cleaned = ("" if text is None else str(text)).translate(_UNICODE_ASCII_SUBS)
+    return cleaned.encode("cp1252", errors="replace")
+
+
+def _pdf_escape(raw: bytes) -> bytes:
+    out = bytearray()
+    for b in raw:
+        if b in (0x5C, 0x28, 0x29):  # \, (, )
+            out.append(0x5C)
+            out.append(b)
+        elif 0x20 <= b <= 0xFF and b != 0x7F:
+            out.append(b)
+        else:
+            out.append(0x20)
+    return bytes(out)
+
+
+def _approx_text_width(text: str, font_key: str, size: float) -> float:
+    """Estimate PDF string width in points for standard Base-14 fonts."""
+    if not text:
+        return 0.0
+    if font_key.startswith("mono"):
+        return len(text) * size * 0.60
+    narrow = set("iIljtf.,;:'!|[]() ")
+    wide = set("MWmw@%&#")
+    units = 0.0
+    for ch in text:
+        if ch in narrow:
+            units += 0.29
+        elif ch in wide:
+            units += 0.78
+        elif ch.isupper():
+            units += 0.64
+        elif ch.isdigit():
+            units += 0.54
+        else:
+            units += 0.49
+    scale = 1.04 if font_key.endswith("_bold") else 0.98
+    return units * size * scale
+
+
+def _wrap_text(text: str, max_width: float, font_key: str, size: float) -> list[str]:
+    """Word-wrap text within max_width points, preserving explicit newlines."""
+    paragraphs = ("" if text is None else str(text)).split("\n")
+    lines: list[str] = []
+    for para in paragraphs:
+        words = para.split()
+        if not words:
+            lines.append("")
+            continue
+        cur = words[0]
+        for w in words[1:]:
+            cand = f"{cur} {w}"
+            if _approx_text_width(cand, font_key, size) <= max_width:
+                cur = cand
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
+    return lines or [""]
+
+
+def _truncate_text(text: str, max_width: float, font_key: str, size: float) -> str:
+    s = "" if text is None else str(text)
+    if _approx_text_width(s, font_key, size) <= max_width:
+        return s
+    ellipsis = "..."
+    while len(s) > 1 and _approx_text_width(s + ellipsis, font_key, size) > max_width:
+        s = s[:-1]
+    return s.rstrip() + ellipsis
+
+
+class _PdfCanvas:
+    """Simple multi-page US Letter PDF 1.4 vector & text builder."""
+
+    def __init__(self, title: str = "Basic Fantasy Folio") -> None:
+        self.title = title
+        self.pages: list[list[bytes]] = []
+        self._cur: list[bytes] = []
+        self.new_page()
+
+    def new_page(self) -> None:
+        self._cur = []
+        self.pages.append(self._cur)
+
+    def _emit(self, cmd: str) -> None:
+        self._cur.append(cmd.encode("ascii"))
+
+    def rect(
+        self,
+        x: float,
+        y_top: float,
+        w: float,
+        h: float,
+        fill: tuple[float, float, float] | None = None,
+        stroke: tuple[float, float, float] | None = None,
+        line_width: float = 0.6,
+    ) -> None:
+        y_bottom = PAGE_HEIGHT - y_top - h
+        parts: list[str] = ["q"]
+        if fill is not None:
+            parts.append(f"{fill[0]:.3f} {fill[1]:.3f} {fill[2]:.3f} rg")
+        if stroke is not None:
+            parts.append(f"{stroke[0]:.3f} {stroke[1]:.3f} {stroke[2]:.3f} RG {line_width:.2f} w")
+        parts.append(f"{x:.2f} {y_bottom:.2f} {w:.2f} {h:.2f} re")
+        if fill is not None and stroke is not None:
+            parts.append("B")
+        elif fill is not None:
+            parts.append("f")
+        elif stroke is not None:
+            parts.append("S")
+        else:
+            parts.append("n")
+        parts.append("Q")
+        self._emit(" ".join(parts))
+
+    def line(
+        self,
+        x1: float,
+        y1_top: float,
+        x2: float,
+        y2_top: float,
+        color: tuple[float, float, float] = CLR_RULE,
+        width: float = 0.6,
+    ) -> None:
+        yb1 = PAGE_HEIGHT - y1_top
+        yb2 = PAGE_HEIGHT - y2_top
+        self._emit(
+            f"q {color[0]:.3f} {color[1]:.3f} {color[2]:.3f} RG {width:.2f} w "
+            f"{x1:.2f} {yb1:.2f} m {x2:.2f} {yb2:.2f} l S Q"
+        )
+
+    def text(
+        self,
+        x: float,
+        y_top: float,
+        txt: str,
+        font_key: str = "sans",
+        size: float = 9.0,
+        color: tuple[float, float, float] = CLR_INK,
+        align: str = "left",
+    ) -> None:
+        s = "" if txt is None else str(txt)
+        if not s:
+            return
+        draw_x = x
+        if align == "right":
+            draw_x = x - _approx_text_width(s, font_key, size)
+        elif align == "center":
+            draw_x = x - (_approx_text_width(s, font_key, size) / 2.0)
+        yb = PAGE_HEIGHT - y_top - (size * 0.78)
+        font_id = FONT_MAP.get(font_key, "F1")
+        escaped = _pdf_escape(_to_winansi_bytes(s))
+        prefix = (
+            f"q BT /{font_id} {size:.2f} Tf "
+            f"{color[0]:.3f} {color[1]:.3f} {color[2]:.3f} rg "
+            f"1 0 0 1 {draw_x:.2f} {yb:.2f} Tm ("
+        ).encode("ascii")
+        self._cur.append(prefix + escaped + b") Tj ET Q")
+
+    def wrapped_block(
+        self,
+        x: float,
+        y_top: float,
+        max_width: float,
+        txt: str,
+        font_key: str = "sans",
+        size: float = 8.5,
+        leading: float = 11.0,
+        color: tuple[float, float, float] = CLR_INK_2,
+        max_lines: int | None = None,
+    ) -> float:
+        lines = _wrap_text(txt, max_width, font_key, size)
+        if max_lines is not None and len(lines) > max_lines:
+            lines = lines[:max_lines]
+            lines[-1] = _truncate_text(lines[-1], max_width, font_key, size)
+        y = y_top
+        for line in lines:
+            if line:
+                self.text(x, y, line, font_key=font_key, size=size, color=color)
+            y += leading
+        return y
+
+    def section_title(self, x: float, y_top: float, w: float, title: str) -> float:
+        self.text(x, y_top, title.upper(), font_key="mono_bold", size=7.8, color=CLR_ACCENT)
+        self.line(x, y_top + 11.0, x + w, y_top + 11.0, color=CLR_RULE, width=0.7)
+        return y_top + 15.0
+
+    def to_bytes(self) -> bytes:
+        objects: list[bytes] = []
+
+        def add_obj(body: bytes) -> int:
+            objects.append(body)
+            return len(objects)
+
+        catalog_id = add_obj(b"")  # placeholder 1
+        pages_id = add_obj(b"")    # placeholder 2
+        info_id = add_obj(
+            b"<< /Title ("
+            + _pdf_escape(_to_winansi_bytes(self.title))
+            + b") /Creator (Basic Fantasy Folio) /Producer (Basic Fantasy Folio Pure Python PDF) >>"
+        )
+
+        font_specs = [
+            ("F1", "Helvetica"),
+            ("F2", "Helvetica-Bold"),
+            ("F3", "Times-Roman"),
+            ("F4", "Times-Bold"),
+            ("F5", "Courier"),
+            ("F6", "Courier-Bold"),
+        ]
+        font_entries: list[str] = []
+        for alias, base_font in font_specs:
+            fid = add_obj(
+                f"<< /Type /Font /Subtype /Type1 /BaseFont /{base_font} /Encoding /WinAnsiEncoding >>".encode(
+                    "ascii"
+                )
+            )
+            font_entries.append(f"/{alias} {fid} 0 R")
+        resources_dict = f"<< /Font << {' '.join(font_entries)} >> >>".encode("ascii")
+
+        page_ids: list[int] = []
+        for cmds in self.pages:
+            raw_stream = b"\n".join(cmds)
+            compressed = zlib.compress(raw_stream, level=6)
+            stream_id = add_obj(
+                f"<< /Length {len(compressed)} /Filter /FlateDecode >>\nstream\n".encode("ascii")
+                + compressed
+                + b"\nendstream"
+            )
+            page_id = add_obj(
+                f"<< /Type /Page /Parent {pages_id} 0 R "
+                f"/MediaBox [0 0 {int(PAGE_WIDTH)} {int(PAGE_HEIGHT)}] "
+                f"/Resources ".encode("ascii")
+                + resources_dict
+                + f" /Contents {stream_id} 0 R >>".encode("ascii")
+            )
+            page_ids.append(page_id)
+
+        kids_str = " ".join(f"{pid} 0 R" for pid in page_ids)
+        objects[catalog_id - 1] = f"<< /Type /Catalog /Pages {pages_id} 0 R >>".encode("ascii")
+        objects[pages_id - 1] = f"<< /Type /Pages /Kids [ {kids_str} ] /Count {len(page_ids)} >>".encode(
+            "ascii"
+        )
+
+        out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+        offsets: list[int] = [0]
+        for idx, body in enumerate(objects, start=1):
+            offsets.append(len(out))
+            out.extend(f"{idx} 0 obj\n".encode("ascii"))
+            out.extend(body)
+            out.extend(b"\nendobj\n")
+
+        xref_pos = len(out)
+        out.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+        out.extend(b"0000000000 65535 f \n")
+        for off in offsets[1:]:
+            out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+        out.extend(
+            (
+                f"trailer\n<< /Size {len(objects) + 1} /Root {catalog_id} 0 R /Info {info_id} 0 R >>\n"
+                f"startxref\n{xref_pos}\n%%EOF\n"
+            ).encode("ascii")
+        )
+        return bytes(out)
+
+
+def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: GameData) -> None:
+    s = compute_sheet(char, game)
+    x0 = MARGIN_X
+    y = MARGIN_TOP
+
+    # ── Header Band ──
+    xp_box_w = 152.0
+    title_w = CONTENT_WIDTH - xp_box_w - 12.0
+    name = char.get("name") or "Unnamed Adventurer"
+    c.text(x0, y, _truncate_text(name, title_w, "serif_bold", 20.0), font_key="serif_bold", size=20.0, color=CLR_INK)
+    meta_line1 = f"{s['race']['name']} {s['cls']['name']}  |  Level {s['level']}  |  {char.get('alignment') or 'Neutral'}"
+    meta_line2 = f"Player: {char.get('player') or '____________'}   Deity: {char.get('deity') or '____________'}"
+    c.text(x0, y + 25.0, _truncate_text(meta_line1, title_w, "sans_bold", 9.5), font_key="sans_bold", size=9.5, color=CLR_INK_2)
+    c.text(x0, y + 38.0, _truncate_text(meta_line2, title_w, "sans", 8.5), font_key="sans", size=8.5, color=CLR_MUTED)
+
+    xp_x = x0 + CONTENT_WIDTH - xp_box_w
+    c.rect(xp_x, y, xp_box_w, 50.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.7)
+    next_xp = f"{s['xp_next']:,}" if s["xp_next"] is not None else "Max"
+    c.text(xp_x + 8, y + 5, f"XP:     {char.get('xp', 0):,}", font_key="mono", size=8.0, color=CLR_INK)
+    c.text(xp_x + 8, y + 16, f"Next:   {next_xp}", font_key="mono", size=8.0, color=CLR_INK)
+    c.text(xp_x + 8, y + 27, f"XP Adj: {fmt_mod(s['xp_pct'])}%", font_key="mono", size=8.0, color=CLR_INK)
+    c.text(xp_x + 8, y + 38, f"HD:     {s['hd_label']}", font_key="mono_bold", size=8.0, color=CLR_ACCENT)
+
+    y += 56.0
+    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=CLR_ACCENT, width=1.4)
+    y += 10.0
+
+    # ── Vital Stat Strip (5 boxes) ──
+    vitals = [
+        ("HIT POINTS", str(s["hp"])),
+        ("ARMOR CLASS", f"{s['ac']} ({s['ac_vs_large']} lg)" if s["ac_vs_large"] != s["ac"] else str(s["ac"])),
+        ("MELEE AB", fmt_mod(s["melee_ab"])),
+        ("RANGED AB", fmt_mod(s["ranged_ab"])),
+        ("MOVE / RND", f"{s['move_ft']}'"),
+    ]
+    gap = 6.0
+    box_w = (CONTENT_WIDTH - gap * 4) / 5.0
+    for idx, (lbl, val) in enumerate(vitals):
+        bx = x0 + idx * (box_w + gap)
+        c.rect(bx, y, box_w, 36.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.6)
+        c.text(bx + box_w / 2.0, y + 6.0, val, font_key="serif_bold", size=14.0, color=CLR_INK, align="center")
+        c.text(bx + box_w / 2.0, y + 24.0, lbl, font_key="mono", size=6.8, color=CLR_MUTED, align="center")
+    y += 46.0
+
+    # ── Main Two-Column Section ──
+    left_w = 176.0
+    col_gap = 14.0
+    right_x = x0 + left_w + col_gap
+    right_w = CONTENT_WIDTH - left_w - col_gap
+
+    yl = y
+    yr = y
+
+    # Left Col: Ability Scores
+    yl = c.section_title(x0, yl, left_w, "Ability Scores")
+    for idx, k in enumerate(ABILITY_KEYS):
+        bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
+        c.rect(x0, yl, left_w, 17.0, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+        c.text(x0 + 6, yl + 4.0, k, font_key="sans_bold", size=8.5, color=CLR_INK)
+        c.text(x0 + 106, yl + 4.0, str(s["scores"][k]), font_key="mono_bold", size=9.5, color=CLR_INK, align="right")
+        c.text(x0 + left_w - 8, yl + 4.0, f"({fmt_mod(s['mods'][k])})", font_key="mono", size=8.5, color=CLR_INK_2, align="right")
+        yl += 17.0
+    yl += 10.0
+
+    # Left Col: Saving Throws
+    yl = c.section_title(x0, yl, left_w, "Saving Throws (d20 >= Target)")
+    for idx, sv in enumerate(s["saves"]):
+        bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
+        c.rect(x0, yl, left_w, 17.0, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+        bonus_txt = f" (+{sv['bonus']})" if sv["bonus"] else ""
+        c.text(x0 + 6, yl + 4.0, _truncate_text(sv["label"] + bonus_txt, left_w - 40, "sans", 8.0), font_key="sans", size=8.0, color=CLR_INK)
+        c.text(x0 + left_w - 8, yl + 4.0, str(sv["target"]), font_key="mono_bold", size=9.0, color=CLR_ACCENT, align="right")
+        yl += 17.0
+    yl += 10.0
+
+    # Left Col: Character Details & Languages
+    yl = c.section_title(x0, yl, left_w, "Details & Languages")
+    detail_lines = [
+        f"Age: {char.get('age') or '-'}  |  Ht: {char.get('height') or '-'}",
+        f"Wt: {char.get('weight') or '-'}  |  Init: {fmt_mod(s['initiative_mod'])}",
+        f"Max Retainers: {s['retainers']} (Loyalty {s['loyalty']})",
+        f"Languages: {', '.join(s['languages'])}",
+    ]
+    for dl in detail_lines:
+        yl = c.wrapped_block(x0, yl, left_w, dl, font_key="sans", size=8.0, leading=10.5, color=CLR_INK_2)
+    yl += 8.0
+
+    # Right Col: Armor & Weapons
+    yr = c.section_title(right_x, yr, right_w, "Armor & Weapons")
+    armor_line = f"Armor: {s['armor']['name']} (AC {s['armor']['ac']})  |  Shield: {s['shield']['name']} (+{s['shield']['ac_bonus']} AC)"
+    yr = c.wrapped_block(right_x, yr, right_w, armor_line, font_key="sans", size=8.3, leading=11.0, color=CLR_INK)
+    yr += 3.0
+
+    # Weapons Table Header
+    c.rect(right_x, yr, right_w, 15.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+    c.text(right_x + 5, yr + 3.5, "Weapon", font_key="sans_bold", size=7.8, color=CLR_INK)
+    c.text(right_x + 175, yr + 3.5, "AB", font_key="sans_bold", size=7.8, color=CLR_INK, align="right")
+    c.text(right_x + 255, yr + 3.5, "Damage", font_key="sans_bold", size=7.8, color=CLR_INK, align="right")
+    c.text(right_x + right_w - 6, yr + 3.5, "Range", font_key="sans_bold", size=7.8, color=CLR_INK, align="right")
+    yr += 15.0
+
+    weapons_list = s["weapons"] or [{"name": "Unarmed", "type": "melee", "damage": "1d2", "range": "Melee"}]
+    for idx, w in enumerate(weapons_list[:8]):
+        ab = s["ranged_ab"] if w.get("type") == "ranged" else s["melee_ab"]
+        dmg_mod = fmt_mod(s["mods"]["STR"]) if w.get("type") == "melee" and s["mods"]["STR"] != 0 else ""
+        bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
+        c.rect(right_x, yr, right_w, 15.5, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+        c.text(right_x + 5, yr + 3.5, _truncate_text(w["name"], 135, "sans_bold", 8.0), font_key="sans_bold", size=8.0, color=CLR_INK)
+        c.text(right_x + 175, yr + 3.5, fmt_mod(ab), font_key="mono", size=8.0, color=CLR_INK, align="right")
+        c.text(right_x + 255, yr + 3.5, f"{w['damage']}{dmg_mod}", font_key="mono", size=8.0, color=CLR_INK, align="right")
+        c.text(right_x + right_w - 6, yr + 3.5, _truncate_text(str(w.get("range") or "Melee"), 80, "sans", 7.8), font_key="sans", size=7.8, color=CLR_MUTED, align="right")
+        yr += 15.5
+    yr += 10.0
+
+    # Right Col: Equipment & Treasure
+    yr = c.section_title(right_x, yr, right_w, "Equipment & Treasure")
+    load_line = f"Gold Remaining: {s['remaining_gp']} gp  |  Load: {s['total_weight']} lbs ({s['enc_tier']}, light <= {s['light_limit']} lb)"
+    c.text(right_x, yr, load_line, font_key="sans_bold", size=8.0, color=CLR_INK)
+    yr += 11.5
+    gear_txt = ", ".join(f"{g['name']} ({g['weight']} lb)" for g in s["gear"]) or "None carried."
+    yr = c.wrapped_block(right_x, yr, right_w, gear_txt, font_key="sans", size=8.0, leading=10.5, color=CLR_INK_2, max_lines=5)
+    yr += 8.0
+
+    # Right Col: Magic Items
+    if s["magic_items"]:
+        yr = c.section_title(right_x, yr, right_w, f"Magic Items ({s['magic_item_chance_pct']}%/slot at Level {s['level']})")
+        for mi in s["magic_items"][:6]:
+            desc = f" -- {mi['desc']}" if mi.get("desc") else ""
+            yr = c.wrapped_block(right_x + 4, yr, right_w - 4, f"* {mi['name']}{desc}", font_key="sans", size=8.0, leading=10.5, color=CLR_INK_2, max_lines=2)
+        yr += 6.0
+
+    # Bottom Full-Width Abilities / Spells / Notes (below max(yl, yr))
+    yb = max(yl, yr) + 4.0
+    bottom_blocks: list[tuple[str, str]] = []
+
+    traits = list(s["race"].get("traits", [])) + list(s["cls"].get("features", []))
+    if traits:
+        bottom_blocks.append(("Racial & Class Abilities", "\n".join(f"* {t}" for t in traits)))
+    if s["thief_skills"]:
+        sk = "  |  ".join(f"{k}: {v}%" for k, v in s["thief_skills"].items())
+        bottom_blocks.append(("Thief Abilities (d% <= target)", sk))
+    if s["turn_undead"]:
+        tu = "  |  ".join(f"{k}: {v}" for k, v in s["turn_undead"].items())
+        bottom_blocks.append((f"Turn Undead -- Level {s['level']} (d20 >= target)", tu))
+    if s["spell_slots"] or char.get("spells_known"):
+        slot_hdr = ", ".join(f"L{k}:{v}" for k, v in s["spell_slots"].items()) if s["spell_slots"] else "None"
+        known_txt = ", ".join(char.get("spells_known") or []) or "None prepared"
+        bottom_blocks.append((f"Spells ({slot_hdr})", known_txt))
+    if s["retinue_retainers"]:
+        ret_lines = [
+            f"* {r.get('name', 'Retainer')} ({r.get('race_name', '')} {r.get('class_name', '')} L{r.get('level', 1)}) -- "
+            f"HP {r.get('hp', 1)}, AC {r.get('ac', 11)}, AB {fmt_mod(int(r.get('melee_ab', 0)))}, {r.get('primary_weapon', '')}, Loyalty {r.get('loyalty', s['loyalty'])}"
+            for r in s["retinue_retainers"]
+        ]
+        bottom_blocks.append((f"Retainers ({len(s['retinue_retainers'])}/{s['retainers']} -- 1/2 XP & 15% Share)", "\n".join(ret_lines)))
+    if s["retinue_followers"]:
+        fb = s["retinue_followers"]
+        f_lines = []
+        lt = fb.get("lieutenant") or {}
+        if lt:
+            f_lines.append(
+                f"* {lt.get('title', 'Lieutenant')}: {lt.get('name', '')} "
+                f"({lt.get('race_class', '')} L{lt.get('level', 2)}, HP {lt.get('hp', 10)}, AC {lt.get('ac', 14)}, ML {lt.get('morale', 8)})"
+            )
+        for u in fb.get("units") or []:
+            f_lines.append(
+                f"* {u.get('count', 1)}x {u.get('role', '')} (HD {u.get('hd', '1d6')}, AC {u.get('ac', 14)}, {u.get('attack', '')}, ML {u.get('morale', 8)})"
+            )
+        bottom_blocks.append((f"Stronghold Followers -- {fb.get('stronghold', 'Stronghold')} ({fb.get('total_count', 0)} Total)", "\n".join(f_lines)))
+
+    notes_parts = list(s["plugin_notes"])
+    if char.get("notes"):
+        notes_parts.append(str(char["notes"]))
+    if notes_parts:
+        bottom_blocks.append(("Background & Notes", "\n".join(notes_parts)))
+
+    footer_y = PAGE_HEIGHT - MARGIN_BOTTOM - 12.0
+    for hdr, content in bottom_blocks:
+        lines = _wrap_text(content, CONTENT_WIDTH, "sans", 8.0)
+        needed = 18.0 + len(lines) * 10.5
+        if yb + needed > footer_y - 6.0 and yb > MARGIN_TOP + 60.0:
+            c.text(x0, footer_y, "Basic Fantasy RPG · Character Sheet (continued on next page)", font_key="mono", size=7.2, color=CLR_MUTED)
+            c.new_page()
+            yb = MARGIN_TOP
+            c.text(x0, yb, f"{name} — Abilities & Notes (continued)", font_key="serif_bold", size=12.0, color=CLR_INK)
+            yb += 20.0
+        yb = c.section_title(x0, yb, CONTENT_WIDTH, hdr)
+        yb = c.wrapped_block(x0, yb, CONTENT_WIDTH, content, font_key="sans", size=8.0, leading=10.5, color=CLR_INK_2)
+        yb += 7.0
+
+    # Footer
+    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=CLR_RULE, width=0.5)
+    c.text(x0, footer_y, "Basic Fantasy RPG · Character Sheet", font_key="mono", size=7.5, color=CLR_MUTED)
+    c.text(x0 + CONTENT_WIDTH, footer_y, "Current HP: ______   GP: ______   SP: ______   CP: ______", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
+
+
+def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: GameData) -> None:
+    members = party.get("members", [])
+    sheets = [(m, compute_sheet(m, game)) for m in members]
+    size = len(sheets)
+    counts = party.get("counts", {"fighter": 0, "spellcaster": 0, "specialist": 0})
+    pcts = party.get("percentages", {"fighter": 0, "spellcaster": 0, "specialist": 0})
+    min_lv = int(party.get("min_level", 1))
+    max_lv = int(party.get("max_level", min_lv))
+    lvl_label = f"Level {min_lv}" if min_lv == max_lv else f"Levels {min_lv}-{max_lv}"
+    title = party.get("name") or "Basic Fantasy RPG Party Packet"
+
+    total_hp = sum(s["hp"] for _, s in sheets)
+    avg_hp = f"{(total_hp / size):.1f}" if size else "0"
+    avg_ac = f"{(sum(s['ac'] for _, s in sheets) / size):.1f}" if size else "0"
+    total_gp = round(sum(s["remaining_gp"] for _, s in sheets), 1)
+    total_wt = round(sum(s["total_weight"] for _, s in sheets), 1)
+    all_langs = sorted({lang for _, s in sheets for lang in s["languages"]})
+
+    x0 = MARGIN_X
+    y = MARGIN_TOP
+
+    # Header
+    box_w = 160.0
+    c.text(x0, y, _truncate_text(title, CONTENT_WIDTH - box_w - 12, "serif_bold", 19.0), font_key="serif_bold", size=19.0, color=CLR_INK)
+    c.text(x0, y + 24.0, f"Party Overview & Summary Sheet  |  {size} Adventurers  |  {lvl_label}", font_key="sans_bold", size=9.5, color=CLR_INK_2)
+    c.text(
+        x0,
+        y + 37.0,
+        f"Mix: {counts.get('fighter', 0)} Fighters ({pcts.get('fighter', 0)}%)  |  "
+        f"{counts.get('spellcaster', 0)} Spellcasters ({pcts.get('spellcaster', 0)}%)  |  "
+        f"{counts.get('specialist', 0)} Specialists ({pcts.get('specialist', 0)}%)",
+        font_key="sans",
+        size=8.3,
+        color=CLR_MUTED,
+    )
+    rx = x0 + CONTENT_WIDTH - box_w
+    c.rect(rx, y, box_w, 48.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.7)
+    c.text(rx + 8, y + 5, f"Date:    {(party.get('generated_at') or '')[:10] or '-'}", font_key="mono", size=7.8, color=CLR_INK)
+    c.text(rx + 8, y + 16, f"Members: {size} ({lvl_label})", font_key="mono", size=7.8, color=CLR_INK)
+    c.text(rx + 8, y + 27, f"Sheets:  {size} following", font_key="mono", size=7.8, color=CLR_INK)
+    c.text(rx + 8, y + 38, f"Gold:    {total_gp} gp", font_key="mono_bold", size=7.8, color=CLR_ACCENT)
+
+    y += 54.0
+    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=CLR_ACCENT, width=1.4)
+    y += 10.0
+
+    # 6 Summary Stat Boxes
+    stats = [
+        ("PARTY SIZE", str(size)),
+        ("TOTAL HP", str(total_hp)),
+        ("AVG HP", avg_hp),
+        ("AVG AC", avg_ac),
+        ("TOTAL GP", str(total_gp)),
+        ("LOAD LBS", str(total_wt)),
+    ]
+    sgap = 6.0
+    sw = (CONTENT_WIDTH - sgap * 5) / 6.0
+    for idx, (lbl, val) in enumerate(stats):
+        bx = x0 + idx * (sw + sgap)
+        c.rect(bx, y, sw, 33.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+        c.text(bx + sw / 2.0, y + 5.0, val, font_key="serif_bold", size=12.5, color=CLR_INK, align="center")
+        c.text(bx + sw / 2.0, y + 21.5, lbl, font_key="mono", size=6.5, color=CLR_MUTED, align="center")
+    y += 42.0
+
+    # Company Manifest Table
+    y = c.section_title(x0, y, CONTENT_WIDTH, "Company Manifest & Combat Summary")
+    cols = [
+        ("#", 18.0, "right"),
+        ("Name", 112.0, "left"),
+        ("Race & Class", 136.0, "left"),
+        ("Lvl", 24.0, "right"),
+        ("HP", 42.0, "right"),
+        ("AC", 26.0, "right"),
+        ("M/R AB", 46.0, "right"),
+        ("Move", 34.0, "right"),
+        ("STR/INT/WIS/DEX/CON/CHA", CONTENT_WIDTH - 438.0, "right"),
+    ]
+    c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+    cx = x0
+    for label, cw, align in cols:
+        tx = (cx + cw - 4) if align == "right" else (cx + 4)
+        c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.4, color=CLR_INK, align=align)
+        cx += cw
+    y += 15.0
+
+    for idx, (m, s) in enumerate(sheets, start=1):
+        nm = m.get("name") or f"Member {idx}"
+        row_vals = [
+            str(idx),
+            _truncate_text(nm, 104, "sans_bold", 7.6),
+            _truncate_text(f"{s['race']['name']} {s['cls']['name']}", 128, "sans", 7.5),
+            str(s["level"]),
+            f"{s['hp']} ({s['hd_label']})",
+            str(s["ac"]),
+            f"{fmt_mod(s['melee_ab'])}/{fmt_mod(s['ranged_ab'])}",
+            f"{s['move_ft']}'",
+            f"{s['scores']['STR']}/{s['scores']['INT']}/{s['scores']['WIS']}/{s['scores']['DEX']}/{s['scores']['CON']}/{s['scores']['CHA']}",
+        ]
+        bg = CLR_BG_ALT if idx % 2 == 1 else CLR_WHITE
+        c.rect(x0, y, CONTENT_WIDTH, 15.5, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+        cx = x0
+        for c_i, (val, (_, cw, align)) in enumerate(zip(row_vals, cols)):
+            fk = "sans_bold" if c_i == 1 else ("mono" if c_i >= 3 else "sans")
+            tx = (cx + cw - 4) if align == "right" else (cx + 4)
+            c.text(tx, y + 3.8, val, font_key=fk, size=7.4, color=CLR_INK, align=align)
+            cx += cw
+        y += 15.5
+    y += 10.0
+
+    # Saving Throws Table
+    if y + 18.0 + len(sheets) * 14.5 < PAGE_HEIGHT - 140.0:
+        y = c.section_title(x0, y, CONTENT_WIDTH, "Saving Throws Quick Reference (d20 >= target)")
+        sv_cols = [
+            ("Character", 160.0, "left"),
+            ("Death / Poison", 76.0, "right"),
+            ("Magic Wands", 76.0, "right"),
+            ("Paralysis / Petrify", 82.0, "right"),
+            ("Dragon Breath", 76.0, "right"),
+            ("Spells", CONTENT_WIDTH - 470.0, "right"),
+        ]
+        c.rect(x0, y, CONTENT_WIDTH, 14.5, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+        cx = x0
+        for label, cw, align in sv_cols:
+            tx = (cx + cw - 4) if align == "right" else (cx + 4)
+            c.text(tx, y + 3.2, label, font_key="sans_bold", size=7.4, color=CLR_INK, align=align)
+            cx += cw
+        y += 14.5
+
+        for idx, (m, s) in enumerate(sheets, start=1):
+            nm = m.get("name") or f"Member {idx}"
+            bg = CLR_BG_ALT if idx % 2 == 1 else CLR_WHITE
+            c.rect(x0, y, CONTENT_WIDTH, 14.5, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+            vals = [_truncate_text(nm, 150, "sans_bold", 7.6)] + [str(sv["target"]) for sv in s["saves"][:5]]
+            cx = x0
+            for c_i, (val, (_, cw, align)) in enumerate(zip(vals, sv_cols)):
+                fk = "sans_bold" if c_i == 0 else "mono_bold"
+                tx = (cx + cw - 4) if align == "right" else (cx + 4)
+                c.text(tx, y + 3.5, val, font_key=fk, size=7.6, color=CLR_INK, align=align)
+                cx += cw
+            y += 14.5
+        y += 10.0
+
+    # Two-Column Footer Notes: Capabilities + Marching Order & Languages
+    half_w = (CONTENT_WIDTH - 14.0) / 2.0
+    rx2 = x0 + half_w + 14.0
+    y_left = y
+    y_right = y
+
+    front_rank = [m.get("name") or "Fighter" for m, _ in sheets if m.get("party_role") == "fighter"]
+    mid_rank = [m.get("name") or "Specialist" for m, _ in sheets if m.get("party_role") == "specialist"]
+    rear_rank = [m.get("name") or "Caster" for m, _ in sheets if m.get("party_role") not in ("fighter", "specialist")]
+
+    caps: list[str] = []
+    for m, s in sheets:
+        nm = m.get("name") or "Member"
+        if s["spell_slots"]:
+            slots = "/".join(f"L{k}:{v}" for k, v in s["spell_slots"].items())
+            caps.append(f"* {nm} ({s['cls']['name']} {s['level']}): Spells {slots}")
+        if s["magic_items"]:
+            caps.append(f"* {nm}: Magic {', '.join(mi['name'] for mi in s['magic_items'])}")
+    if not caps:
+        caps.append("Martial company -- no spell slots or magic items recorded.")
+
+    y_left = c.section_title(x0, y_left, half_w, "Special Capabilities & Magic")
+    y_left = c.wrapped_block(x0, y_left, half_w, "\n".join(caps), font_key="sans", size=7.8, leading=10.2, color=CLR_INK_2, max_lines=10)
+
+    y_right = c.section_title(rx2, y_right, half_w, "Marching Order & Languages")
+    order_txt = (
+        f"Front Rank: {', '.join(front_rank) or '-'}\n"
+        f"Middle Rank: {', '.join(mid_rank) or '-'}\n"
+        f"Rear Rank: {', '.join(rear_rank) or '-'}\n"
+        f"Languages: {', '.join(all_langs) if all_langs else 'Common'}"
+    )
+    c.wrapped_block(rx2, y_right, half_w, order_txt, font_key="sans", size=7.8, leading=10.5, color=CLR_INK_2, max_lines=10)
+
+    footer_y = PAGE_HEIGHT - MARGIN_BOTTOM - 12.0
+    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=CLR_RULE, width=0.5)
+    c.text(x0, footer_y, "Basic Fantasy RPG · Party Overview & Summary Sheet", font_key="mono", size=7.5, color=CLR_MUTED)
+    c.text(x0 + CONTENT_WIDTH, footer_y, "Light: ______   Rations: ______   Treasure Share: ______", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
+
+
+def export_character_pdf(char: dict[str, Any], game: GameData) -> bytes:
+    """Render a standalone printable US Letter PDF character sheet."""
+    name = char.get("name") or "Character Sheet"
+    canvas = _PdfCanvas(title=f"{name} - Basic Fantasy Character Sheet")
+    _draw_character_sheet_on_canvas(canvas, char, game)
+    return canvas.to_bytes()
+
+
+def export_party_pdf(party: dict[str, Any], game: GameData) -> bytes:
+    """Render a multi-page US Letter PDF party packet (Overview + 1+ pages per member)."""
+    title = party.get("name") or "Basic Fantasy RPG Party Packet"
+    canvas = _PdfCanvas(title=title)
+    _draw_party_overview_on_canvas(canvas, party, game)
+    for member in party.get("members", []):
+        canvas.new_page()
+        _draw_character_sheet_on_canvas(canvas, member, game)
+    return canvas.to_bytes()

@@ -1,0 +1,7 @@
+{
+  "id": "bx_race_as_class",
+  "name": "B/X Race-as-Class (Dwarf, Elf, Halfling)",
+  "version": "1.0",
+  "description": "Adds classic 1981 B/X D&D & OSE race-as-class options: Dwarf (max L12), Elf (max L10, arcane spells L1-5), and Halfling (max L8), alongside separate race/class options.",
+  "author": "Basic Fantasy Folio"
+}

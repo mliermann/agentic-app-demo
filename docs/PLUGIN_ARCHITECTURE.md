@@ -1,0 +1,359 @@
+# Basic Fantasy Folio — Plugin System Architecture & Guide
+
+Basic Fantasy Folio separates **core SRD data** (`data/`) from **optional supplements and behavioral extensions** (`plugins/`). Content supplements—races, classes, spells, starter packs, weapons, gear, and rolling methods—are defined purely as **declarative JSON files** matching the standard `data/` schemas and instantiated through a single generic factory class (`JsonPluginFactory`). Python plugin files are reserved strictly for procedural hooks that cannot be expressed in static JSON (such as random background/keepsake generators).
+
+---
+
+## 1. Architecture Overview
+
+```
+data/
+  rules.json              Core ability mods, saves, encumbrance, roll methods
+  equipment.json          Base armor, shields, weapons, gear, starter packs
+  spells.json             Core Magic-User & Cleric spells (Levels 1–6)
+  names.json              Race-specific random name pools
+  races/*.json            Core SRD races (Human, Dwarf, Elf, Halfling)
+  classes/*.json          Core SRD classes (Fighter, Cleric, MU, Thief, multi)
+  encounters/*.json       Core human & humanoid encounter tables
+  plugins_config.json     Toggle state: { "enabled_plugins": [...] }
+
+plugins/
+  <bundle_id>/            Declarative JSON supplement bundle (zero Python!)
+    plugin.json           Required manifest
+    classes/*.json        Optional class definitions (same schema as data/classes/)
+    races/*.json          Optional race definitions (same schema as data/races/)
+    encounters/*.json     Optional encounter definitions (same schema as data/encounters/)
+    hit_dice_overrides.json Optional {class_id: hit_die_int} overrides (disables race HD cap)
+    spells.json           Optional spellbooks keyed by spell_type -> level -> list
+    starter_packs.json    Optional starter packs keyed by class_id
+    weapons.json          Optional array of extra weapon definitions
+    gear.json             Optional array of extra gear definitions
+    roll_methods.json     Optional array of extra ability-roll method definitions
+  <hook_id>.py            Optional Python hook plugin (e.g. backgrounds_quirks.py)
+```
+
+### Runtime Loading Pipeline
+
+```
+discover_and_load_plugins(plugins_dir, config_path)
+  │
+  ├── Reads enabled IDs from data/plugins_config.json
+  │
+  ├── Scans plugins/<dir>/plugin.json
+  │     └── JsonPluginFactory.from_directory(dir)
+  │           ├── Validates manifest & safe paths
+  │           ├── Loads races/*.json, classes/*.json
+  │           ├── Loads optional spells.json, starter_packs.json,
+  │           │   weapons.json, gear.json, roll_methods.json
+  │           └── Returns JsonSupplementPlugin instance
+  │                 └── If enabled -> plugin.register(registry)
+  │
+  └── Scans plugins/*.py  (skipping filenames beginning with "_")
+        └── Loads module with importlib, reads PLUGIN_INFO
+              └── If enabled -> module.register(registry)
+
+GameData.reload() merges PluginRegistry into the live rules snapshot:
+  ├── Races, Classes (with automatic race.allowed_classes eligibility wiring)
+  ├── Starter packs, Weapons, Gear
+  ├── Spell lists (merged per spell_type and spell level)
+  ├── Roll methods (deduplicated by id)
+  └── Background rollers & note hooks
+```
+
+Every part of the application—`rules.py`, `party.py`, `templates.py`, `exporters.py`, and `server.py`—reads from the unified `GameData` snapshot, so a JSON plugin class behaves identically to a core SRD class across character generation, leveling (1–20), spell selection, Turn Undead, Thief skills, party balancing, and printable sheet exports.
+
+---
+
+## 2. Core Components (`bfrpg/plugins.py`)
+
+### `PluginRegistry`
+In-memory collector populated during `GameData.reload()`:
+
+| Method | Purpose |
+| --- | --- |
+| `register_race(race)` | Adds/replaces a race definition keyed by `race["id"]`. |
+| `register_class(cls_data)` | Adds/replaces a class definition keyed by `cls_data["id"]`. |
+| `register_encounter(encounter)` | Adds/replaces an encounter archetype keyed by `encounter["id"]`. |
+| `register_hit_dice_override(class_id, hit_die, source)` | Overrides a class's hit die (e.g. AD&D Hit Dice) and bypasses racial HD cap. |
+| `register_starter_pack(class_id, pack)` | Attaches a default equipment pack for a class. |
+| `register_spells(spell_type, level, spells)` | Registers spells for a spell list (e.g. `"druid"`, `"3"`). |
+| `register_weapon(weapon)` | Appends a weapon entry to equipment options. |
+| `register_gear(item)` | Appends a gear entry to equipment options. |
+| `register_roll_method(method)` | Adds a rolling method if its `id` is not already present. |
+| `register_background_roller(plugin_id, label, fn)` | Adds a button & RNG roller in Section 3 (Python plugins only). |
+| `register_note_hook(plugin_id, fn)` | Adds computed note lines to sheets/exports (Python plugins only). |
+
+### `JsonPluginFactory`
+Generic factory class that constructs a `JsonSupplementPlugin` from any valid bundle folder without per-supplement Python code.
+
+```python
+from pathlib import Path
+from bfrpg.plugins import JsonPluginFactory, PluginRegistry
+
+plugin = JsonPluginFactory.from_directory(Path("plugins/supplement_druid"))
+registry = PluginRegistry()
+plugin.register(registry)
+```
+
+Safety & validation performed by `JsonPluginFactory`:
+- **Path traversal guard**: `_safe_child()` verifies every loaded file resolves inside the bundle directory.
+- **ID validation**: `plugin.json` IDs must match `^[a-z0-9][a-z0-9_-]{0,63}$`.
+- **Schema checks**: Every race/class JSON must be an object containing `id` and `name`; every class must define a non-empty `levels` object.
+- **Fault isolation**: A malformed plugin records an error in `meta["error"]` (displayed on the **Data & Plugins** page) without preventing other plugins or the server from loading.
+- **Ignore prefix**: Subdirectories or files starting with `_` or `.` are ignored.
+
+### `JsonSupplementPlugin`
+Lightweight runtime object returned by `JsonPluginFactory.from_directory(...)`:
+- `plugin.info` — normalized metadata dictionary from `plugin.json`
+- `plugin.provides_summary()` — human-readable summary shown in **Data & Plugins** (e.g. `1 class, 1 spell list, 1 pack`)
+- `plugin.register(registry)` — populates `PluginRegistry` and fills a default `"source"` label if omitted on individual JSON files
+
+---
+
+## 3. Built-In Supplement Bundles
+
+| Bundle Directory | Plugin ID | Type | Contents |
+| --- | --- | --- | --- |
+| `plugins/supplement_assassin/` | `supplement_assassin` | JSON Bundle | Assassin class (L1–20), starter pack |
+| `plugins/supplement_barbarian/` | `supplement_barbarian` | JSON Bundle | Barbarian class (L1–20), starter pack |
+| `plugins/supplement_druid/` | `supplement_druid` | JSON Bundle | Druid class (L1–20), Druid spells (L1–6), starter pack |
+| `plugins/supplement_gnome/` | `supplement_gnome` | JSON Bundle | Gnome race |
+| `plugins/supplement_necromancer/` | `supplement_necromancer` | JSON Bundle | Necromancer class (L1–20), Necromancer spells (L1–6), starter pack |
+| `plugins/supplement_rangers_paladins/` | `supplement_rangers_paladins` | JSON Bundle | Ranger & Paladin classes (L1–20), starter packs |
+| `plugins/bx_race_as_class/` | `bx_race_as_class` | JSON Bundle | B/X Dwarf (L1–12), Elf (L1–10, arcane spells L1–5), Halfling (L1–8) |
+| `plugins/adnd_hit_dice/` | `adnd_hit_dice` | JSON Bundle | Optional AD&D Hit Dice overrides (d12 Barbarian, d10 Fighter/Ranger, d8 Cleric/Druid, d6 Thief/Assassin/Bard, d4 Mage/Illusionist/Necromancer) |
+| `plugins/encounter_wilderness_tribes/` | `encounter_wilderness_tribes` | JSON Bundle | Gnoll Pack, Kobold Scouts, Bugbear Band encounters |
+| `plugins/encounter_frontier_folk/` | `encounter_frontier_folk` | JSON Bundle | Nomads, Northern Berserkers, Wandering Cultists encounters |
+| `plugins/encounter_border_raiders/` | `encounter_border_raiders` | JSON Bundle | Optional Lizardfolk Marsh-Raiders & Ogre Toll-Keepers encounters |
+| `plugins/backgrounds_quirks.py` | `backgrounds_quirks` | Python Hook | Random origin, keepsake & quirk generator |
+
+---
+
+## 4. JSON Schema Reference
+
+### `plugin.json` (Required)
+```json
+{
+  "id": "supplement_illusionist",
+  "name": "Supplement: Illusionist",
+  "version": "1.0",
+  "description": "Adds the Illusionist arcane specialist (Levels 1–20).",
+  "author": "Basic Fantasy Downloads"
+}
+```
+
+### `classes/<class_id>.json` (Matches `data/classes/*.json`)
+```json
+{
+  "id": "illusionist",
+  "name": "Illusionist",
+  "role": "spellcaster",
+  "source": "Plugin: Illusionist Supplement",
+  "description": "Arcane specialist in phantasms, light, and misdirection.",
+  "hit_die": 4,
+  "hp_after_9": 1,
+  "prime_requisites": ["INT"],
+  "ability_min": { "INT": 11, "DEX": 9 },
+  "armor_allowed": ["none"],
+  "shield_allowed": false,
+  "weapon_restriction": "mu_only",
+  "turn_undead": false,
+  "spellcaster": "illusionist",
+  "allowed_races": ["human", "elf", "gnome"],
+  "features": [
+    "No Armor or Shields: Restricted to dagger, cudgel, and staff.",
+    "Post-9th Level HP: Gains +1 HP per level after Level 9 (no CON modifier)."
+  ],
+  "levels": {
+    "1": {
+      "xp": 0,
+      "attack_bonus": 0,
+      "saves": {
+        "death_ray_poison": 13,
+        "magic_wands": 14,
+        "paralysis_petrify": 13,
+        "dragon_breath": 16,
+        "spells": 15
+      },
+      "spells_l1": 1,
+      "spell_slots": { "1": 1 }
+    }
+  }
+}
+```
+
+Notable optional class fields:
+- `role`: `"fighter"`, `"spellcaster"`, or `"specialist"` — used by the balanced **Party Generator** (`40–60%` fighters, `20–30%` spellcasters, remainder specialists).
+- `hp_after_9`: flat HP gained per level beyond Level 9 with **no Constitution modifier** (typically `2` for martial/thief classes, `1` for spellcasters).
+- `allowed_races`: optional list of race IDs permitted to pick this class; omit to allow all races.
+- `spell_slots`: object inside each level entry mapping spell level (`"1"`..`"6"`) to slot count.
+- `thief_skills`: object keyed by class level (`"1"`..`"20"`) mapping skill names to integer percentages.
+- `turn_undead` & `turn_undead_table`: set `"turn_undead": true` and provide `"turn_undead_table"` keyed by class level (`"1"`..`"20"`) with entries like `"13"`, `"T"`, `"D"`, or `"No"`.
+
+### `races/<race_id>.json` (Matches `data/races/*.json`)
+```json
+{
+  "id": "gnome",
+  "name": "Gnome",
+  "source": "Plugin: Gnome Supplement",
+  "description": "Inventive subterranean folk smaller than dwarves.",
+  "ability_min": { "INT": 9 },
+  "ability_max": { "STR": 17 },
+  "max_hit_die": 6,
+  "allowed_classes": ["cleric", "fighter", "magic_user", "thief"],
+  "xp_bonus_pct": 0,
+  "base_languages": ["Common", "Gnomish"],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 4,
+    "magic_wands": 4,
+    "paralysis_petrify": 4,
+    "dragon_breath": 3,
+    "spells": 4
+  },
+  "attack_bonuses": { "melee": 0, "ranged": 0 },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 1,
+  "weapon_restrictions": "no_large_weapons",
+  "traits": [
+    "Darkvision: 60 feet range."
+  ]
+}
+```
+
+### `spells.json` (Optional)
+```json
+{
+  "illusionist": {
+    "1": [
+      {
+        "name": "Color Spray",
+        "range": "20'",
+        "duration": "Instant",
+        "desc": "Cone of vivid light stuns or blinds creatures."
+      }
+    ]
+  }
+}
+```
+
+### `starter_packs.json` (Optional)
+```json
+{
+  "illusionist": {
+    "label": "Illusionist Pack",
+    "armor": "none",
+    "shield": "none",
+    "weapons": ["dagger", "quarterstaff"],
+    "gear": ["backpack", "spellbook", "lantern", "oil_flask", "rations_dry", "waterskin"]
+  }
+}
+```
+
+### `encounters/<encounter_id>.json` (Optional)
+```json
+{
+  "id": "river_smugglers",
+  "name": "River Smugglers",
+  "category": "human",
+  "weight": 8,
+  "terrains": ["road", "swamp", "forest", "settlement"],
+  "summary": "Skiff-men moving untaxed cargo under hooded lanterns.",
+  "alignment_weights": { "Lawful": 0, "Neutral": 60, "Chaotic": 40 },
+  "reaction_mod": -1,
+  "scale_tiers": {
+    "small": { "group_dice": "1d4+1", "label": "Lookout Skiff" },
+    "standard": { "group_dice": "2d4+2", "label": "Smuggling Crew" },
+    "large": { "group_dice": "3d6+4", "label": "River Ring" }
+  },
+  "base_units": [
+    {
+      "role": "Oarsman / Cutpurse",
+      "count_expr": "remaining",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1",
+      "hp_avg": 4,
+      "attack": "+1 (Short Sword 1d6 or Dagger 1d4)",
+      "move": "30' (10')",
+      "morale": 7,
+      "save_as": "T1",
+      "xp": 25,
+      "equipment": "Leather jerkin, boat hook, hooded lantern"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Crew Boss",
+      "class_id": "thief",
+      "min_group_size": 1,
+      "level_range": [2, 3],
+      "count_dice": "1",
+      "morale": 8,
+      "role_note": "Bribes or bluffs patrols before drawing steel."
+    }
+  ],
+  "mounts_and_vehicles": ["2 flat-bottomed skiffs draped in dark tarpaulins"],
+  "activities": ["Hauling oilskin crates up a muddy riverbank."],
+  "motives": ["Bypassing the harbor toll before dawn."],
+  "hooks": ["Will ferry the party secretly past a blockaded bridge for 20 gp."],
+  "treasure_notes": ["Contraband spices (80 gp) and 2d10 gp in silver."]
+}
+```
+
+---
+
+## 5. Step-by-Step: Adding a New JSON Supplement
+
+1. Create a folder under `plugins/`, e.g. `plugins/supplement_monk/`.
+2. Add `plugins/supplement_monk/plugin.json` with `id`, `name`, `version`, `description`, and `author`.
+3. Add class JSON files under `classes/` and/or race JSON files under `races/` using the standard schemas above.
+4. Optionally add `spells.json`, `starter_packs.json`, `weapons.json`, `gear.json`, or `roll_methods.json`.
+5. Open **Data & Plugins** in the web UI, click **Reload Data & Plugins**, and toggle your new bundle **Enable** (or add its `id` to `data/plugins_config.json`).
+
+No Python code edits and no server restart are required.
+
+---
+
+## 6. Authoring a Procedural Python Hook Plugin
+
+Use a single `.py` file directly inside `plugins/` only when you need dynamic Python callbacks:
+
+```python
+import random
+
+PLUGIN_INFO = {
+    "id": "my_hooks",
+    "name": "My Custom Hooks",
+    "version": "1.0",
+    "description": "Adds a custom note hook during character generation.",
+    "author": "Custom",
+}
+
+def on_notes(character: dict, rng: random.Random) -> list[str]:
+    return [f"Motto: Fortune favors level {character.get('level', 1)} heroes."]
+
+def register(registry) -> None:
+    registry.register_note_hook("my_hooks", on_notes)
+```
+
+---
+
+## 7. Enabling, Disabling, and Troubleshooting
+
+- **Toggle state**: Stored in `data/plugins_config.json` as `{"enabled_plugins": [...]}`.
+- **Hot reload**: Clicking **Reload Data & Plugins** (or toggling any plugin) re-runs `GameData.reload()` immediately.
+- **Load errors**: If a JSON file has invalid syntax or misses required fields (`id`, `name`, or `levels` for classes), the error appears inline beside that plugin on **Data & Plugins** while keeping the rest of the application running.
+- **Core vs. Plugin**: Files in `data/races/` and `data/classes/` are always active; plugin bundles in `plugins/<id>/` can be toggled on and off cleanly at any time.
+
+---
+
+## 8. Automated Verification
+
+Run the plugin and data loader tests (using Python's stdlib `unittest`—no extra packages required) after adding or editing any JSON bundle:
+
+```bash
+python3 -m unittest tests.test_plugins_and_data -v
+```
+
+These tests verify zero load errors across `data/` and `plugins/`, manifest/schema validation, `hit_dice_overrides.json` safety checks, fault isolation for malformed bundles, and temporary-copy toggling of `adnd_hit_dice` without modifying your live `data/plugins_config.json`.
+

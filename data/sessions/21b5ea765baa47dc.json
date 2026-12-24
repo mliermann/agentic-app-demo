@@ -1,0 +1,161 @@
+{
+  "id": "61dfcfead6",
+  "name": "Caelum Dawnwhisper",
+  "player": "",
+  "alignment": "Chaotic",
+  "deity": "",
+  "age": "193",
+  "height": "5'6\"",
+  "weight": "100 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "DEX": 14,
+    "INT": 12,
+    "CON": 11,
+    "STR": 10,
+    "WIS": 9,
+    "CHA": 7
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 10,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 9,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 7,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "elf",
+  "class_id": "assassin",
+  "hp_rolls": [
+    2
+  ],
+  "hp_override": null,
+  "hp": 2,
+  "starting_gold": 80,
+  "gold_dice": [
+    2,
+    5,
+    1
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [
+    "shortsword",
+    "dagger",
+    "crossbow_light"
+  ],
+  "gear": [
+    "backpack",
+    "thieves_tools",
+    "quarrels_20",
+    "rope_50",
+    "grappling_hook",
+    "torches_6",
+    "rations_dry",
+    "waterskin",
+    "flint_steel"
+  ],
+  "spells_known": [],
+  "bonus_languages": [],
+  "magic_items": [],
+  "magic_item_roll": {
+    "profile": "specialist",
+    "chance_pct": 0,
+    "slots": [
+      {
+        "category": "weapon",
+        "label": "Magic Weapon",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "armor",
+        "label": "Magic Armor",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "potion",
+        "label": "1-2 Potions",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "ring",
+        "label": "Magic Ring",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "misc",
+        "label": "Miscellaneous Item",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      }
+    ],
+    "total_items": 0
+  },
+  "include_retainers": false,
+  "retainers": [],
+  "followers": null,
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Acolyte expelled from an abbey for reading sealed ledgers",
+      "keepsake": "Folded charcoal rubbing of an unfamiliar door rune",
+      "quirk": "Never spends the oldest coin in the purse"
+    }
+  },
+  "updated_at": "2026-12-24T01:41:50.819012+00:00"
+}

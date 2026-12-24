@@ -1,0 +1,40 @@
+{
+  "ranger": {
+    "label": "Ranger Pack",
+    "armor": "leather",
+    "shield": "none",
+    "weapons": [
+      "longsword",
+      "shortbow",
+      "dagger"
+    ],
+    "gear": [
+      "backpack",
+      "arrows_20",
+      "rations_dry",
+      "rope_50",
+      "torches_6",
+      "waterskin",
+      "flint_steel",
+      "bedroll"
+    ]
+  },
+  "paladin": {
+    "label": "Paladin Pack",
+    "armor": "chain_mail",
+    "shield": "shield",
+    "weapons": [
+      "longsword",
+      "dagger"
+    ],
+    "gear": [
+      "backpack",
+      "holy_symbol_wood",
+      "rations_dry",
+      "torches_6",
+      "waterskin",
+      "flint_steel",
+      "rope_50"
+    ]
+  }
+}

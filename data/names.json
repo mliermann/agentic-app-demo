@@ -1,0 +1,62 @@
+{
+  "human": {
+    "first": [
+      "Aldric", "Rowan", "Maren", "Garrick", "Tessa", "Bram", "Isolde", "Corwin", "Nadia", "Hal",
+      "Cedric", "Freya", "Gideon", "Hanna", "Joren", "Klara", "Lukas", "Mira", "Oswin", "Sabine",
+      "Tamsin", "Ulric", "Wren", "Yorick", "Ansel", "Brigid", "Darius", "Elspeth", "Fletcher", "Greta"
+    ],
+    "surname": [
+      "Ashford", "Blackwood", "Carter", "Dunmore", "Farrow", "Greenhill", "Hawthorne", "Kettle",
+      "Mercer", "Northwood", "Redfern", "Sawyer", "Thorne", "Vane", "Whitlock", "Cooper",
+      "Millbrook", "Alder", "Barrow", "Tanner"
+    ]
+  },
+  "dwarf": {
+    "first": [
+      "Thorin", "Breda", "Dain", "Krag", "Helga", "Orin", "Nora", "Balin", "Sigrid", "Borin",
+      "Dagna", "Fargrim", "Hilda", "Kildrak", "Marda", "Rurik", "Thora", "Vondal", "Bofur", "Astrid"
+    ],
+    "surname": [
+      "Ironfoot", "Stonehelm", "Deepdelver", "Coppervein", "Oakenshield", "Hammerhand", "Flintbeard",
+      "Graniteback", "Redanvil", "Coldforge", "Goldbraid", "Shalebreaker", "Broadbelt", "Cragborn"
+    ]
+  },
+  "elf": {
+    "first": [
+      "Sylva", "Thaelen", "Lirael", "Aeris", "Caelum", "Elowen", "Faelar", "Mira", "Orion", "Vael",
+      "Althaea", "Caelir", "Erevan", "Galen", "Ivellios", "Lia", "Naivara", "Quarion", "Sariel", "Valanthe"
+    ],
+    "surname": [
+      "Silverleaf", "Moonbrook", "Starweaver", "Dawnwhisper", "Greenbough", "Nightbreeze", "Brightspear",
+      "Mossveil", "Sunstride", "Mistwood", "Autumnbranch", "Quietglade"
+    ]
+  },
+  "halfling": {
+    "first": [
+      "Pip", "Rosie", "Milo", "Bess", "Tobias", "Tansy", "Odo", "Cora", "Willem", "Nora",
+      "Alton", "Cade", "Eldon", "Lidda", "Merric", "Nedda", "Osborn", "Seraphina", "Verna", "Wellby"
+    ],
+    "surname": [
+      "Burrows", "Goodbarrel", "Greenbottle", "Highhill", "Tea Kettle", "Underbough", "Brandybuck",
+      "Brushgather", "Tosscobble", "Fairmeadow", "Pebblebrook", "Warmhearth", "Thornberry"
+    ]
+  },
+  "gnome": {
+    "first": [
+      "Bimpnottin", "Zanna", "Nib", "Tilly", "Pock", "Mina", "Gimble", "Orla",
+      "Alston", "Boddynock", "Carlin", "Dimble", "Ellyjobell", "Fonkin", "Nyx", "Wrenn"
+    ],
+    "surname": [
+      "Beren", "Clockwork", "Turen", "Garrick", "Ningel", "Sparkfinger", "Scheppen", "Tock", "Badgerfoot", "Lensmaker"
+    ]
+  },
+  "default": {
+    "first": [
+      "Alden", "Brea", "Caspian", "Dara", "Emrys", "Fiora", "Garran", "Helena", "Ivar", "Juno",
+      "Kael", "Liora", "Magnus", "Nessa", "Orson", "Petra", "Quin", "Rhea", "Soren", "Vera"
+    ],
+    "surname": [
+      "Wayfarer", "Stormborn", "Vanguard", "Brightwater", "Ironwood", "Ravensong", "Crossroads", "Fairwind"
+    ]
+  }
+}

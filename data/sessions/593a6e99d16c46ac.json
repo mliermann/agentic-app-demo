@@ -1,0 +1,108 @@
+{
+  "id": "ad2707c4a9",
+  "name": "Greta Barrow",
+  "player": "",
+  "alignment": "Neutral",
+  "deity": "",
+  "age": "35",
+  "height": "6'2\"",
+  "weight": "174 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "STR": 15,
+    "DEX": 12,
+    "CON": 12,
+    "WIS": 9,
+    "INT": 9,
+    "CHA": 9
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 15,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 9,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 9,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 9,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "human",
+  "class_id": "barbarian",
+  "hp_rolls": [
+    6
+  ],
+  "hp_override": null,
+  "hp": 6,
+  "starting_gold": 70,
+  "gold_dice": [
+    2,
+    1,
+    4
+  ],
+  "armor_id": "leather",
+  "shield_id": "shield",
+  "weapons": [
+    "battle_axe",
+    "hand_axe",
+    "javelin"
+  ],
+  "gear": [
+    "backpack",
+    "rope_50",
+    "rations_dry",
+    "torches_6",
+    "waterskin",
+    "flint_steel",
+    "bedroll"
+  ],
+  "spells_known": [],
+  "bonus_languages": [],
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Grave-digger who swore an oath to lay a restless knight to rest",
+      "keepsake": "Stained letter addressed to a name you do not recognize",
+      "quirk": "Speaks softly indoors and whistles on empty roads"
+    }
+  },
+  "updated_at": "2026-12-23T21:33:09.123708+00:00"
+}

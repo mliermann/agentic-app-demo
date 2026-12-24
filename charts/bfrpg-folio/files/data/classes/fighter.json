@@ -1,0 +1,268 @@
+{
+  "id": "fighter",
+  "name": "Fighter",
+  "source": "BFRPG Core SRD",
+  "description": "Master of arms and armor with the strongest Hit Die and fastest attack bonus progression. May wield any weapon and wear any armor.",
+  "hit_die": 8,
+  "prime_requisites": [
+    "STR"
+  ],
+  "armor_allowed": [
+    "none",
+    "leather",
+    "metal"
+  ],
+  "shield_allowed": true,
+  "weapon_restriction": "none",
+  "turn_undead": false,
+  "spellcaster": null,
+  "features": [
+    "Unrestricted Arms & Armor: May use any weapon, armor, and shield permitted by race.",
+    "Stalwart Vitality: Rolls d8 Hit Dice (capped at d6 for Elves and Halflings).",
+    "Swift Martial Growth: Gains +1 attack bonus at 1st level and improves rapidly."
+  ],
+  "levels": {
+    "1": {
+      "xp": 0,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 14,
+        "dragon_breath": 15,
+        "spells": 17
+      },
+      "spells_l1": 0
+    },
+    "2": {
+      "xp": 2000,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 14,
+        "dragon_breath": 15,
+        "spells": 17
+      },
+      "spells_l1": 0
+    },
+    "3": {
+      "xp": 4000,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 14,
+        "dragon_breath": 15,
+        "spells": 17
+      },
+      "spells_l1": 0
+    },
+    "4": {
+      "xp": 8000,
+      "attack_bonus": 3,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 12,
+        "dragon_breath": 13,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "5": {
+      "xp": 16000,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 12,
+        "dragon_breath": 13,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "6": {
+      "xp": 32000,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 12,
+        "dragon_breath": 13,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "7": {
+      "xp": 64000,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 10,
+        "dragon_breath": 10,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "8": {
+      "xp": 120000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 10,
+        "dragon_breath": 10,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "9": {
+      "xp": 240000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 10,
+        "dragon_breath": 10,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "10": {
+      "xp": 360000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 8,
+        "dragon_breath": 8,
+        "spells": 11
+      },
+      "spells_l1": 0
+    },
+    "11": {
+      "xp": 480000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 8,
+        "dragon_breath": 8,
+        "spells": 11
+      },
+      "spells_l1": 0
+    },
+    "12": {
+      "xp": 600000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 8,
+        "dragon_breath": 8,
+        "spells": 11
+      },
+      "spells_l1": 0
+    },
+    "13": {
+      "xp": 720000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 6,
+        "dragon_breath": 5,
+        "spells": 9
+      },
+      "spells_l1": 0
+    },
+    "14": {
+      "xp": 840000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 6,
+        "dragon_breath": 5,
+        "spells": 9
+      },
+      "spells_l1": 0
+    },
+    "15": {
+      "xp": 960000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 6,
+        "dragon_breath": 5,
+        "spells": 9
+      },
+      "spells_l1": 0
+    },
+    "16": {
+      "xp": 1080000,
+      "attack_bonus": 9,
+      "saves": {
+        "death_ray_poison": 3,
+        "magic_wands": 4,
+        "paralysis_petrify": 5,
+        "dragon_breath": 4,
+        "spells": 7
+      },
+      "spells_l1": 0
+    },
+    "17": {
+      "xp": 1200000,
+      "attack_bonus": 9,
+      "saves": {
+        "death_ray_poison": 3,
+        "magic_wands": 4,
+        "paralysis_petrify": 5,
+        "dragon_breath": 4,
+        "spells": 7
+      },
+      "spells_l1": 0
+    },
+    "18": {
+      "xp": 1320000,
+      "attack_bonus": 10,
+      "saves": {
+        "death_ray_poison": 3,
+        "magic_wands": 4,
+        "paralysis_petrify": 5,
+        "dragon_breath": 4,
+        "spells": 7
+      },
+      "spells_l1": 0
+    },
+    "19": {
+      "xp": 1440000,
+      "attack_bonus": 10,
+      "saves": {
+        "death_ray_poison": 2,
+        "magic_wands": 3,
+        "paralysis_petrify": 4,
+        "dragon_breath": 3,
+        "spells": 6
+      },
+      "spells_l1": 0
+    },
+    "20": {
+      "xp": 1560000,
+      "attack_bonus": 10,
+      "saves": {
+        "death_ray_poison": 2,
+        "magic_wands": 3,
+        "paralysis_petrify": 4,
+        "dragon_breath": 3,
+        "spells": 6
+      },
+      "spells_l1": 0
+    }
+  },
+  "role": "fighter",
+  "hp_after_9": 2
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Basic Fantasy Folio",
+  "description": "A native Python, zero-JavaScript character generator and printable sheet studio for the Basic Fantasy RPG with extensible JSON data files and plugins.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

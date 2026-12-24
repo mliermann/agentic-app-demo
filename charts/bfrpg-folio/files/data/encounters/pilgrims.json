@@ -1,0 +1,84 @@
+{
+  "id": "pilgrims",
+  "name": "Pilgrims & Acolytes",
+  "category": "human",
+  "weight": 9,
+  "terrains": ["road", "clear", "forest", "hills", "mountains", "settlement"],
+  "summary": "Devout travelers walking in solemn procession toward a distant shrine, monastery, or holy spring.",
+  "alignment_weights": {"Lawful": 75, "Neutral": 20, "Chaotic": 5},
+  "reaction_mod": 2,
+  "scale_tiers": {
+    "small": {"group_dice": "1d6+2", "label": "Shrine Procession"},
+    "standard": {"group_dice": "2d6+4", "label": "Pilgrim Band"},
+    "large": {"group_dice": "4d6+6", "label": "Great Pilgrimage"}
+  },
+  "base_units": [
+    {
+      "role": "Lay Pilgrim",
+      "count_expr": "75%",
+      "ac": 11,
+      "ac_desc": 8,
+      "hd": "1-1",
+      "hp_avg": 3,
+      "attack": "+0 (Walking Staff 1d4)",
+      "move": "30' (10')",
+      "morale": 6,
+      "save_as": "NM",
+      "xp": 10,
+      "equipment": "Robes, walking staff, wooden holy token, gourd of water, bread"
+    },
+    {
+      "role": "Sworn Guard / Templar",
+      "count_expr": "remaining",
+      "ac": 14,
+      "ac_desc": 5,
+      "hd": "1",
+      "hp_avg": 5,
+      "attack": "+1 (Mace 1d6 or Quarterstaff 1d6)",
+      "move": "30' (10')",
+      "morale": 8,
+      "save_as": "F1",
+      "xp": 25,
+      "equipment": "Chain shirt or studded leather, shield, mace, tabard"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Prior / Traveling Cleric",
+      "class_id": "cleric",
+      "min_group_size": 1,
+      "level_range": [1, 3],
+      "count_dice": "1",
+      "morale": 9,
+      "role_note": "Tends the footsore, blesses travelers, and carries a sacred relic or writ."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "1 handcart carrying incense, beeswax candles, and a small gilded reliquary",
+    "1 tired donkey bearing bedding, alms bowl, and healing herbs"
+  ],
+  "activities": [
+    "Chanting quiet hymns while stepping single-file along the dusty verge.",
+    "Pausing beneath an old oak to tend a blistered elder and share flatbread.",
+    "Stacking prayer stones beside a mossy wayside shrine.",
+    "Searching anxiously for a missing novice who wandered off the trail."
+  ],
+  "motives": [
+    "Reaching a remote mountain abbey before the equinox bell tolls.",
+    "Returning stolen bones or a blessed chalice to its rightful crypt.",
+    "Offering penance for a bad harvest, plague, or family oath.",
+    "Seeking sanctuary after their valley chapel was raided."
+  ],
+  "hooks": [
+    "If given rations or safe passage, the cleric casts Cure Light Wounds on a wounded PC.",
+    "Claims an ancient crypt near the shrine recently broke open from within.",
+    "Offers 20 gp and a blessed silver holy symbol for recovering a lost relic.",
+    "Knows a safe hidden ford across the flooded river ahead."
+  ],
+  "treasure_notes": [
+    "Alms pouch holds 2d6 gp, 4d10 sp, and 6d10 cp; silver censer worth 35 gp.",
+    "A minor relic box containing beeswax seals, embroidered stoles (20 gp), and 1 flask of holy water.",
+    "Little coin (3d8 sp total), though the prior carries a jar of soothing poultices (1d4 uses, +1 hp rest)."
+  ],
+  "source": "Core: B/X & BFRPG SRD"
+}

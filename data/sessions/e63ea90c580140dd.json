@@ -1,0 +1,96 @@
+{
+  "id": "1454f6b724",
+  "name": "Corwin",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "",
+  "height": "",
+  "weight": "",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "STR": 15,
+    "CON": 15,
+    "DEX": 11,
+    "WIS": 11,
+    "INT": 10,
+    "CHA": 8
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 15,
+      "formula": "4d6 drop lowest"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 10,
+      "formula": "4d6 drop lowest"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 15,
+      "formula": "4d6 drop lowest"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 8,
+      "formula": "4d6 drop lowest"
+    }
+  },
+  "race_id": "human",
+  "class_id": "fighter",
+  "hp_rolls": [
+    3
+  ],
+  "hp_override": null,
+  "hp": 4,
+  "starting_gold": 80,
+  "gold_dice": [
+    2,
+    1,
+    5
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [],
+  "gear": [],
+  "spells_known": [],
+  "bonus_languages": [],
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Charcoal burner who found a silver ring beneath an oak root",
+      "keepsake": "Cracked pocket compass whose needle drifts slightly west",
+      "quirk": "Never spends the oldest coin in the purse"
+    }
+  },
+  "updated_at": "2026-12-23T19:44:02.002134+00:00"
+}

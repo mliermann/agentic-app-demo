@@ -1,0 +1,142 @@
+{
+  "necromancer": {
+    "1": [
+      {
+        "name": "Read Magic",
+        "range": "Self",
+        "duration": "1 turn",
+        "desc": "Decipher magical inscriptions and scrolls."
+      },
+      {
+        "name": "Chilling Touch",
+        "range": "Touch",
+        "duration": "1 round/lvl",
+        "desc": "Necrotic frost clings to hand; melee touch deals 1d6 cold damage."
+      },
+      {
+        "name": "Detect Magic",
+        "range": "60'",
+        "duration": "2 turns",
+        "desc": "Reveals magical enchantments."
+      },
+      {
+        "name": "Detect Undead",
+        "range": "60'",
+        "duration": "6 turns",
+        "desc": "Senses nearby skeletons, zombies, ghouls, and other undead."
+      },
+      {
+        "name": "Cause Fear",
+        "range": "120'",
+        "duration": "2 turns",
+        "desc": "Target saves vs. Spells or flees in panic."
+      },
+      {
+        "name": "Protection from Good",
+        "range": "Touch",
+        "duration": "6 turns",
+        "desc": "+1 AC and saves against celestial or good foes."
+      },
+      {
+        "name": "Ghost Sound",
+        "range": "60'",
+        "duration": "2 turns",
+        "desc": "Creates eerie whispers, footsteps, or moans."
+      },
+      {
+        "name": "Spectral Hand",
+        "range": "90'",
+        "duration": "1 turn",
+        "desc": "Conjures a ghostly hand to carry light objects or deliver touch spells."
+      },
+      {
+        "name": "Sleep",
+        "range": "90'",
+        "duration": "5 min/lvl",
+        "desc": "Puts 2d6+3 HD of creatures into unnatural slumber."
+      }
+    ],
+    "2": [
+      {
+        "name": "Ghoul Touch",
+        "range": "Touch",
+        "duration": "1 round/lvl",
+        "desc": "Paralyzes living target on hit (save vs. Paralysis)."
+      },
+      {
+        "name": "Command Undead",
+        "range": "60'",
+        "duration": "1 turn/lvl",
+        "desc": "Sways mindless or intelligent undead to obey orders."
+      },
+      {
+        "name": "Darkness 15' Radius",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Magical pitch darkness blocking even darkvision."
+      }
+    ],
+    "3": [
+      {
+        "name": "Speak with Dead",
+        "range": "10'",
+        "duration": "3 questions",
+        "desc": "Interrogate a corpse for past memories."
+      },
+      {
+        "name": "Vampiric Touch",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Drains 1d6 HP per 2 levels to heal the caster."
+      },
+      {
+        "name": "Dispel Magic",
+        "range": "120'",
+        "duration": "Instant",
+        "desc": "Cancels magical effects in a 20' cube."
+      }
+    ],
+    "4": [
+      {
+        "name": "Enervation",
+        "range": "60'",
+        "duration": "1 turn/lvl",
+        "desc": "Ray drains strength and temporarily saps 1 level."
+      },
+      {
+        "name": "Fear",
+        "range": "60'",
+        "duration": "Special",
+        "desc": "Cone drives foes to flee dropping held gear."
+      }
+    ],
+    "5": [
+      {
+        "name": "Animate Dead",
+        "range": "60'",
+        "duration": "Permanent",
+        "desc": "Raises skeletons or zombies under the caster's command."
+      },
+      {
+        "name": "Cloudkill",
+        "range": "30'",
+        "duration": "6 turns",
+        "desc": "Drifting deadly vapor slaying weak creatures."
+      }
+    ],
+    "6": [
+      {
+        "name": "Death Spell",
+        "range": "240'",
+        "duration": "Instant",
+        "desc": "Slays 4d8 HD of living creatures in a 60' cube."
+      },
+      {
+        "name": "Soul Jar",
+        "range": "30'",
+        "duration": "Special",
+        "desc": "Stores the caster's spirit in a prepared gem or vessel."
+      }
+    ]
+  }
+}

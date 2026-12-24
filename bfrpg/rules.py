@@ -1,0 +1,1103 @@
+"""Basic Fantasy RPG character generation rules, dice rolling, and derived stats."""
+
+from __future__ import annotations
+
+import random
+import uuid
+from datetime import datetime, timezone
+from typing import Any
+
+from .data_loader import GameData
+from .magic_items import magic_item_chance_pct, roll_magic_items
+
+ABILITY_KEYS = ["STR", "INT", "WIS", "DEX", "CON", "CHA"]
+
+RANDOM_NAMES = {
+    "human": ["Aldric", "Rowan", "Maren", "Garrick", "Tessa", "Bram", "Isolde", "Corwin", "Nadia", "Hal"],
+    "dwarf": ["Thorin", "Breda", "Dain", "Krag", "Helga", "Gimli", "Orin", "Nora", "Balin", "Sigrid"],
+    "elf": ["Sylva", "Thaelen", "Lirael", "Aeris", "Caelum", "Elowen", "Faelar", "Mira", "Orion", "Vael"],
+    "halfling": ["Pip", "Rosie", "Milo", "Bess", "Tobias", "Tansy", "Odo", "Cora", "Willem", "Nora"],
+    "gnome": ["Bimpnottin", "Zanna", "Nib", "Tilly", "Pock", "Mina", "Gimble", "Orla"],
+}
+
+_RETAINER_DEMEANORS = [
+    "Loyal shield-mate who watches the flanks",
+    "Methodical lantern-bearer with steady nerves",
+    "Former frontier guard seeking steady coin",
+    "Soft-spoken scout who packs extra rations",
+    "Practical veteran who tests every flagstone",
+    "Devout initiate eager to prove their mettle",
+    "Sharp-eyed lookout who sleeps lightly on watch",
+    "Stout-hearted sell-sword loyal to fair shares",
+]
+
+_FOLLOWER_ARCHETYPE_STATS = {
+    "fighter": {"ac": 15, "hd": "1d8", "hp_each": 5, "attack": "+1 (Spear/Sword 1d6/1d8)", "equip": "Chain mail, shield, spear or longsword"},
+    "barbarian": {"ac": 13, "hd": "1d8", "hp_each": 6, "attack": "+1 (Battleaxe/Javelin 1d8/1d6)", "equip": "Hide armor, round shield, axe & javelins"},
+    "ranger": {"ac": 14, "hd": "1d8", "hp_each": 5, "attack": "+1 (Longbow/Sword 1d6/1d8)", "equip": "Leather armor, longbow, 20 arrows, cloak"},
+    "paladin": {"ac": 15, "hd": "1d8", "hp_each": 5, "attack": "+1 (Longsword/Crossbow 1d8)", "equip": "Chain mail, surcoat, shield, longsword"},
+    "dwarf_bx": {"ac": 15, "hd": "1d8", "hp_each": 6, "attack": "+1 (Battleaxe/Crossbow 1d8/1d6)", "equip": "Chain mail, shield, battleaxe, miner's gear"},
+    "cleric": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+0 (Mace 1d6)", "equip": "Chain mail or leather, mace, holy symbol"},
+    "druid": {"ac": 13, "hd": "1d6", "hp_each": 4, "attack": "+0 (Sling/Staff 1d4/1d6)", "equip": "Leather armor, oak staff, sling, mistletoe"},
+    "thief": {"ac": 13, "hd": "1d4", "hp_each": 3, "attack": "+0 (Shortsword/Dagger 1d6/1d4)", "equip": "Leather armor, shortsword, thieves' tools"},
+    "assassin": {"ac": 13, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Crossbow 1d4/1d6)", "equip": "Dark leather, light crossbow, twin daggers"},
+    "magic_user": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Staff/Dagger 1d6/1d4)", "equip": "Robes or leather guard gear, staff, spell-notes"},
+    "necromancer": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Club 1d4)", "equip": "Cowl, lantern, iron-shod staff, scroll case"},
+    "default": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+0 (Spear/Shortsword 1d6)", "equip": "Leather armor, shield, spear, bedroll"},
+}
+
+
+def ability_mod(score: int, game: GameData) -> int:
+    score = max(3, min(18, int(score)))
+    for row in game.rules.get("ability_modifiers", []):
+        if row["min"] <= score <= row["max"]:
+            return int(row["mod"])
+    return 0
+
+
+def ability_charisma_details(score: int, game: GameData) -> tuple[int, int]:
+    score = max(3, min(18, int(score)))
+    for row in game.rules.get("ability_modifiers", []):
+        if row["min"] <= score <= row["max"]:
+            return int(row.get("retainers", 4)), int(row.get("loyalty", 7))
+    return 4, 7
+
+
+def fmt_mod(val: int) -> str:
+    return f"+{val}" if val > 0 else str(val)
+
+
+def roll_single_ability(method: str, rng: random.Random) -> dict[str, Any]:
+    if method in ("4d6_drop_lowest", "4d6_drop_lowest_order"):
+        dice = [rng.randint(1, 6) for _ in range(4)]
+        dropped_idx = dice.index(min(dice))
+        total = sum(v for i, v in enumerate(dice) if i != dropped_idx)
+        return {"dice": dice, "dropped_index": dropped_idx, "bonus": 0, "total": total, "formula": "4d6 drop lowest"}
+    if method == "3d6_reroll_1s":
+        dice = [rng.randint(2, 6) for _ in range(3)]
+        return {"dice": dice, "dropped_index": None, "bonus": 0, "total": sum(dice), "formula": "3d6 reroll 1s"}
+    if method == "2d6_plus_6":
+        dice = [rng.randint(1, 6) for _ in range(2)]
+        return {"dice": dice, "dropped_index": None, "bonus": 6, "total": sum(dice) + 6, "formula": "2d6 + 6"}
+    dice = [rng.randint(1, 6) for _ in range(3)]
+    return {"dice": dice, "dropped_index": None, "bonus": 0, "total": sum(dice), "formula": "3d6"}
+
+
+def roll_ability_set(method: str, rng: random.Random | None = None) -> tuple[dict[str, int], dict[str, dict[str, Any]]]:
+    rng = rng or random.Random()
+    if method == "standard_array":
+        values = [15, 14, 13, 12, 10, 8]
+        scores = dict(zip(ABILITY_KEYS, values))
+        breakdowns = {
+            k: {"dice": [], "dropped_index": None, "bonus": 0, "total": v, "formula": "Standard array"}
+            for k, v in scores.items()
+        }
+        return scores, breakdowns
+
+    scores: dict[str, int] = {}
+    breakdowns: dict[str, dict[str, Any]] = {}
+    for key in ABILITY_KEYS:
+        res = roll_single_ability(method, rng)
+        scores[key] = res["total"]
+        breakdowns[key] = res
+    return scores, breakdowns
+
+
+def auto_assign_for_class(scores: dict[str, int], cls_data: dict[str, Any]) -> dict[str, int]:
+    """Assign current six ability values prioritizing the selected class's prime requisites."""
+    pool = sorted((int(scores.get(k, 10)) for k in ABILITY_KEYS), reverse=True)
+    primes = [p for p in cls_data.get("prime_requisites", []) if p in ABILITY_KEYS]
+    priority = list(primes)
+    for k in ["CON", "DEX", "STR", "WIS", "INT", "CHA"]:
+        if k not in priority:
+            priority.append(k)
+    return {k: pool[i] for i, k in enumerate(priority)}
+
+
+def effective_hit_die(race: dict[str, Any], cls_data: dict[str, Any]) -> int:
+    hd = int(cls_data.get("hit_die", 6))
+    if cls_data.get("ignore_race_hd_cap"):
+        return hd
+    return min(hd, int(race.get("max_hit_die", 8)))
+
+
+def roll_hit_points(
+    level: int,
+    hd: int,
+    con_mod: int,
+    max_first: bool = False,
+    hp_after_9: int = 2,
+    rng: random.Random | None = None,
+) -> tuple[int, list[int]]:
+    """Roll hit points using BFRPG rules: HD+CON for levels 1-9, flat hp_after_9 (no CON) for 10-20."""
+    rng = rng or random.Random()
+    lvl_clamped = max(1, min(20, int(level)))
+    hd_levels = min(lvl_clamped, 9)
+    flat_levels = max(0, lvl_clamped - 9)
+    rolls: list[int] = []
+    total = 0
+    for lvl in range(1, hd_levels + 1):
+        r = hd if (lvl == 1 and max_first) else rng.randint(1, hd)
+        rolls.append(r)
+        total += max(1, r + con_mod)
+    total += flat_levels * max(0, int(hp_after_9))
+    return max(1, total), rolls
+
+
+def calculate_hp(
+    level: int,
+    hd: int,
+    con_mod: int,
+    hp_rolls: list[int],
+    hp_after_9: int = 2,
+) -> int:
+    """Compute total HP from stored level 1-9 die rolls plus flat post-level-9 bonus (no CON mod)."""
+    lvl_clamped = max(1, min(20, int(level)))
+    hd_levels = min(lvl_clamped, 9)
+    flat_levels = max(0, lvl_clamped - 9)
+    total = sum(max(1, int(r) + con_mod) for r in hp_rolls[:hd_levels])
+    total += flat_levels * max(0, int(hp_after_9))
+    return max(1, total)
+
+
+def get_spell_slots(cls_data: dict[str, Any], level: int) -> dict[str, int]:
+    """Return unlocked spell slots per spell level (e.g. {'1': 3, '2': 2}) for the given class level."""
+    lvl_table = cls_data.get("levels", {})
+    lvl_data = lvl_table.get(str(level))
+    if lvl_data is None and lvl_table:
+        numeric = sorted(int(k) for k in lvl_table.keys() if str(k).isdigit())
+        below = [n for n in numeric if n <= level]
+        pick = str(max(below)) if below else str(numeric[0])
+        lvl_data = lvl_table.get(pick) or {}
+    lvl_data = lvl_data or {}
+    raw = lvl_data.get("spell_slots")
+    slots: dict[str, int] = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            try:
+                cnt = int(v)
+            except (TypeError, ValueError):
+                continue
+            if cnt > 0:
+                slots[str(int(k))] = cnt
+    else:
+        l1 = int(lvl_data.get("spells_l1", 0) or 0)
+        if l1 > 0:
+            slots["1"] = l1
+    return dict(sorted(slots.items(), key=lambda kv: int(kv[0])))
+
+
+def roll_starting_gold(game: GameData, rng: random.Random | None = None) -> tuple[int, list[int]]:
+    rng = rng or random.Random()
+    dice = [rng.randint(1, 6) for _ in range(3)]
+    mult = int(game.rules.get("starting_gold", {}).get("multiplier", 10))
+    return sum(dice) * mult, dice
+
+
+def generate_random_name(
+    race_id: str,
+    game: GameData | None = None,
+    rng: random.Random | None = None,
+    current_name: str = "",
+    include_surname: bool = True,
+) -> str:
+    """Pick a fresh race-appropriate name (given + optional surname) from data/names.json."""
+    rng = rng or random.Random()
+    names_data = game.names if game and game.names else {}
+    pool = names_data.get(race_id) or names_data.get("default")
+    if isinstance(pool, dict) and pool.get("first"):
+        first_list = list(pool["first"])
+        surname_list = list(pool.get("surname") or [])
+    else:
+        first_list = list(RANDOM_NAMES.get(race_id, RANDOM_NAMES["human"]))
+        surname_list = []
+
+    current_clean = (current_name or "").strip()
+    for _ in range(8):
+        first = rng.choice(first_list)
+        if include_surname and surname_list:
+            candidate = f"{first} {rng.choice(surname_list)}"
+        else:
+            candidate = first
+        if candidate != current_clean:
+            return candidate
+    return f"{rng.choice(first_list)} {rng.choice(surname_list)}" if (include_surname and surname_list) else rng.choice(first_list)
+
+
+def _random_age_height_weight(race: dict[str, Any], rng: random.Random) -> tuple[str, str, str]:
+    rid = race.get("id", "human")
+    ranges = {
+        "human": ((17, 38), (62, 74), (125, 215)),
+        "dwarf": ((40, 120), (48, 54), (130, 175)),
+        "elf": ((95, 260), (57, 66), (95, 145)),
+        "halfling": ((22, 65), (33, 40), (55, 85)),
+        "gnome": ((55, 170), (36, 42), (60, 90)),
+    }
+    age_r, ht_r, wt_r = ranges.get(rid, ((18, 40), (60, 72), (115, 200)))
+    age = f"{rng.randint(*age_r)}"
+    inches = rng.randint(*ht_r)
+    height = f"{inches // 12}'{inches % 12}\""
+    weight = f"{rng.randint(*wt_r)} lbs"
+    return age, height, weight
+
+
+def _pick_random_valid_race_class(
+    scores: dict[str, int],
+    assignable: bool,
+    game: GameData,
+    rng: random.Random,
+    allowed_class_ids: list[str] | None = None,
+) -> tuple[str, str, dict[str, int]]:
+    """Choose a random legal (race, class) pair for the rolled ability scores."""
+    race_ids = list(game.races.keys())
+    class_ids = [cid for cid in game.classes.keys() if (allowed_class_ids is None or cid in allowed_class_ids)]
+    if not class_ids:
+        class_ids = list(game.classes.keys())
+
+    candidates: list[tuple[str, str, dict[str, int]]] = []
+    for rid in race_ids:
+        race = game.races[rid]
+        allowed = race.get("allowed_classes") or list(game.classes.keys())
+        for cid in class_ids:
+            if cid not in allowed:
+                continue
+            cls_data = game.classes[cid]
+            assigned = auto_assign_for_class(scores, cls_data) if assignable else dict(scores)
+            check = validate_race_class({"ability_scores": assigned}, race, cls_data)
+            if check["valid"]:
+                candidates.append((rid, cid, assigned))
+
+    if candidates:
+        return rng.choice(candidates)
+
+    # Graceful fallback for very low "in order" rolls (e.g. every score < 9)
+    fallback_rid = "human" if "human" in game.races else race_ids[0]
+    fallback_cid = class_ids[0] if class_ids else ("fighter" if "fighter" in game.classes else next(iter(game.classes)))
+    cls_data = game.classes[fallback_cid]
+    assigned = auto_assign_for_class(scores, cls_data) if assignable else dict(scores)
+    return fallback_rid, fallback_cid, assigned
+
+
+def create_random_character(
+    game: GameData,
+    rng: random.Random | None = None,
+    method: str | None = None,
+    level: int = 1,
+    allowed_class_ids: list[str] | None = None,
+    forced_race_id: str | None = None,
+    include_magic_items: bool = True,
+    magic_chance_override_pct: int | None = None,
+    include_retainers: bool = False,
+    retainer_count: int | None = None,
+) -> dict[str, Any]:
+    """Generate a complete, ready-to-play random Basic Fantasy RPG character."""
+    rng = rng or random.Random()
+    roll_methods = game.rules.get("roll_methods", [])
+    valid_ids = {m["id"]: m for m in roll_methods if m["id"] != "manual"}
+    chosen_method = method if method in valid_ids else "4d6_drop_lowest"
+    method_obj = valid_ids.get(chosen_method, {"assignable": True})
+    assignable = bool(method_obj.get("assignable", True))
+
+    scores, breakdowns = roll_ability_set(chosen_method, rng)
+    if forced_race_id and forced_race_id in game.races:
+        race_id = forced_race_id
+        race = game.races[race_id]
+        if allowed_class_ids:
+            cid_pool = [c for c in allowed_class_ids if c in game.classes]
+        else:
+            allowed = race.get("allowed_classes") or list(game.classes.keys())
+            cid_pool = [c for c in allowed if c in game.classes] or list(game.classes.keys())
+        class_id = rng.choice(cid_pool)
+        cls_data = game.classes[class_id]
+        final_scores = auto_assign_for_class(scores, cls_data) if assignable else dict(scores)
+    else:
+        race_id, class_id, final_scores = _pick_random_valid_race_class(
+            scores, assignable, game, rng, allowed_class_ids=allowed_class_ids
+        )
+        race = game.races[race_id]
+        cls_data = game.classes[class_id]
+
+    if assignable:
+        roll_history = {
+            k: {
+                "dice": [],
+                "dropped_index": None,
+                "bonus": 0,
+                "total": final_scores[k],
+                "formula": method_obj.get("label", chosen_method),
+            }
+            for k in ABILITY_KEYS
+        }
+    else:
+        roll_history = breakdowns
+
+    class_max_lvl = int(cls_data.get("max_level") or 20)
+    level = max(1, min(class_max_lvl, int(level)))
+    hd = effective_hit_die(race, cls_data)
+    hp_after_9 = int(cls_data.get("hp_after_9", 2))
+    con_mod = ability_mod(final_scores["CON"], game)
+    hp, hp_rolls = roll_hit_points(level, hd, con_mod, max_first=False, hp_after_9=hp_after_9, rng=rng)
+    gold, gold_dice = roll_starting_gold(game, rng)
+    age, height, weight = _random_age_height_weight(race, rng)
+    alignment = rng.choice(["Lawful", "Neutral", "Chaotic"])
+
+    # Bonus languages from positive INT modifier
+    base_langs = set(race.get("base_languages", ["Common"]))
+    lang_slots = max(0, ability_mod(final_scores["INT"], game))
+    lang_pool = [l for l in game.rules.get("bonus_languages", []) if l not in base_langs]
+    bonus_languages = rng.sample(lang_pool, min(lang_slots, len(lang_pool))) if lang_slots else []
+
+    # Populate spells across all unlocked spell levels (1-6)
+    spells_known: list[str] = []
+    spell_type = cls_data.get("spellcaster")
+    spell_slots = get_spell_slots(cls_data, level)
+    if spell_type:
+        sp_book = game.spells.get(spell_type) or {}
+        if spell_type in ("magic_user", "necromancer"):
+            l1_list = [sp["name"] for sp in sp_book.get("1", [])]
+            if "Read Magic" in l1_list:
+                spells_known.append("Read Magic")
+                others = [sp for sp in l1_list if sp != "Read Magic"]
+                want_extra = max(1, int(spell_slots.get("1", 1)))
+                if others:
+                    spells_known.extend(rng.sample(others, min(want_extra, len(others))))
+            elif l1_list:
+                spells_known.extend(rng.sample(l1_list, min(max(2, int(spell_slots.get("1", 1))), len(l1_list))))
+            for sp_lvl, count in spell_slots.items():
+                if sp_lvl == "1":
+                    continue
+                sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
+                if sp_list:
+                    spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
+        else:
+            for sp_lvl, count in spell_slots.items():
+                sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
+                if sp_list:
+                    spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
+
+    xp = int((cls_data.get("levels", {}).get(str(level), {}) or {}).get("xp", 0))
+
+    char: dict[str, Any] = {
+        "id": uuid.uuid4().hex[:10],
+        "name": generate_random_name(race_id, game, rng, include_surname=True),
+        "player": "",
+        "alignment": alignment,
+        "deity": "",
+        "age": age,
+        "height": height,
+        "weight": weight,
+        "gender": "",
+        "level": level,
+        "xp": xp,
+        "roll_method": chosen_method,
+        "strict_rules": True,
+        "max_hp_first": False,
+        "ability_scores": final_scores,
+        "roll_history": roll_history,
+        "race_id": race_id,
+        "class_id": class_id,
+        "hp_rolls": hp_rolls,
+        "hp_override": None,
+        "hp": hp,
+        "starting_gold": gold,
+        "gold_dice": gold_dice,
+        "armor_id": "none",
+        "shield_id": "none",
+        "weapons": [],
+        "gear": [],
+        "spells_known": spells_known,
+        "bonus_languages": bonus_languages,
+        "magic_items": [],
+        "magic_item_roll": {},
+        "include_retainers": bool(include_retainers),
+        "retainers": [],
+        "followers": None,
+        "notes": "",
+        "plugin_data": {},
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    # Equip starter pack fitting budget & race/class rules
+    apply_starter_pack(char, game)
+
+    # Roll class-appropriate magic items (10% per level above 1 per item slot)
+    if include_magic_items:
+        magic_items, magic_summary = roll_magic_items(
+            race, cls_data, level, game, rng=rng, chance_override_pct=magic_chance_override_pct
+        )
+        char["magic_items"] = magic_items
+        char["magic_item_roll"] = magic_summary
+
+    # Roll plugin backgrounds if enabled
+    for roller in game.registry.background_rollers:
+        try:
+            char["plugin_data"][roller["plugin_id"]] = roller["fn"](rng)
+        except Exception:
+            pass
+
+    # Roll retainers (Level 2+) and stronghold followers (Level 9+) if requested
+    if include_retainers:
+        elig = retinue_eligibility(level, final_scores["CHA"], cls_data, game)
+        if elig["retainer_eligible"]:
+            rets, _ = generate_character_retainers(char, game, count=retainer_count, rng=rng)
+            char["retainers"] = rets
+        if elig["follower_eligible"]:
+            fols, _ = generate_character_followers(char, game, rng=rng)
+            char["followers"] = fols
+
+    return char
+
+
+def _parse_dice_formula(formula: str, rng: random.Random) -> tuple[list[int], int]:
+    """Parse simple dice formulas like '3d6', '2d8', or '2d6+2' into individual rolls & flat bonus."""
+    raw = (formula or "2d6").strip().lower().replace(" ", "")
+    bonus = 0
+    if "+" in raw:
+        dice_part, bonus_part = raw.split("+", 1)
+        try:
+            bonus = int(bonus_part)
+        except ValueError:
+            bonus = 0
+    else:
+        dice_part = raw
+    if "d" in dice_part:
+        cnt_s, sides_s = dice_part.split("d", 1)
+        try:
+            count = max(1, min(20, int(cnt_s or 1)))
+        except ValueError:
+            count = 2
+        try:
+            sides = max(2, min(100, int(sides_s)))
+        except ValueError:
+            sides = 6
+    else:
+        count, sides = 2, 6
+    rolls = [rng.randint(1, sides) for _ in range(count)]
+    return rolls, bonus
+
+
+def retinue_eligibility(
+    level: int, cha_score: int, cls_data: dict[str, Any], game: GameData
+) -> dict[str, Any]:
+    """Return BFRPG eligibility rules for hiring retainers (L2+) and attracting stronghold followers (L9+)."""
+    cfg = game.rules.get("retinue_rules") or {}
+    ret_min = int(cfg.get("retainer_min_level", 2))
+    fol_min = int(cfg.get("follower_min_level", 9))
+    xp_share = str(cfg.get("retainer_xp_share", "1/2 XP share"))
+    treasure_share = str(cfg.get("retainer_treasure_share", "15% share + upkeep"))
+
+    class_max_lvl = int(cls_data.get("max_level") or 20)
+    eff_level = max(1, min(class_max_lvl, int(level)))
+    max_retainers, loyalty = ability_charisma_details(cha_score, game)
+
+    ret_eligible = eff_level >= ret_min
+    max_ret_lvl = max(1, eff_level // 2) if ret_eligible else 0
+    fol_eligible = eff_level >= fol_min
+
+    sh_map = cfg.get("stronghold_followers") or {}
+    cid = str(cls_data.get("id", "fighter"))
+    spec = dict(
+        cls_data.get("followers")
+        or sh_map.get(cid)
+        or sh_map.get("default")
+        or {
+            "dice": "2d6",
+            "stronghold": "Frontier Stronghold",
+            "title": "Loyal Stronghold Followers",
+            "roles": ["Man-at-Arms", "Scout", "Archer", "Steward"],
+            "lieutenant": "Trusted Lieutenant",
+        }
+    )
+
+    return {
+        "effective_level": eff_level,
+        "retainer_min_level": ret_min,
+        "retainer_eligible": ret_eligible,
+        "max_retainers": max_retainers,
+        "max_retainer_level": max_ret_lvl,
+        "loyalty": loyalty,
+        "retainer_xp_share": xp_share,
+        "retainer_treasure_share": treasure_share,
+        "follower_min_level": fol_min,
+        "follower_eligible": fol_eligible,
+        "follower_spec": spec,
+    }
+
+
+def generate_character_retainers(
+    char: dict[str, Any],
+    game: GameData,
+    count: int | None = None,
+    rng: random.Random | None = None,
+) -> tuple[list[dict[str, Any]], str]:
+    """Generate BFRPG retainers (level <= employer_level // 2, count <= CHA cap) for eligible characters."""
+    rng = rng or random.Random()
+    cls_data = game.classes.get(char.get("class_id", "fighter")) or next(iter(game.classes.values()))
+    cha_score = int((char.get("ability_scores") or {}).get("CHA", 10))
+    level = int(char.get("level", 1))
+    elig = retinue_eligibility(level, cha_score, cls_data, game)
+
+    if not elig["retainer_eligible"]:
+        return [], f"Level {elig['effective_level']} characters cannot hire retainers yet (requires Level {elig['retainer_min_level']}+)."
+
+    cap = elig["max_retainers"]
+    if count is None:
+        target_count = rng.randint(1, cap)
+    else:
+        target_count = max(1, min(cap, int(count)))
+
+    max_ret_lvl = elig["max_retainer_level"]
+    base_loyalty = elig["loyalty"]
+    share_label = f"{elig['retainer_xp_share']} · {elig['retainer_treasure_share']}"
+    employer_align = str(char.get("alignment") or "Neutral")
+
+    # Prefer classic adventuring races & classes for hired retainers
+    race_pool = [r for r in ("human", "human", "dwarf", "elf", "halfling") if r in game.races]
+    if not race_pool:
+        race_pool = list(game.races.keys())
+    class_pool = [c for c in ("fighter", "fighter", "fighter", "thief", "cleric", "magic_user") if c in game.classes]
+    if not class_pool:
+        class_pool = list(game.classes.keys())
+
+    used_names: set[str] = {str(char.get("name") or "")}
+    retainers: list[dict[str, Any]] = []
+
+    for _ in range(target_count):
+        rid = rng.choice(race_pool)
+        race = game.races[rid]
+        allowed = race.get("allowed_classes") or class_pool
+        legal_classes = [c for c in class_pool if c in allowed]
+        cid = rng.choice(legal_classes) if legal_classes else (allowed[0] if allowed else class_pool[0])
+        cls_cap = int((game.classes.get(cid) or {}).get("max_level") or 20)
+        ret_lvl = rng.randint(1, max(1, min(max_ret_lvl, cls_cap)))
+
+        comp = create_random_character(
+            game,
+            rng=rng,
+            method="3d6_assign",
+            level=ret_lvl,
+            allowed_class_ids=[cid],
+            forced_race_id=rid,
+            include_magic_items=False,
+            include_retainers=False,
+        )
+        name = comp["name"]
+        if name in used_names:
+            name = generate_random_name(rid, game, rng, current_name=name, include_surname=True)
+        used_names.add(name)
+
+        cs = compute_sheet(comp, game)
+        primary_w = cs["weapons"][0] if cs["weapons"] else None
+        weapon_str = f"{primary_w['name']} ({primary_w['damage']})" if primary_w else "Club (1d4)"
+        armor_str = cs["armor"]["name"]
+        if cs["shield"]["id"] != "none":
+            armor_str = f"{armor_str} + {cs['shield']['name']}"
+        ret_align = employer_align if rng.random() < 0.7 else comp.get("alignment", "Neutral")
+
+        retainers.append(
+            {
+                "id": comp["id"],
+                "name": name,
+                "race_id": cs["race"]["id"],
+                "race_name": cs["race"]["name"],
+                "class_id": cs["cls"]["id"],
+                "class_name": cs["cls"]["name"],
+                "level": cs["level"],
+                "alignment": ret_align,
+                "hp": cs["hp"],
+                "hd_label": cs["hd_label"],
+                "ac": cs["ac"],
+                "melee_ab": cs["melee_ab"],
+                "ranged_ab": cs["ranged_ab"],
+                "move_ft": cs["move_ft"],
+                "armor": armor_str,
+                "primary_weapon": weapon_str,
+                "loyalty": base_loyalty,
+                "share": share_label,
+                "demeanor": rng.choice(_RETAINER_DEMEANORS),
+            }
+        )
+
+    msg = f"Recruited {len(retainers)} retainer(s) (CHA cap {cap}, loyalty {base_loyalty}, max level {max_ret_lvl})."
+    return retainers, msg
+
+
+def generate_character_followers(
+    char: dict[str, Any],
+    game: GameData,
+    rng: random.Random | None = None,
+) -> tuple[dict[str, Any] | None, str]:
+    """Generate Level 9+ Stronghold Followers per BFRPG stronghold rules."""
+    rng = rng or random.Random()
+    cls_data = game.classes.get(char.get("class_id", "fighter")) or next(iter(game.classes.values()))
+    cha_score = int((char.get("ability_scores") or {}).get("CHA", 10))
+    level = int(char.get("level", 1))
+    elig = retinue_eligibility(level, cha_score, cls_data, game)
+
+    if not elig["follower_eligible"]:
+        return None, f"Stronghold followers unlock at Level {elig['follower_min_level']}+ (currently Level {elig['effective_level']})."
+
+    spec = elig["follower_spec"]
+    formula = str(spec.get("dice", "2d6"))
+    rolls, bonus = _parse_dice_formula(formula, rng)
+    total_count = max(1, sum(rolls) + bonus)
+
+    cid = str(cls_data.get("id", "fighter"))
+    arch = _FOLLOWER_ARCHETYPE_STATS.get(cid, _FOLLOWER_ARCHETYPE_STATS["default"])
+    morale = min(12, max(6, elig["loyalty"] + 1))
+
+    # Appoint 1 named Lieutenant (Level 2 or 3) + distribute remaining ranks across unit roles
+    lt_level = 2 if elig["effective_level"] < 13 else 3
+    lt_race_id = str(char.get("race_id") or "human")
+    if lt_race_id not in game.races:
+        lt_race_id = "human"
+    lt_char = create_random_character(
+        game,
+        rng=rng,
+        method="3d6_assign",
+        level=lt_level,
+        allowed_class_ids=[cid] if cid in game.classes else None,
+        forced_race_id=lt_race_id,
+        include_magic_items=False,
+        include_retainers=False,
+    )
+    lt_sheet = compute_sheet(lt_char, game)
+    lieutenant = {
+        "name": lt_char["name"],
+        "title": str(spec.get("lieutenant", "Lieutenant")),
+        "race_class": f"{lt_sheet['race']['name']} {lt_sheet['cls']['name']}",
+        "level": lt_sheet["level"],
+        "hp": lt_sheet["hp"],
+        "ac": lt_sheet["ac"],
+        "attack": f"{fmt_mod(lt_sheet['melee_ab'])} ({lt_sheet['weapons'][0]['name']})" if lt_sheet["weapons"] else fmt_mod(lt_sheet["melee_ab"]),
+        "morale": morale,
+    }
+
+    roles = list(spec.get("roles") or ["Footman", "Scout", "Archer"])
+    remaining = max(0, total_count - 1)
+    counts_by_role: dict[str, int] = {}
+    if remaining > 0:
+        num_buckets = min(len(roles), remaining)
+        chosen_roles = roles[:num_buckets]
+        for idx in range(remaining):
+            role_name = chosen_roles[idx % num_buckets]
+            counts_by_role[role_name] = counts_by_role.get(role_name, 0) + 1
+
+    units = [
+        {
+            "count": cnt,
+            "role": role_name,
+            "hd": arch["hd"],
+            "hp_each": arch["hp_each"],
+            "ac": arch["ac"],
+            "attack": arch["attack"],
+            "morale": morale,
+            "equipment": arch["equip"],
+        }
+        for role_name, cnt in counts_by_role.items()
+    ]
+
+    bundle = {
+        "stronghold": str(spec.get("stronghold", "Frontier Stronghold")),
+        "title": str(spec.get("title", "Loyal Followers")),
+        "formula": formula,
+        "dice": rolls,
+        "bonus": bonus,
+        "total_count": total_count,
+        "lieutenant": lieutenant,
+        "units": units,
+        "upkeep": "Maintained by stronghold revenue; garrison & defend stronghold rather than delve dungeons.",
+    }
+    dice_txt = " + ".join(str(d) for d in rolls)
+    msg = f"Attracted {total_count} stronghold follower(s) ({formula}: [{dice_txt}]) for your {bundle['stronghold']}."
+    return bundle, msg
+
+
+def create_default_character(game: GameData, rng: random.Random | None = None) -> dict[str, Any]:
+    return create_random_character(game, rng=rng, method="4d6_drop_lowest", level=1)
+
+
+def validate_race_class(
+    char: dict[str, Any], race: dict[str, Any], cls_data: dict[str, Any]
+) -> dict[str, Any]:
+    """Return structured eligibility checks for selected race & class."""
+    scores = char["ability_scores"]
+    issues: list[str] = []
+
+    allowed_classes = race.get("allowed_classes", [])
+    if allowed_classes and cls_data["id"] not in allowed_classes:
+        issues.append(f"{race['name']} cannot select the {cls_data['name']} class under core rules.")
+
+    for ab, minimum in race.get("ability_min", {}).items():
+        if int(scores.get(ab, 0)) < int(minimum):
+            issues.append(f"{race['name']} requires {ab} {minimum}+ (currently {scores.get(ab, 0)}).")
+
+    for ab, maximum in race.get("ability_max", {}).items():
+        if int(scores.get(ab, 0)) > int(maximum):
+            issues.append(f"{race['name']} maximum {ab} is {maximum} (currently {scores.get(ab, 0)}).")
+
+    for pr in cls_data.get("prime_requisites", []):
+        min_req = int((cls_data.get("ability_min") or {}).get(pr, 9))
+        if int(scores.get(pr, 0)) < min_req:
+            issues.append(f"{cls_data['name']} requires Prime Requisite {pr} {min_req}+ (currently {scores.get(pr, 0)}).")
+
+    for ab, minimum in (cls_data.get("ability_min") or {}).items():
+        if ab in cls_data.get("prime_requisites", []):
+            continue
+        if int(scores.get(ab, 0)) < int(minimum):
+            issues.append(f"{cls_data['name']} requires {ab} {minimum}+ (currently {scores.get(ab, 0)}).")
+
+    return {"valid": len(issues) == 0, "issues": issues}
+
+
+def check_equipment_restrictions(
+    char: dict[str, Any], race: dict[str, Any], cls_data: dict[str, Any], game: GameData
+) -> list[str]:
+    warnings: list[str] = []
+    armor = game.armor_map().get(char.get("armor_id", "none"))
+    shield = game.shield_map().get(char.get("shield_id", "none"))
+    allowed_armor = cls_data.get("armor_allowed", ["none", "leather", "metal"])
+
+    if armor and armor.get("category", "none") not in allowed_armor:
+        warnings.append(f"{cls_data['name']} cannot wear {armor['name']}.")
+    if shield and shield["id"] != "none" and not cls_data.get("shield_allowed", True):
+        warnings.append(f"{cls_data['name']} cannot use a shield.")
+
+    w_map = game.weapon_map()
+    cls_wr = cls_data.get("weapon_restriction", "none")
+    race_wr = race.get("weapon_restrictions", "none")
+
+    for wid in char.get("weapons", []):
+        w = w_map.get(wid)
+        if not w:
+            continue
+        if cls_wr == "blunt_only" and not w.get("blunt", False):
+            warnings.append(f"{cls_data['name']} is restricted to blunt weapons ({w['name']}).")
+        if cls_wr == "mu_only" and not w.get("mu_allowed", False):
+            warnings.append(f"{cls_data['name']} cannot wield {w['name']}.")
+        if race_wr == "no_large_weapons" and w.get("large", False):
+            warnings.append(f"{race['name']} cannot wield large/two-handed weapon ({w['name']}).")
+
+    return warnings
+
+
+def apply_starter_pack(char: dict[str, Any], game: GameData) -> tuple[bool, str]:
+    cls_id = char.get("class_id", "fighter")
+    packs = game.equipment.get("starter_packs", {})
+    pack = packs.get(cls_id) or packs.get("fighter")
+    if not pack:
+        return False, "No starter pack configured."
+
+    race = game.races.get(char.get("race_id", "human"), {})
+    cls_data = game.classes.get(cls_id, {})
+    armor_map = game.armor_map()
+    shield_map = game.shield_map()
+    w_map = game.weapon_map()
+    g_map = game.gear_map()
+
+    budget = int(char.get("starting_gold", 100))
+    chosen_armor = pack.get("armor", "none")
+    chosen_shield = pack.get("shield", "none")
+    chosen_weapons = list(pack.get("weapons", []))
+    chosen_gear = list(pack.get("gear", []))
+
+    # Adapt large weapons automatically for Dwarves/Halflings/Gnomes
+    if race.get("weapon_restrictions") == "no_large_weapons":
+        adapted = []
+        for wid in chosen_weapons:
+            w = w_map.get(wid)
+            if w and w.get("large"):
+                if wid == "quarterstaff":
+                    adapted.append("club")
+                elif wid == "longbow":
+                    adapted.append("shortbow")
+                elif wid == "two_handed_sword":
+                    adapted.append("shortsword")
+                else:
+                    adapted.append("hand_axe")
+            else:
+                adapted.append(wid)
+        chosen_weapons = adapted
+
+    # Respect budget by stepping down armor if needed
+    def pack_cost(aid: str, sid: str, wids: list[str], gids: list[str]) -> float:
+        return (
+            float(armor_map.get(aid, {}).get("cost_gp", 0))
+            + float(shield_map.get(sid, {}).get("cost_gp", 0))
+            + sum(float(w_map.get(w, {}).get("cost_gp", 0)) for w in wids)
+            + sum(float(g_map.get(g, {}).get("cost_gp", 0)) for g in gids)
+        )
+
+    cost = pack_cost(chosen_armor, chosen_shield, chosen_weapons, chosen_gear)
+    if cost > budget and chosen_armor == "chain_mail" and "leather" in cls_data.get("armor_allowed", []):
+        chosen_armor = "leather"
+        cost = pack_cost(chosen_armor, chosen_shield, chosen_weapons, chosen_gear)
+    if cost > budget and chosen_armor == "leather":
+        chosen_armor = "none"
+        cost = pack_cost(chosen_armor, chosen_shield, chosen_weapons, chosen_gear)
+    while cost > budget and chosen_gear:
+        chosen_gear.pop()
+        cost = pack_cost(chosen_armor, chosen_shield, chosen_weapons, chosen_gear)
+
+    char["armor_id"] = chosen_armor
+    char["shield_id"] = chosen_shield
+    char["weapons"] = chosen_weapons
+    char["gear"] = chosen_gear
+
+    # Keep spellbook aligned if class casts arcane/necromantic/druid spells
+    sp_type = cls_data.get("spellcaster")
+    if sp_type in ("magic_user", "necromancer") and not char.get("spells_known"):
+        sp_list = [sp["name"] for sp in (game.spells.get(sp_type) or {}).get("1", [])]
+        if "Read Magic" in sp_list:
+            second = next((n for n in sp_list if n != "Read Magic"), "Read Magic")
+            char["spells_known"] = ["Read Magic", second]
+        elif sp_list:
+            char["spells_known"] = [sp_list[0]]
+    elif sp_type == "druid" and not char.get("spells_known"):
+        sp_list = [sp["name"] for sp in (game.spells.get("druid") or {}).get("1", [])]
+        if sp_list:
+            char["spells_known"] = [sp_list[0]]
+
+    return True, f"Equipped {pack.get('label', 'Starter Pack')} ({int(cost)} gp spent)."
+
+
+def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
+    """Compute all derived Basic Fantasy RPG character statistics from raw character JSON."""
+    race = game.races.get(char.get("race_id", "human")) or next(iter(game.races.values()))
+    cls_data = game.classes.get(char.get("class_id", "fighter")) or next(iter(game.classes.values()))
+
+    lvl_table = cls_data.get("levels", {})
+    numeric_lvls = sorted(int(k) for k in lvl_table.keys() if str(k).isdigit())
+    class_max_lvl = int(cls_data.get("max_level") or (numeric_lvls[-1] if numeric_lvls else 20))
+    requested_level = max(1, min(20, int(char.get("level", 1))))
+    level = min(requested_level, class_max_lvl)
+    lvl_key = str(level)
+    lvl_data = lvl_table.get(lvl_key)
+    if lvl_data is None and numeric_lvls:
+        below = [n for n in numeric_lvls if n <= level]
+        lvl_data = lvl_table.get(str(max(below) if below else numeric_lvls[0])) or {}
+    lvl_data = lvl_data or {}
+    next_lvl_data = lvl_table.get(str(level + 1))
+
+    scores = {k: max(3, min(18, int(char.get("ability_scores", {}).get(k, 10)))) for k in ABILITY_KEYS}
+    mods = {k: ability_mod(scores[k], game) for k in ABILITY_KEYS}
+    retainers, loyalty = ability_charisma_details(scores["CHA"], game)
+
+    hd = effective_hit_die(race, cls_data)
+    hp_after_9 = int(cls_data.get("hp_after_9", 2))
+    hd_levels = min(level, 9)
+    flat_levels = max(0, level - 9)
+    flat_hp_bonus = flat_levels * max(0, hp_after_9)
+    hd_label = f"{hd_levels}d{hd}+{flat_hp_bonus}" if flat_hp_bonus > 0 else f"{hd_levels}d{hd}"
+
+    hp_rolls = list(char.get("hp_rolls") or [])
+    while len(hp_rolls) < hd_levels:
+        hp_rolls.append(max(1, hd // 2 + 1))
+    computed_hp = calculate_hp(level, hd, mods["CON"], hp_rolls[:hd_levels], hp_after_9=hp_after_9)
+    hp_override = char.get("hp_override")
+    hp = max(1, int(hp_override)) if hp_override not in (None, "") else computed_hp
+
+    # Armor, Shield, AC
+    armor = game.armor_map().get(char.get("armor_id", "none"), {"id": "none", "name": "No Armor", "ac": 11, "cost_gp": 0, "weight": 0, "category": "none"})
+    shield = game.shield_map().get(char.get("shield_id", "none"), {"id": "none", "name": "No Shield", "ac_bonus": 0, "cost_gp": 0, "weight": 0})
+    ac = int(armor.get("ac", 11)) + int(shield.get("ac_bonus", 0)) + mods["DEX"]
+    ac_vs_large = ac + int(race.get("ac_bonus_vs_large", 0))
+
+    base_ab = int(lvl_data.get("attack_bonus", 0))
+    melee_ab = base_ab + mods["STR"] + int(race.get("attack_bonuses", {}).get("melee", 0))
+    ranged_ab = base_ab + mods["DEX"] + int(race.get("attack_bonuses", {}).get("ranged", 0))
+    initiative_mod = mods["DEX"] + int(race.get("initiative_bonus", 0))
+
+    # Saving throws (base target + racial bonus unless class table already includes B/X racial saves)
+    base_saves = lvl_data.get("saves", {})
+    race_save_bonuses = {} if cls_data.get("ignore_racial_save_bonuses") else race.get("saving_throw_bonuses", {})
+    saves = []
+    for cat in game.rules.get("saving_throw_categories", []):
+        k = cat["key"]
+        base_target = int(base_saves.get(k, 15))
+        bonus = int(race_save_bonuses.get(k, 0))
+        effective_target = max(2, base_target - bonus)
+        saves.append({
+            "key": k,
+            "label": cat["label"],
+            "short": cat["short"],
+            "base": base_target,
+            "bonus": bonus,
+            "target": effective_target,
+        })
+
+    # Prime requisite XP bonus/penalty + racial XP bonus
+    xp_pct = int(race.get("xp_bonus_pct", 0))
+    primes = cls_data.get("prime_requisites", [])
+    if primes:
+        pr_min = min(scores.get(p, 10) for p in primes)
+        for rule in game.rules.get("prime_req_xp_rules", []):
+            if rule["min"] <= pr_min <= rule["max"]:
+                xp_pct += int(rule["pct"])
+                break
+
+    # Languages
+    base_langs = list(race.get("base_languages", ["Common"]))
+    bonus_lang_slots = max(0, mods["INT"])
+    chosen_bonus_langs = [l for l in char.get("bonus_languages", []) if l not in base_langs][:bonus_lang_slots]
+    languages = base_langs + chosen_bonus_langs
+
+    # Equipment totals & encumbrance
+    w_map = game.weapon_map()
+    g_map = game.gear_map()
+    weapons_list = [w_map[wid] for wid in char.get("weapons", []) if wid in w_map]
+    gear_list = [g_map[gid] for gid in char.get("gear", []) if gid in g_map]
+
+    spent_gp = (
+        float(armor.get("cost_gp", 0))
+        + float(shield.get("cost_gp", 0))
+        + sum(float(w.get("cost_gp", 0)) for w in weapons_list)
+        + sum(float(g.get("cost_gp", 0)) for g in gear_list)
+    )
+    remaining_gp = round(float(char.get("starting_gold", 0)) - spent_gp, 1)
+
+    total_weight = (
+        float(armor.get("weight", 0))
+        + float(shield.get("weight", 0))
+        + sum(float(w.get("weight", 0)) for w in weapons_list)
+        + sum(float(g.get("weight", 0)) for g in gear_list)
+    )
+
+    enc = game.rules.get("encumbrance", {})
+    str_cap_bonus = max(0, mods["STR"] * int(enc.get("strength_bonus_per_mod_lbs", 15)))
+    light_limit = int(enc.get("light_max_lbs", 50)) + str_cap_bonus
+    heavy_limit = int(enc.get("heavy_max_lbs", 100)) + str_cap_bonus
+
+    arm_cat = armor.get("category", "none")
+    if arm_cat == "metal":
+        base_move = int(enc.get("metal_base_move", 20))
+    elif arm_cat == "leather":
+        base_move = int(enc.get("leather_base_move", 30))
+    else:
+        base_move = int(enc.get("unarmored_base_move", 40))
+
+    if total_weight <= light_limit:
+        enc_tier = "Light Load"
+        move_ft = base_move
+    elif total_weight <= heavy_limit:
+        enc_tier = "Heavy Load"
+        move_ft = max(10, base_move - int(enc.get("heavy_load_penalty_ft", 10)))
+    else:
+        enc_tier = "Overloaded"
+        move_ft = 10
+
+    raw_thief = cls_data.get("thief_skills") or {}
+    thief_skills = raw_thief.get(lvl_key)
+    if thief_skills is None and raw_thief:
+        # Fall back to highest defined level <= current level
+        valid_keys = [int(k) for k in raw_thief.keys() if str(k).isdigit() and int(k) <= level]
+        if valid_keys:
+            thief_skills = raw_thief.get(str(max(valid_keys)))
+        else:
+            thief_skills = raw_thief.get("1")
+
+    turn_undead = None
+    if cls_data.get("turn_undead"):
+        tu_table = cls_data.get("turn_undead_table")
+        if isinstance(tu_table, dict) and tu_table:
+            cand = tu_table.get(lvl_key)
+        else:
+            cand = cls_data.get("turn_undead_l1")
+        if isinstance(cand, dict) and any(str(v).strip().lower() not in ("no", "—", "-") for v in cand.values()):
+            turn_undead = cand
+
+    spell_type = cls_data.get("spellcaster")
+    spell_slots = get_spell_slots(cls_data, level) if spell_type else {}
+    spells_l1_slots = int(spell_slots.get("1", 0))
+    available_spells_by_level: dict[str, list[dict[str, Any]]] = {}
+    available_spells: list[dict[str, Any]] = []
+    if spell_type:
+        sp_book = game.spells.get(spell_type) or {}
+        if spell_slots:
+            for sp_lvl in spell_slots.keys():
+                lst = list(sp_book.get(sp_lvl, []))
+                if lst:
+                    available_spells_by_level[sp_lvl] = lst
+        elif sp_book.get("1"):
+            available_spells_by_level["1"] = list(sp_book.get("1", []))
+        available_spells = available_spells_by_level.get("1", list(sp_book.get("1", [])))
+
+    # Plugin note hooks
+    plugin_notes: list[str] = []
+    dummy_rng = random.Random(0)
+    for _, hook in game.registry.note_hooks:
+        try:
+            plugin_notes.extend(hook(char, dummy_rng) or [])
+        except Exception:
+            pass
+
+    eligibility = validate_race_class(char, race, cls_data)
+    equip_warnings = check_equipment_restrictions(char, race, cls_data, game)
+    retinue_elig = retinue_eligibility(level, scores["CHA"], cls_data, game)
+    raw_retainers = [dict(r) for r in (char.get("retainers") or []) if isinstance(r, dict)]
+    raw_followers = dict(char["followers"]) if isinstance(char.get("followers"), dict) else None
+
+    return {
+        "race": race,
+        "cls": cls_data,
+        "level": level,
+        "requested_level": requested_level,
+        "max_level": class_max_lvl,
+        "hd": hd,
+        "hd_levels": hd_levels,
+        "flat_levels": flat_levels,
+        "hp_after_9": hp_after_9,
+        "flat_hp_bonus": flat_hp_bonus,
+        "hd_label": hd_label,
+        "hit_die_override_source": cls_data.get("hit_die_override_source"),
+        "scores": scores,
+        "mods": mods,
+        "retainers": retainers,
+        "loyalty": loyalty,
+        "retainer_eligible": retinue_elig["retainer_eligible"],
+        "retainer_min_level": retinue_elig["retainer_min_level"],
+        "max_retainer_level": retinue_elig["max_retainer_level"],
+        "follower_eligible": retinue_elig["follower_eligible"],
+        "follower_min_level": retinue_elig["follower_min_level"],
+        "follower_spec": retinue_elig["follower_spec"],
+        "retinue_retainers": raw_retainers,
+        "retinue_followers": raw_followers,
+        "hp": hp,
+        "computed_hp": computed_hp,
+        "hp_rolls": hp_rolls[:hd_levels],
+        "ac": ac,
+        "ac_vs_large": ac_vs_large,
+        "armor": armor,
+        "shield": shield,
+        "weapons": weapons_list,
+        "gear": gear_list,
+        "base_ab": base_ab,
+        "melee_ab": melee_ab,
+        "ranged_ab": ranged_ab,
+        "initiative_mod": initiative_mod,
+        "saves": saves,
+        "xp_next": next_lvl_data.get("xp") if next_lvl_data else None,
+        "xp_pct": xp_pct,
+        "languages": languages,
+        "base_languages": base_langs,
+        "bonus_lang_slots": bonus_lang_slots,
+        "spent_gp": round(spent_gp, 1),
+        "remaining_gp": remaining_gp,
+        "total_weight": round(total_weight, 1),
+        "light_limit": light_limit,
+        "heavy_limit": heavy_limit,
+        "enc_tier": enc_tier,
+        "move_ft": move_ft,
+        "thief_skills": thief_skills,
+        "turn_undead": turn_undead,
+        "spell_type": spell_type,
+        "spell_slots": spell_slots,
+        "spells_l1_slots": spells_l1_slots,
+        "available_spells": available_spells,
+        "available_spells_by_level": available_spells_by_level,
+        "magic_items": list(char.get("magic_items") or []),
+        "magic_item_chance_pct": magic_item_chance_pct(level, getattr(game, "magic_items", {})),
+        "eligibility": eligibility,
+        "equip_warnings": equip_warnings,
+        "plugin_notes": plugin_notes,
+    }

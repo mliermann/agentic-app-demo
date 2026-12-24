@@ -1,0 +1,47 @@
+{
+  "id": "ogre_toll_band",
+  "name": "Ogre Toll-Keepers",
+  "category": "humanoid",
+  "weight": 5,
+  "terrains": ["hills", "mountains", "forest", "road", "borderlands", "dungeon"],
+  "summary": "Hulking, dim-witted giant-kin lounging beside bridges or mountain passes demanding heavy tolls.",
+  "alignment_weights": {"Lawful": 0, "Neutral": 10, "Chaotic": 90},
+  "reaction_mod": -2,
+  "scale_tiers": {
+    "small": {"group_dice": "1d2", "label": "Lone / Pair"},
+    "standard": {"group_dice": "1d4+1", "label": "Bridge Gang"},
+    "large": {"group_dice": "2d6", "label": "Ogre Band"}
+  },
+  "base_units": [
+    {
+      "role": "Ogre Brute",
+      "count_expr": "remaining",
+      "ac": 14,
+      "ac_desc": 5,
+      "hd": "4+1",
+      "hp_avg": 20,
+      "attack": "+4 (Great Club 1d10+2)",
+      "move": "30' (10')",
+      "morale": 10,
+      "save_as": "F4",
+      "xp": 280,
+      "equipment": "Piecemeal hides, tree-trunk club, huge leather sack"
+    }
+  ],
+  "leaders": [],
+  "mounts_and_vehicles": [],
+  "activities": [
+    "Blocking a stone bridge with an uprooted oak and holding out a filthy sack.",
+    "Arguing loudly over who gets to eat a salted ox-ham."
+  ],
+  "motives": [
+    "Demanding 50 gp, a horse, or 'something shiny' from everyone who crosses."
+  ],
+  "hooks": [
+    "Can be tricked into fighting a nearby orc or goblin band for sport or shiny brass coins."
+  ],
+  "treasure_notes": [
+    "Each ogre carries a sack holding 1d6×20 gp in miscellaneous coins, battered cookware, and odds and ends."
+  ],
+  "source": "Plugin: Borderland Marsh & Giant-Kin (B/X AC 5 [14], HD 4+1, ML 10)"
+}

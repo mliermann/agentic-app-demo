@@ -1,0 +1,23 @@
+{
+  "dwarf_bx": {
+    "label": "B/X Dwarf Pack",
+    "armor": "chain_mail",
+    "shield": "shield",
+    "weapons": ["battle_axe", "hand_axe"],
+    "gear": ["backpack", "lantern", "oil_flask", "rope_hemp", "rations_dry", "waterskin"]
+  },
+  "elf_bx": {
+    "label": "B/X Elf Pack",
+    "armor": "chain_mail",
+    "shield": "none",
+    "weapons": ["longsword", "shortbow"],
+    "gear": ["backpack", "spellbook", "lantern", "oil_flask", "rations_dry", "waterskin"]
+  },
+  "halfling_bx": {
+    "label": "B/X Halfling Pack",
+    "armor": "leather",
+    "shield": "shield",
+    "weapons": ["shortsword", "sling"],
+    "gear": ["backpack", "tinderbox", "torches", "rope_hemp", "rations_dry", "waterskin"]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "elf",
+  "name": "Elf",
+  "source": "BFRPG Core SRD",
+  "description": "Graceful and long-lived, elves unite martial skill with arcane aptitude. They are the only core race eligible for Fighter/Magic-User and Magic-User/Thief combination classes.",
+  "ability_min": {"INT": 9},
+  "ability_max": {"CON": 17},
+  "max_hit_die": 6,
+  "allowed_classes": ["cleric", "fighter", "magic_user", "thief", "fighter_magic_user", "magic_user_thief"],
+  "xp_bonus_pct": 0,
+  "base_languages": ["Common", "Elvish"],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 2,
+    "paralysis_petrify": 1,
+    "dragon_breath": 0,
+    "spells": 2
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Darkvision: 60 feet range.",
+    "Keen Senses: Find secret doors on 1–2 on d6 when actively searching (1 on d6 passively).",
+    "Fey Resistance: Immune to paralysis caused by ghouls.",
+    "Hit Die Cap: Maximum Hit Die is d6 regardless of class.",
+    "Combination Classes: May advance as Fighter/Magic-User or Magic-User/Thief.",
+    "Elven Saves: +2 vs Magic Wands and Spells; +1 vs Paralysis/Petrify."
+  ],
+  "typical_height": "4'9\" – 5'6\"",
+  "typical_weight": "95 – 145 lbs",
+  "typical_age": "100 – 250 years"
+}

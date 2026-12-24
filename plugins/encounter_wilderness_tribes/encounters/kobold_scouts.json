@@ -1,0 +1,66 @@
+{
+  "id": "kobold_scouts",
+  "name": "Kobold Scouts",
+  "category": "humanoid",
+  "weight": 10,
+  "terrains": ["forest", "hills", "mountains", "borderlands", "dungeon"],
+  "summary": "Tiny, scaly reptilian trap-makers favoring darkness, crossbows, spears, and swarming ambushes.",
+  "alignment_weights": {"Lawful": 10, "Neutral": 10, "Chaotic": 80},
+  "reaction_mod": -2,
+  "scale_tiers": {
+    "small": {"group_dice": "2d4", "label": "Scout Snipers"},
+    "standard": {"group_dice": "4d4", "label": "Ambush Pack"},
+    "large": {"group_dice": "6d10", "label": "Tribal Swarm"}
+  },
+  "base_units": [
+    {
+      "role": "Kobold Skirmisher",
+      "count_expr": "remaining",
+      "ac": 12,
+      "ac_desc": 7,
+      "hd": "1/2",
+      "hp_avg": 2,
+      "attack": "+0 (Short Spear 1d4 or Light Crossbow 1d6)",
+      "move": "20' (10')",
+      "morale": 6,
+      "save_as": "NM",
+      "xp": 10,
+      "equipment": "Hide scraps, tiny spear or sling, waxed oil-rag"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Kobold Trap-Boss",
+      "min_group_size": 1,
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "2",
+      "hp_avg": 9,
+      "attack": "+2 (Short Sword 1d6)",
+      "move": "20' (10')",
+      "morale": 8,
+      "xp": 75,
+      "equipment": "Horned leather cap, copper bell, bag of caltrops",
+      "role_note": "Sets snares and deadfalls; flees swiftly through narrow crawlways if cornered."
+    }
+  ],
+  "mounts_and_vehicles": [],
+  "activities": [
+    "Stringing taut sinew tripwires across a narrow ditch or hall.",
+    "Gathering pine pitch, sharp stones, and dry twigs in wicker baskets.",
+    "Peering nervously from behind roots, ready to loose a quick volley and scatter."
+  ],
+  "motives": [
+    "Guarding the concealed entrance to their mine-warren.",
+    "Luring intruders into a pit trap or hornet nest.",
+    "Pilfering iron nails, candles, and shiny beads."
+  ],
+  "hooks": [
+    "Knows every hidden crawl-tunnel connecting two parts of a nearby hill or dungeon.",
+    "Suffers -1 to attacks in bright sunlight and despises gnomes."
+  ],
+  "treasure_notes": [
+    "Mostly copper pennies (3d10 cp), quartz pebbles, and a stolen pewter mug (5 gp)."
+  ],
+  "source": "Plugin: Wilderness Humanoid Tribes (B/X AC 7 [12], HD 1/2, ML 6)"
+}

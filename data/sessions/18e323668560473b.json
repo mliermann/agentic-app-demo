@@ -1,0 +1,96 @@
+{
+  "id": "8dd058d76b",
+  "name": "Nadia",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "",
+  "height": "",
+  "weight": "",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "STR": 18,
+    "CON": 16,
+    "DEX": 14,
+    "WIS": 12,
+    "INT": 11,
+    "CHA": 7
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 18,
+      "formula": "4d6 drop lowest"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "4d6 drop lowest"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 16,
+      "formula": "4d6 drop lowest"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 7,
+      "formula": "4d6 drop lowest"
+    }
+  },
+  "race_id": "human",
+  "class_id": "fighter",
+  "hp_rolls": [
+    7
+  ],
+  "hp_override": null,
+  "hp": 9,
+  "starting_gold": 100,
+  "gold_dice": [
+    3,
+    4,
+    3
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [],
+  "gear": [],
+  "spells_known": [],
+  "bonus_languages": [],
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "River ferryman displaced when the old bridge was rebuilt",
+      "keepsake": "Stained letter addressed to a name you do not recognize",
+      "quirk": "Sketches every archway and doorway encountered"
+    }
+  },
+  "updated_at": "2026-12-23T19:44:02.018712+00:00"
+}

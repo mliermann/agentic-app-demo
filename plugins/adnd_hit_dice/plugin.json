@@ -1,0 +1,7 @@
+{
+  "id": "adnd_hit_dice",
+  "name": "AD&D Hit Dice Rules",
+  "version": "1.0",
+  "description": "Overrides class Hit Dice with classic AD&D values (and removes racial HD caps): d12 Barbarian, d10 Fighter/Ranger, d8 Cleric/Druid, d6 Thief/Assassin/Bard, d4 Magic-User/Mage/Illusionist/Necromancer.",
+  "author": "Basic Fantasy Folio"
+}

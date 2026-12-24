@@ -1,0 +1,80 @@
+{{- $fullName := include "bfrpg-folio.fullname" . -}}
+{{- $labels := include "bfrpg-folio.labels" . -}}
+{{- $indices := list "" -}}
+{{- if .Values.configMap.perPodIsolated -}}
+{{- $indices = until (int .Values.replicaCount) -}}
+{{- end -}}
+{{- range $idx := $indices }}
+{{- $suffix := "" -}}
+{{- if $.Values.configMap.perPodIsolated -}}
+{{- $suffix = printf "-pod-%v" $idx -}}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullName }}-json-core{{ $suffix }}
+  labels:
+    {{- $labels | nindent 4 }}
+    app.kubernetes.io/component: json-data
+    bfrpg.folio/data-scope: core
+    {{- if $.Values.configMap.perPodIsolated }}
+    bfrpg.folio/pod-ordinal: {{ $idx | quote }}
+    {{- end }}
+data:
+  {{- range $path, $_ := $.Files.Glob "files/data/*.json" }}
+  {{ base $path }}: |-
+{{ $.Files.Get $path | indent 4 }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullName }}-json-races{{ $suffix }}
+  labels:
+    {{- $labels | nindent 4 }}
+    app.kubernetes.io/component: json-data
+    bfrpg.folio/data-scope: races
+    {{- if $.Values.configMap.perPodIsolated }}
+    bfrpg.folio/pod-ordinal: {{ $idx | quote }}
+    {{- end }}
+data:
+  {{- range $path, $_ := $.Files.Glob "files/data/races/*.json" }}
+  {{ base $path }}: |-
+{{ $.Files.Get $path | indent 4 }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullName }}-json-classes{{ $suffix }}
+  labels:
+    {{- $labels | nindent 4 }}
+    app.kubernetes.io/component: json-data
+    bfrpg.folio/data-scope: classes
+    {{- if $.Values.configMap.perPodIsolated }}
+    bfrpg.folio/pod-ordinal: {{ $idx | quote }}
+    {{- end }}
+data:
+  {{- range $path, $_ := $.Files.Glob "files/data/classes/*.json" }}
+  {{ base $path }}: |-
+{{ $.Files.Get $path | indent 4 }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullName }}-json-encounters{{ $suffix }}
+  labels:
+    {{- $labels | nindent 4 }}
+    app.kubernetes.io/component: json-data
+    bfrpg.folio/data-scope: encounters
+    {{- if $.Values.configMap.perPodIsolated }}
+    bfrpg.folio/pod-ordinal: {{ $idx | quote }}
+    {{- end }}
+data:
+  {{- range $path, $_ := $.Files.Glob "files/data/encounters/*.json" }}
+  {{ base $path }}: |-
+{{ $.Files.Get $path | indent 4 }}
+  {{- end }}
+{{- end }}

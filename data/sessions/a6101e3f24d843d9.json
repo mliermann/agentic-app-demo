@@ -1,0 +1,96 @@
+{
+  "id": "c752bd2d77",
+  "name": "Tessa",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "",
+  "height": "",
+  "weight": "",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "STR": 14,
+    "CON": 13,
+    "DEX": 12,
+    "WIS": 11,
+    "INT": 10,
+    "CHA": 6
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "4d6 drop lowest"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 10,
+      "formula": "4d6 drop lowest"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 13,
+      "formula": "4d6 drop lowest"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 6,
+      "formula": "4d6 drop lowest"
+    }
+  },
+  "race_id": "human",
+  "class_id": "fighter",
+  "hp_rolls": [
+    7
+  ],
+  "hp_override": null,
+  "hp": 8,
+  "starting_gold": 90,
+  "gold_dice": [
+    2,
+    6,
+    1
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [],
+  "gear": [],
+  "spells_known": [],
+  "bonus_languages": [],
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Caravan guard who survived an ambush in the barrow hills",
+      "keepsake": "Cracked pocket compass whose needle drifts slightly west",
+      "quirk": "Speaks softly indoors and whistles on empty roads"
+    }
+  },
+  "updated_at": "2026-12-23T19:44:01.996178+00:00"
+}

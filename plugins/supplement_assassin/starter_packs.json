@@ -1,0 +1,23 @@
+{
+  "assassin": {
+    "label": "Assassin Pack",
+    "armor": "leather",
+    "shield": "none",
+    "weapons": [
+      "shortsword",
+      "dagger",
+      "crossbow_light"
+    ],
+    "gear": [
+      "backpack",
+      "thieves_tools",
+      "quarrels_20",
+      "rope_50",
+      "grappling_hook",
+      "torches_6",
+      "rations_dry",
+      "waterskin",
+      "flint_steel"
+    ]
+  }
+}

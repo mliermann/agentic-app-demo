@@ -1,0 +1,48 @@
+{
+  "id": "gnome",
+  "name": "Gnome",
+  "source": "Plugin: Gnome Supplement",
+  "description": "Inventive subterranean folk smaller than dwarves, celebrated for curiosity, illusionary knack, and fierce resistance against magic.",
+  "ability_min": {
+    "INT": 9
+  },
+  "ability_max": {
+    "STR": 17
+  },
+  "max_hit_die": 6,
+  "allowed_classes": [
+    "cleric",
+    "fighter",
+    "magic_user",
+    "thief"
+  ],
+  "xp_bonus_pct": 0,
+  "base_languages": [
+    "Common",
+    "Gnomish"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 4,
+    "magic_wands": 4,
+    "paralysis_petrify": 4,
+    "dragon_breath": 3,
+    "spells": 4
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 1,
+  "weapon_restrictions": "no_large_weapons",
+  "traits": [
+    "Darkvision: 60 feet range.",
+    "Speak with Burrowers: Communicate simply with badgers, moles, and foxes.",
+    "Underground Sense: Spot sloped passages and unsafe stonework (1\u20132 on d6).",
+    "Hit Die Cap: Maximum Hit Die is d6; no large/two-handed weapons.",
+    "Gnomish Saves: +4 vs Death Ray/Poison, Wands, Paralysis/Petrify, Spells; +3 vs Dragon Breath."
+  ],
+  "typical_height": "3'0\" \u2013 3'6\"",
+  "typical_weight": "60 \u2013 90 lbs",
+  "typical_age": "60 \u2013 150 years"
+}

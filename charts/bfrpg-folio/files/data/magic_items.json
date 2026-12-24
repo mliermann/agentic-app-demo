@@ -1,0 +1,171 @@
+{
+  "chance_per_level_above_1_pct": 10,
+  "max_chance_pct": 100,
+  "bonus_weights_by_tier": {
+    "low": [
+      { "bonus": 1, "weight": 85 },
+      { "bonus": 2, "weight": 15 }
+    ],
+    "mid": [
+      { "bonus": 1, "weight": 60 },
+      { "bonus": 2, "weight": 30 },
+      { "bonus": 3, "weight": 10 }
+    ],
+    "high": [
+      { "bonus": 1, "weight": 35 },
+      { "bonus": 2, "weight": 40 },
+      { "bonus": 3, "weight": 25 }
+    ]
+  },
+  "class_profiles": {
+    "fighter": [
+      { "category": "weapon", "qty_min": 1, "qty_max": 1, "label": "Magic Weapon" },
+      { "category": "armor", "qty_min": 1, "qty_max": 1, "label": "Magic Armor or Shield" },
+      { "category": "potion", "qty_min": 1, "qty_max": 2, "label": "1-2 Potions" },
+      { "category": "misc", "qty_min": 1, "qty_max": 1, "label": "Miscellaneous Item" }
+    ],
+    "spellcaster_arcane": [
+      { "category": "wand", "qty_min": 1, "qty_max": 1, "label": "Magic Wand / Staff" },
+      { "category": "scroll", "qty_min": 2, "qty_max": 4, "label": "2-4 Scrolls" },
+      { "category": "ring", "qty_min": 1, "qty_max": 1, "label": "Magic Ring" },
+      { "category": "misc", "qty_min": 1, "qty_max": 1, "label": "Miscellaneous Item" }
+    ],
+    "spellcaster_divine": [
+      { "category": "weapon", "qty_min": 1, "qty_max": 1, "label": "Magic Weapon" },
+      { "category": "armor", "qty_min": 1, "qty_max": 1, "label": "Magic Armor or Shield" },
+      { "category": "scroll", "qty_min": 1, "qty_max": 2, "label": "1-2 Scrolls" },
+      { "category": "potion", "qty_min": 1, "qty_max": 2, "label": "1-2 Potions" },
+      { "category": "misc", "qty_min": 1, "qty_max": 1, "label": "Miscellaneous Item" }
+    ],
+    "specialist": [
+      { "category": "weapon", "qty_min": 1, "qty_max": 1, "label": "Magic Weapon" },
+      { "category": "armor", "qty_min": 1, "qty_max": 1, "label": "Magic Armor" },
+      { "category": "potion", "qty_min": 1, "qty_max": 2, "label": "1-2 Potions" },
+      { "category": "ring", "qty_min": 1, "qty_max": 1, "label": "Magic Ring" },
+      { "category": "misc", "qty_min": 1, "qty_max": 1, "label": "Miscellaneous Item" }
+    ]
+  },
+  "weapons": [
+    { "name": "Dagger", "blunt": false, "mu_allowed": true, "large": false, "damage": "1d4" },
+    { "name": "Shortsword", "blunt": false, "mu_allowed": false, "large": false, "damage": "1d6" },
+    { "name": "Longsword", "blunt": false, "mu_allowed": false, "large": false, "damage": "1d8" },
+    { "name": "Two-Handed Sword", "blunt": false, "mu_allowed": false, "large": true, "damage": "1d10" },
+    { "name": "Hand Axe", "blunt": false, "mu_allowed": false, "large": false, "damage": "1d6" },
+    { "name": "Battle Axe", "blunt": false, "mu_allowed": false, "large": true, "damage": "1d8" },
+    { "name": "Mace", "blunt": true, "mu_allowed": false, "large": false, "damage": "1d8" },
+    { "name": "Warhammer", "blunt": true, "mu_allowed": false, "large": false, "damage": "1d6" },
+    { "name": "Club", "blunt": true, "mu_allowed": true, "large": false, "damage": "1d4" },
+    { "name": "Quarterstaff", "blunt": true, "mu_allowed": true, "large": true, "damage": "1d6" },
+    { "name": "Spear", "blunt": false, "mu_allowed": false, "large": false, "damage": "1d6" },
+    { "name": "Sling", "blunt": true, "mu_allowed": false, "large": false, "damage": "1d4" },
+    { "name": "Shortbow", "blunt": false, "mu_allowed": false, "large": false, "damage": "1d6" },
+    { "name": "Longbow", "blunt": false, "mu_allowed": false, "large": true, "damage": "1d6" },
+    { "name": "Light Crossbow", "blunt": false, "mu_allowed": false, "large": false, "damage": "1d6" }
+  ],
+  "weapon_special_properties": [
+    { "label": "vs. Lycanthropes (+1 extra bonus)", "weight": 20 },
+    { "label": "vs. Undead (+1 extra bonus)", "weight": 20 },
+    { "label": "vs. Dragons (+2 extra bonus)", "weight": 12 },
+    { "label": "vs. Regenerating Creatures (+2 extra bonus)", "weight": 10 },
+    { "label": "vs. Spell Users (+1 extra bonus)", "weight": 12 },
+    { "label": "Casts Light on Command (30' radius)", "weight": 14 },
+    { "label": "Flames on Command (+1d4 fire damage)", "weight": 8 },
+    { "label": "Locate Objects (once per day, 120')", "weight": 4 }
+  ],
+  "armor": [
+    { "name": "Leather Armor", "category": "leather", "is_shield": false },
+    { "name": "Chain Mail", "category": "metal", "is_shield": false },
+    { "name": "Plate Mail", "category": "metal", "is_shield": false },
+    { "name": "Shield", "category": "shield", "is_shield": true }
+  ],
+  "potions": [
+    { "name": "Potion of Healing", "desc": "Restores 1d6+1 hit points (or cures paralysis)." },
+    { "name": "Potion of Extra-Healing", "desc": "Restores 3d6+3 hit points." },
+    { "name": "Potion of Invisibility", "desc": "Turns the drinker invisible for 1d6+6 turns." },
+    { "name": "Potion of Levitation", "desc": "Move vertically through air at 60'/turn for 1d6+6 turns." },
+    { "name": "Potion of Speed", "desc": "Doubles movement rate and grants an extra attack for 1d6+6 turns." },
+    { "name": "Potion of Flying", "desc": "Grants flight at 120'/turn for 1d6+6 turns." },
+    { "name": "Potion of Giant Strength", "desc": "Grants 21 STR (+4 to hit, +6 damage) for 1d6+6 turns." },
+    { "name": "Potion of Heroism", "desc": "Fighters gain temporary extra Hit Dice and HP for 1d6+6 turns." },
+    { "name": "Potion of Growth", "desc": "Doubles size and strength for 1d6+6 turns." },
+    { "name": "Potion of Diminution", "desc": "Shrinks drinker to 6 inches tall for 1d6+6 turns." },
+    { "name": "Potion of Climbing", "desc": "Climb sheer stone and walls as a thief (99%) for 1d6+6 turns." },
+    { "name": "Potion of ESP", "desc": "Read surface thoughts within 60' for 1d6+6 turns." },
+    { "name": "Potion of Clairaudience", "desc": "Hear noises through solid stone within 60' for 1d6+6 turns." },
+    { "name": "Potion of Clairvoyance", "desc": "See through walls within 60' for 1d6+6 turns." },
+    { "name": "Potion of Fire Resistance", "desc": "Halves fire damage and grants +2 saves vs. fire for 1d6+6 turns." },
+    { "name": "Potion of Gaseous Form", "desc": "Turns body and gear into drifting mist for 1d6+6 turns." },
+    { "name": "Potion of Invulnerability", "desc": "+2 AC and +2 to all saving throws for 1d6+6 turns." },
+    { "name": "Potion of Animal Control", "desc": "Commands 3d6 HD of normal/giant animals for 1d6+6 turns." },
+    { "name": "Potion of Undead Control", "desc": "Commands 3d6 HD of undead for 1d6+6 turns." },
+    { "name": "Potion of Dragon Breath", "desc": "Allows one breath weapon attack (5d6 elemental damage)." },
+    { "name": "Potion of Water Breathing", "desc": "Breathe underwater freely for 1d6+6 turns." },
+    { "name": "Potion of Treasure Finding", "desc": "Points toward the nearest major hoard within 360'." },
+    { "name": "Potion of Sweet Water", "desc": "Purifies foul or poisoned liquids into safe water." },
+    { "name": "Potion of Longevity", "desc": "Restores 1d10 years of youth immediately." }
+  ],
+  "protection_scrolls": [
+    { "name": "Scroll of Protection from Undead", "desc": "Wards off 2d6 HD of undead in a 10' radius for 6 turns." },
+    { "name": "Scroll of Protection from Lycanthropes", "desc": "Keeps 1d4+1 lycanthropes at bay in a 10' radius for 6 turns." },
+    { "name": "Scroll of Protection from Elementals", "desc": "Prevents elemental creatures from entering a 10' radius for 2 turns." },
+    { "name": "Scroll of Protection from Magic", "desc": "Blocks all spells and spell effects in a 10' radius for 1d4 turns." }
+  ],
+  "wands": [
+    { "name": "Wand of Magic Missiles", "desc": "Fires an unerring dart of force (1d6+1 dmg) per charge." },
+    { "name": "Wand of Magic Detection", "desc": "Detects magical auras within 20' for 1 turn." },
+    { "name": "Wand of Secret Door Detection", "desc": "Reveals concealed doors within 20'." },
+    { "name": "Wand of Trap Detection", "desc": "Highlights mechanical or magical traps within 20'." },
+    { "name": "Wand of Enemy Detection", "desc": "Points toward concealed or hostile creatures within 60'." },
+    { "name": "Wand of Metal Detection", "desc": "Detects large masses of metal within 20'." },
+    { "name": "Wand of Cold", "desc": "Projects a 60' cone of frost dealing 6d6 cold damage." },
+    { "name": "Wand of Fire Balls", "desc": "Launches a fireball dealing 6d6 fire damage in a 20' radius." },
+    { "name": "Wand of Lightning Bolts", "desc": "Fires a 60' bolt dealing 6d6 lightning damage." },
+    { "name": "Wand of Fear", "desc": "Forces targets in a 60' cone to save vs. Wands or flee." },
+    { "name": "Wand of Paralysation", "desc": "Paralyzes creatures in a 60' cone (save vs. Wands)." },
+    { "name": "Wand of Polymorph", "desc": "Transforms a target creature (save vs. Wands)." },
+    { "name": "Wand of Illusion", "desc": "Creates a lifelike illusion until struck or disbelieved." },
+    { "name": "Wand of Negation", "desc": "Cancels the effect of another wand or staff for 1 round." },
+    { "name": "Staff of Healing", "desc": "Restores 1d6+1 HP per charge (usable by Clerics/Druids)." },
+    { "name": "Staff of Striking", "desc": "Expends 1 charge on a hit to deal 2d6 force damage." },
+    { "name": "Staff of Snakes", "desc": "Transforms into a giant constrictor serpent on command." },
+    { "name": "Staff of Commanding", "desc": "Controls animals, humans, or plants within 60'." }
+  ],
+  "rings": [
+    { "name": "Ring of Protection +1", "desc": "Grants +1 bonus to Armor Class and all saving throws." },
+    { "name": "Ring of Protection +2", "desc": "Grants +2 bonus to Armor Class and all saving throws." },
+    { "name": "Ring of Invisibility", "desc": "Grants invisibility at will while worn." },
+    { "name": "Ring of Fire Resistance", "desc": "Halves fire damage; +2 on saves vs. fire." },
+    { "name": "Ring of Water Walking", "desc": "Allows walking atop calm or rough water as solid ground." },
+    { "name": "Ring of Swimming", "desc": "Grants rapid swimming and resistance to drowning." },
+    { "name": "Ring of Telekinesis", "desc": "Moves objects up to 200 lbs by thought." },
+    { "name": "Ring of Spell Storing", "desc": "Holds 1d4 levels of spells cast into it for later release." },
+    { "name": "Ring of X-Ray Vision", "desc": "Sees through 30' of stone or wood (1 turn per use)." },
+    { "name": "Ring of Mind Shielding", "desc": "Blocks ESP, thought reading, and alignment detection." },
+    { "name": "Ring of Regeneration", "desc": "Heals 1 hit point per turn while worn." },
+    { "name": "Ring of Djinni Summoning", "desc": "Calls a bound djinni once per day for 1 turn." }
+  ],
+  "misc": [
+    { "name": "Bag of Holding", "desc": "Weighs 5 lbs but holds up to 1,000 lbs of gear internally." },
+    { "name": "Boots of Elvenkind", "desc": "Move with near-perfect silence even over gravel or dry leaves." },
+    { "name": "Boots of Levitation", "desc": "Levitate vertically at will." },
+    { "name": "Boots of Speed", "desc": "Double overland and combat movement rate (requires rest after long use)." },
+    { "name": "Boots of Traveling and Leaping", "desc": "Effortlessly leap 10' high or 30' across without fatigue." },
+    { "name": "Cloak of Elvenkind", "desc": "Blends into shadows and foliage (90% chance to remain unseen)." },
+    { "name": "Cloak of Protection +1", "desc": "+1 to Armor Class and saving throws." },
+    { "name": "Displacer Cloak", "desc": "Projects image 3' away; melee attackers suffer -2 to hit and +2 saves." },
+    { "name": "Broom of Flying", "desc": "Flies at up to 240'/turn carrying one rider." },
+    { "name": "Crystal Ball", "desc": "Scry distant places up to 3 times per day (1 turn per viewing)." },
+    { "name": "Helm of Reading Languages & Magic", "desc": "Read any written script or magical inscription." },
+    { "name": "Helm of Telepathy", "desc": "Read and project surface thoughts within 90'." },
+    { "name": "Medallion of ESP", "desc": "Detects surface thoughts within 30' (blocked by lead)." },
+    { "name": "Rope of Climbing", "desc": "50' silk rope that snakes upward and knots itself on command." },
+    { "name": "Gauntlets of Ogre Power", "desc": "Sets wearer's Strength to 18 (+3 to hit and damage)." },
+    { "name": "Girdle of Giant Strength", "desc": "Sets wearer's Strength to hill giant might (+4 to hit, +6 damage)." },
+    { "name": "Robe of Useful Items", "desc": "Sewn patches detach into real ropes, ladders, boats, lanterns, or doors." },
+    { "name": "Horn of Blasting", "desc": "Emits a sonic cone dealing 2d6 damage and shattering masonry." },
+    { "name": "Pipes of the Sewers", "desc": "Summons and directs swarms of giant rats when played." },
+    { "name": "Scarab of Protection", "desc": "Absorbs up to 2d6 curses or death-ray attacks before crumbling." },
+    { "name": "Periapt of Proof against Poison", "desc": "Grants +4 on saves vs. poison (or neutralizes weak venoms)." },
+    { "name": "Amulet of Proof against Detection", "desc": "Shields wearer from scrying, ESP, and crystal balls." }
+  ]
+}

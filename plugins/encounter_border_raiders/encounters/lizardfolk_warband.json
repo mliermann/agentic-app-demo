@@ -1,0 +1,66 @@
+{
+  "id": "lizardfolk_warband",
+  "name": "Lizardfolk Marsh-Raiders",
+  "category": "humanoid",
+  "weight": 8,
+  "terrains": ["swamp", "forest", "clear", "borderlands"],
+  "summary": "Semi-aquatic reptilian hunters stalking flooded paths, levees, and marshland causeways.",
+  "alignment_weights": {"Lawful": 0, "Neutral": 80, "Chaotic": 20},
+  "reaction_mod": -1,
+  "scale_tiers": {
+    "small": {"group_dice": "1d4+1", "label": "Hunting Patrol"},
+    "standard": {"group_dice": "2d4+2", "label": "Marsh War-Party"},
+    "large": {"group_dice": "4d6", "label": "Tribal Levy"}
+  },
+  "base_units": [
+    {
+      "role": "Lizardfolk Warrior",
+      "count_expr": "remaining",
+      "ac": 14,
+      "ac_desc": 5,
+      "hd": "2+1",
+      "hp_avg": 10,
+      "attack": "+2 (Spear 1d6+1 or Claw/Claw/Bite 1d2/1d2/1d4)",
+      "move": "20' (40' swim)",
+      "morale": 12,
+      "save_as": "F2",
+      "xp": 75,
+      "equipment": "Bone-tipped spear, hide shield, woven reeds, flint knife"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Scaled Champion",
+      "min_group_size": 4,
+      "ac": 15,
+      "ac_desc": 4,
+      "hd": "3+1",
+      "hp_avg": 15,
+      "attack": "+3 (Iron Trident 1d8+2)",
+      "move": "20' (40' swim)",
+      "morale": 12,
+      "xp": 145,
+      "equipment": "Salvaged bronze breastplate, heavy spear, alligator-tooth collar",
+      "role_note": "Territorial and blunt; trades safely if offered iron fishhooks or salt."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "2 dugout canoes hidden among the cattails"
+  ],
+  "activities": [
+    "Pushing reed skiffs silently through murky backwater channels.",
+    "Drying fish and sharpening bone harpoons atop a sunken ruin."
+  ],
+  "motives": [
+    "Defending spawning pools and hunting grounds from loggers and trespassers.",
+    "Salvaging iron tools from a sunken river barge."
+  ],
+  "hooks": [
+    "Knows where a drowned supply boat rests just beneath the black mud.",
+    "Will guide the party across the safest levee in exchange for two steel knives."
+  ],
+  "treasure_notes": [
+    "Pearl shell ornaments (25 gp), 1d10 sp in river salvage, and watertight leather pouches."
+  ],
+  "source": "Plugin: Borderland Marsh & Giant-Kin (B/X AC 5 [14], HD 2+1, ML 12)"
+}

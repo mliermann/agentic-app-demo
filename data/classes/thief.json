@@ -1,0 +1,449 @@
+{
+  "id": "thief",
+  "name": "Thief",
+  "source": "BFRPG Core SRD",
+  "description": "Cunning scout, locksmith, and ambush specialist. Thieves excel at navigating trapped ruins, moving unseen, and striking unaware foes for double damage.",
+  "hit_die": 4,
+  "prime_requisites": [
+    "DEX"
+  ],
+  "armor_allowed": [
+    "none",
+    "leather"
+  ],
+  "shield_allowed": false,
+  "weapon_restriction": "none",
+  "turn_undead": false,
+  "spellcaster": null,
+  "features": [
+    "Sneak Attack: When attacking from behind an unaware foe, gain +4 to hit and deal double damage.",
+    "Light Armor Only: May wear leather armor; cannot use shields.",
+    "Thief Abilities: Percentile skills for locks, traps, pockets, stealth, climbing, hiding, and listening."
+  ],
+  "thief_skills": {
+    "1": {
+      "Open Locks": 25,
+      "Remove Traps": 20,
+      "Pick Pockets": 30,
+      "Move Silently": 25,
+      "Climb Walls": 80,
+      "Hide": 10,
+      "Listen": 30
+    },
+    "2": {
+      "Open Locks": 30,
+      "Remove Traps": 25,
+      "Pick Pockets": 35,
+      "Move Silently": 30,
+      "Climb Walls": 81,
+      "Hide": 15,
+      "Listen": 34
+    },
+    "3": {
+      "Open Locks": 35,
+      "Remove Traps": 30,
+      "Pick Pockets": 40,
+      "Move Silently": 35,
+      "Climb Walls": 82,
+      "Hide": 20,
+      "Listen": 38
+    },
+    "4": {
+      "Open Locks": 40,
+      "Remove Traps": 35,
+      "Pick Pockets": 45,
+      "Move Silently": 40,
+      "Climb Walls": 83,
+      "Hide": 25,
+      "Listen": 42
+    },
+    "5": {
+      "Open Locks": 45,
+      "Remove Traps": 40,
+      "Pick Pockets": 55,
+      "Move Silently": 45,
+      "Climb Walls": 84,
+      "Hide": 30,
+      "Listen": 46
+    },
+    "6": {
+      "Open Locks": 50,
+      "Remove Traps": 45,
+      "Pick Pockets": 60,
+      "Move Silently": 50,
+      "Climb Walls": 85,
+      "Hide": 35,
+      "Listen": 50
+    },
+    "7": {
+      "Open Locks": 55,
+      "Remove Traps": 50,
+      "Pick Pockets": 65,
+      "Move Silently": 55,
+      "Climb Walls": 86,
+      "Hide": 40,
+      "Listen": 54
+    },
+    "8": {
+      "Open Locks": 60,
+      "Remove Traps": 55,
+      "Pick Pockets": 70,
+      "Move Silently": 60,
+      "Climb Walls": 87,
+      "Hide": 45,
+      "Listen": 58
+    },
+    "9": {
+      "Open Locks": 65,
+      "Remove Traps": 60,
+      "Pick Pockets": 75,
+      "Move Silently": 65,
+      "Climb Walls": 88,
+      "Hide": 50,
+      "Listen": 62
+    },
+    "10": {
+      "Open Locks": 68,
+      "Remove Traps": 63,
+      "Pick Pockets": 80,
+      "Move Silently": 68,
+      "Climb Walls": 89,
+      "Hide": 53,
+      "Listen": 65
+    },
+    "11": {
+      "Open Locks": 71,
+      "Remove Traps": 66,
+      "Pick Pockets": 85,
+      "Move Silently": 71,
+      "Climb Walls": 90,
+      "Hide": 56,
+      "Listen": 68
+    },
+    "12": {
+      "Open Locks": 74,
+      "Remove Traps": 69,
+      "Pick Pockets": 90,
+      "Move Silently": 74,
+      "Climb Walls": 91,
+      "Hide": 59,
+      "Listen": 71
+    },
+    "13": {
+      "Open Locks": 77,
+      "Remove Traps": 72,
+      "Pick Pockets": 95,
+      "Move Silently": 77,
+      "Climb Walls": 92,
+      "Hide": 62,
+      "Listen": 74
+    },
+    "14": {
+      "Open Locks": 80,
+      "Remove Traps": 75,
+      "Pick Pockets": 99,
+      "Move Silently": 80,
+      "Climb Walls": 93,
+      "Hide": 65,
+      "Listen": 77
+    },
+    "15": {
+      "Open Locks": 83,
+      "Remove Traps": 78,
+      "Pick Pockets": 99,
+      "Move Silently": 83,
+      "Climb Walls": 94,
+      "Hide": 68,
+      "Listen": 80
+    },
+    "16": {
+      "Open Locks": 84,
+      "Remove Traps": 79,
+      "Pick Pockets": 99,
+      "Move Silently": 85,
+      "Climb Walls": 95,
+      "Hide": 70,
+      "Listen": 83
+    },
+    "17": {
+      "Open Locks": 85,
+      "Remove Traps": 80,
+      "Pick Pockets": 99,
+      "Move Silently": 87,
+      "Climb Walls": 96,
+      "Hide": 72,
+      "Listen": 86
+    },
+    "18": {
+      "Open Locks": 86,
+      "Remove Traps": 81,
+      "Pick Pockets": 99,
+      "Move Silently": 89,
+      "Climb Walls": 97,
+      "Hide": 74,
+      "Listen": 89
+    },
+    "19": {
+      "Open Locks": 87,
+      "Remove Traps": 82,
+      "Pick Pockets": 99,
+      "Move Silently": 91,
+      "Climb Walls": 98,
+      "Hide": 76,
+      "Listen": 92
+    },
+    "20": {
+      "Open Locks": 88,
+      "Remove Traps": 83,
+      "Pick Pockets": 99,
+      "Move Silently": 93,
+      "Climb Walls": 99,
+      "Hide": 78,
+      "Listen": 95
+    }
+  },
+  "levels": {
+    "1": {
+      "xp": 0,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 13,
+        "magic_wands": 14,
+        "paralysis_petrify": 13,
+        "dragon_breath": 16,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "2": {
+      "xp": 1250,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 13,
+        "magic_wands": 14,
+        "paralysis_petrify": 13,
+        "dragon_breath": 16,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "3": {
+      "xp": 2500,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 13,
+        "magic_wands": 14,
+        "paralysis_petrify": 13,
+        "dragon_breath": 16,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "4": {
+      "xp": 5000,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 13,
+        "magic_wands": 14,
+        "paralysis_petrify": 13,
+        "dragon_breath": 16,
+        "spells": 15
+      },
+      "spells_l1": 0
+    },
+    "5": {
+      "xp": 10000,
+      "attack_bonus": 3,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 11,
+        "dragon_breath": 14,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "6": {
+      "xp": 20000,
+      "attack_bonus": 3,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 11,
+        "dragon_breath": 14,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "7": {
+      "xp": 40000,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 11,
+        "dragon_breath": 14,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "8": {
+      "xp": 75000,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 11,
+        "dragon_breath": 14,
+        "spells": 13
+      },
+      "spells_l1": 0
+    },
+    "9": {
+      "xp": 150000,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 9,
+        "dragon_breath": 12,
+        "spells": 10
+      },
+      "spells_l1": 0
+    },
+    "10": {
+      "xp": 225000,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 9,
+        "dragon_breath": 12,
+        "spells": 10
+      },
+      "spells_l1": 0
+    },
+    "11": {
+      "xp": 300000,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 9,
+        "dragon_breath": 12,
+        "spells": 10
+      },
+      "spells_l1": 0
+    },
+    "12": {
+      "xp": 375000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 9,
+        "dragon_breath": 12,
+        "spells": 10
+      },
+      "spells_l1": 0
+    },
+    "13": {
+      "xp": 450000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 7,
+        "dragon_breath": 10,
+        "spells": 8
+      },
+      "spells_l1": 0
+    },
+    "14": {
+      "xp": 525000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 7,
+        "dragon_breath": 10,
+        "spells": 8
+      },
+      "spells_l1": 0
+    },
+    "15": {
+      "xp": 600000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 7,
+        "dragon_breath": 10,
+        "spells": 8
+      },
+      "spells_l1": 0
+    },
+    "16": {
+      "xp": 675000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 7,
+        "dragon_breath": 10,
+        "spells": 8
+      },
+      "spells_l1": 0
+    },
+    "17": {
+      "xp": 750000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 5,
+        "dragon_breath": 8,
+        "spells": 6
+      },
+      "spells_l1": 0
+    },
+    "18": {
+      "xp": 825000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 5,
+        "dragon_breath": 8,
+        "spells": 6
+      },
+      "spells_l1": 0
+    },
+    "19": {
+      "xp": 900000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 5,
+        "dragon_breath": 8,
+        "spells": 6
+      },
+      "spells_l1": 0
+    },
+    "20": {
+      "xp": 975000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 5,
+        "dragon_breath": 8,
+        "spells": 6
+      },
+      "spells_l1": 0
+    }
+  },
+  "role": "specialist",
+  "hp_after_9": 2
+}

@@ -1,0 +1,824 @@
+{
+  "id": "5a69cd185b",
+  "name": "Adventuring Company (5 \u00b7 Levels 1-3)",
+  "size": 5,
+  "min_level": 1,
+  "max_level": 3,
+  "roll_method": "4d6_drop_lowest",
+  "counts": {
+    "fighter": 3,
+    "spellcaster": 1,
+    "specialist": 1
+  },
+  "percentages": {
+    "fighter": 60,
+    "spellcaster": 20,
+    "specialist": 20
+  },
+  "members": [
+    {
+      "id": "3208ff0b19",
+      "name": "Breda Shalebreaker",
+      "player": "",
+      "alignment": "Neutral",
+      "deity": "",
+      "age": "54",
+      "height": "4'6\"",
+      "weight": "136 lbs",
+      "gender": "",
+      "level": 3,
+      "xp": 4400,
+      "roll_method": "4d6_drop_lowest",
+      "strict_rules": true,
+      "max_hp_first": false,
+      "ability_scores": {
+        "STR": 14,
+        "WIS": 14,
+        "CHA": 13,
+        "CON": 13,
+        "DEX": 12,
+        "INT": 11
+      },
+      "roll_history": {
+        "STR": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 14,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "INT": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 11,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "WIS": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 14,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "DEX": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 12,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CON": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 13,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CHA": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 13,
+          "formula": "4d6 drop lowest, assign"
+        }
+      },
+      "race_id": "dwarf",
+      "class_id": "paladin",
+      "hp_rolls": [
+        1,
+        1,
+        8
+      ],
+      "hp_override": null,
+      "hp": 13,
+      "starting_gold": 100,
+      "gold_dice": [
+        5,
+        3,
+        2
+      ],
+      "armor_id": "chain_mail",
+      "shield_id": "shield",
+      "weapons": [
+        "longsword",
+        "dagger"
+      ],
+      "gear": [
+        "backpack",
+        "holy_symbol_wood",
+        "rations_dry",
+        "torches_6",
+        "waterskin",
+        "flint_steel",
+        "rope_50"
+      ],
+      "spells_known": [],
+      "bonus_languages": [],
+      "magic_items": [
+        {
+          "name": "Longsword +1 (vs. Lycanthropes (+1 extra bonus))",
+          "category": "weapon",
+          "bonus": 1,
+          "desc": "+1 to attack and damage (1d8 base). Special: vs. Lycanthropes (+1 extra bonus)."
+        }
+      ],
+      "magic_item_roll": {
+        "profile": "fighter",
+        "chance_pct": 20,
+        "slots": [
+          {
+            "category": "weapon",
+            "label": "Magic Weapon",
+            "chance_pct": 20,
+            "roll": 7,
+            "owned": true,
+            "count": 1
+          },
+          {
+            "category": "armor",
+            "label": "Magic Armor or Shield",
+            "chance_pct": 20,
+            "roll": 74,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "potion",
+            "label": "1-2 Potions",
+            "chance_pct": 20,
+            "roll": 43,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "misc",
+            "label": "Miscellaneous Item",
+            "chance_pct": 20,
+            "roll": 78,
+            "owned": false,
+            "count": 0
+          }
+        ],
+        "total_items": 1
+      },
+      "notes": "",
+      "plugin_data": {
+        "backgrounds_quirks": {
+          "origin": "Former watchman discharged for sparing a poacher",
+          "keepsake": "Stained letter addressed to a name you do not recognize",
+          "quirk": "Refuses to sleep with boots unlaced near a hearth"
+        }
+      },
+      "updated_at": "2026-12-24T01:34:09.567525+00:00",
+      "party_role": "fighter"
+    },
+    {
+      "id": "1c629f191a",
+      "name": "Osborn Brandybuck",
+      "player": "",
+      "alignment": "Lawful",
+      "deity": "",
+      "age": "29",
+      "height": "3'4\"",
+      "weight": "62 lbs",
+      "gender": "",
+      "level": 1,
+      "xp": 0,
+      "roll_method": "4d6_drop_lowest",
+      "strict_rules": true,
+      "max_hp_first": false,
+      "ability_scores": {
+        "DEX": 14,
+        "STR": 14,
+        "CON": 13,
+        "WIS": 13,
+        "INT": 12,
+        "CHA": 12
+      },
+      "roll_history": {
+        "STR": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 14,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "INT": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 12,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "WIS": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 13,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "DEX": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 14,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CON": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 13,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CHA": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 12,
+          "formula": "4d6 drop lowest, assign"
+        }
+      },
+      "race_id": "halfling",
+      "class_id": "halfling_bx",
+      "hp_rolls": [
+        1
+      ],
+      "hp_override": null,
+      "hp": 2,
+      "starting_gold": 140,
+      "gold_dice": [
+        3,
+        6,
+        5
+      ],
+      "armor_id": "leather",
+      "shield_id": "shield",
+      "weapons": [
+        "shortsword",
+        "sling"
+      ],
+      "gear": [
+        "backpack",
+        "tinderbox",
+        "torches",
+        "rope_hemp",
+        "rations_dry",
+        "waterskin"
+      ],
+      "spells_known": [],
+      "bonus_languages": [],
+      "magic_items": [],
+      "magic_item_roll": {
+        "profile": "fighter",
+        "chance_pct": 0,
+        "slots": [
+          {
+            "category": "weapon",
+            "label": "Magic Weapon",
+            "chance_pct": 0,
+            "roll": null,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "armor",
+            "label": "Magic Armor or Shield",
+            "chance_pct": 0,
+            "roll": null,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "potion",
+            "label": "1-2 Potions",
+            "chance_pct": 0,
+            "roll": null,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "misc",
+            "label": "Miscellaneous Item",
+            "chance_pct": 0,
+            "roll": null,
+            "owned": false,
+            "count": 0
+          }
+        ],
+        "total_items": 0
+      },
+      "notes": "",
+      "plugin_data": {
+        "backgrounds_quirks": {
+          "origin": "Disgraced herald who pawned a tarnished signet for gear",
+          "keepsake": "Brass button stamped with an extinct barony's owl",
+          "quirk": "Counts steps aloud when climbing stairs"
+        }
+      },
+      "updated_at": "2026-12-24T01:34:09.567756+00:00",
+      "party_role": "fighter"
+    },
+    {
+      "id": "26e87e41ae",
+      "name": "Faelar Nightbreeze",
+      "player": "",
+      "alignment": "Neutral",
+      "deity": "",
+      "age": "212",
+      "height": "4'10\"",
+      "weight": "119 lbs",
+      "gender": "",
+      "level": 2,
+      "xp": 4000,
+      "roll_method": "4d6_drop_lowest",
+      "strict_rules": true,
+      "max_hp_first": false,
+      "ability_scores": {
+        "STR": 16,
+        "INT": 15,
+        "CON": 13,
+        "DEX": 13,
+        "WIS": 11,
+        "CHA": 10
+      },
+      "roll_history": {
+        "STR": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 16,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "INT": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 15,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "WIS": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 11,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "DEX": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 13,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CON": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 13,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CHA": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 10,
+          "formula": "4d6 drop lowest, assign"
+        }
+      },
+      "race_id": "elf",
+      "class_id": "elf_bx",
+      "hp_rolls": [
+        6,
+        1
+      ],
+      "hp_override": null,
+      "hp": 9,
+      "starting_gold": 60,
+      "gold_dice": [
+        3,
+        2,
+        1
+      ],
+      "armor_id": "none",
+      "shield_id": "none",
+      "weapons": [
+        "longsword",
+        "shortbow"
+      ],
+      "gear": [
+        "backpack",
+        "spellbook",
+        "lantern",
+        "oil_flask"
+      ],
+      "spells_known": [
+        "Read Magic",
+        "Hold Portal",
+        "Ventriloquism"
+      ],
+      "bonus_languages": [
+        "Gnoll"
+      ],
+      "magic_items": [
+        {
+          "name": "Ring of Fire Resistance",
+          "category": "ring",
+          "desc": "Halves fire damage; +2 on saves vs. fire."
+        },
+        {
+          "name": "Bag of Holding",
+          "category": "misc",
+          "desc": "Weighs 5 lbs but holds up to 1,000 lbs of gear internally."
+        }
+      ],
+      "magic_item_roll": {
+        "profile": "spellcaster_arcane",
+        "chance_pct": 10,
+        "slots": [
+          {
+            "category": "wand",
+            "label": "Magic Wand / Staff",
+            "chance_pct": 10,
+            "roll": 32,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "scroll",
+            "label": "2-4 Scrolls",
+            "chance_pct": 10,
+            "roll": 96,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "ring",
+            "label": "Magic Ring",
+            "chance_pct": 10,
+            "roll": 9,
+            "owned": true,
+            "count": 1
+          },
+          {
+            "category": "misc",
+            "label": "Miscellaneous Item",
+            "chance_pct": 10,
+            "roll": 6,
+            "owned": true,
+            "count": 1
+          }
+        ],
+        "total_items": 2
+      },
+      "notes": "",
+      "plugin_data": {
+        "backgrounds_quirks": {
+          "origin": "Charcoal burner who found a silver ring beneath an oak root",
+          "keepsake": "Cracked pocket compass whose needle drifts slightly west",
+          "quirk": "Counts steps aloud when climbing stairs"
+        }
+      },
+      "updated_at": "2026-12-24T01:34:09.568005+00:00",
+      "party_role": "fighter"
+    },
+    {
+      "id": "f370cd6ddc",
+      "name": "Marda Stonehelm",
+      "player": "",
+      "alignment": "Neutral",
+      "deity": "",
+      "age": "99",
+      "height": "4'0\"",
+      "weight": "140 lbs",
+      "gender": "",
+      "level": 3,
+      "xp": 3000,
+      "roll_method": "4d6_drop_lowest",
+      "strict_rules": true,
+      "max_hp_first": false,
+      "ability_scores": {
+        "WIS": 17,
+        "CON": 15,
+        "DEX": 14,
+        "STR": 14,
+        "INT": 13,
+        "CHA": 7
+      },
+      "roll_history": {
+        "STR": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 14,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "INT": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 13,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "WIS": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 17,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "DEX": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 14,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CON": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 15,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CHA": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 7,
+          "formula": "4d6 drop lowest, assign"
+        }
+      },
+      "race_id": "dwarf",
+      "class_id": "cleric",
+      "hp_rolls": [
+        3,
+        3,
+        3
+      ],
+      "hp_override": null,
+      "hp": 12,
+      "starting_gold": 130,
+      "gold_dice": [
+        6,
+        3,
+        4
+      ],
+      "armor_id": "chain_mail",
+      "shield_id": "shield",
+      "weapons": [
+        "mace",
+        "sling"
+      ],
+      "gear": [
+        "backpack",
+        "holy_symbol_wood",
+        "rations_dry",
+        "torches_6",
+        "waterskin",
+        "flint_steel",
+        "rope_50"
+      ],
+      "spells_known": [
+        "Light",
+        "Cure Light Wounds"
+      ],
+      "bonus_languages": [
+        "Goblin"
+      ],
+      "magic_items": [
+        {
+          "name": "Warhammer +1",
+          "category": "weapon",
+          "bonus": 1,
+          "desc": "+1 to attack and damage (1d6 base)."
+        },
+        {
+          "name": "Girdle of Giant Strength",
+          "category": "misc",
+          "desc": "Sets wearer's Strength to hill giant might (+4 to hit, +6 damage)."
+        }
+      ],
+      "magic_item_roll": {
+        "profile": "spellcaster_divine",
+        "chance_pct": 20,
+        "slots": [
+          {
+            "category": "weapon",
+            "label": "Magic Weapon",
+            "chance_pct": 20,
+            "roll": 20,
+            "owned": true,
+            "count": 1
+          },
+          {
+            "category": "armor",
+            "label": "Magic Armor or Shield",
+            "chance_pct": 20,
+            "roll": 22,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "scroll",
+            "label": "1-2 Scrolls",
+            "chance_pct": 20,
+            "roll": 32,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "potion",
+            "label": "1-2 Potions",
+            "chance_pct": 20,
+            "roll": 51,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "misc",
+            "label": "Miscellaneous Item",
+            "chance_pct": 20,
+            "roll": 2,
+            "owned": true,
+            "count": 1
+          }
+        ],
+        "total_items": 2
+      },
+      "notes": "",
+      "plugin_data": {
+        "backgrounds_quirks": {
+          "origin": "Rat-catcher who knows the cisterns beneath every walled town",
+          "keepsake": "Folded charcoal rubbing of an unfamiliar door rune",
+          "quirk": "Sketches every archway and doorway encountered"
+        }
+      },
+      "updated_at": "2026-12-24T01:34:09.568367+00:00",
+      "party_role": "spellcaster"
+    },
+    {
+      "id": "12bfc1ad46",
+      "name": "Dain Deepdelver",
+      "player": "",
+      "alignment": "Chaotic",
+      "deity": "",
+      "age": "60",
+      "height": "4'6\"",
+      "weight": "159 lbs",
+      "gender": "",
+      "level": 2,
+      "xp": 1250,
+      "roll_method": "4d6_drop_lowest",
+      "strict_rules": true,
+      "max_hp_first": false,
+      "ability_scores": {
+        "DEX": 16,
+        "CON": 15,
+        "STR": 14,
+        "WIS": 12,
+        "INT": 10,
+        "CHA": 10
+      },
+      "roll_history": {
+        "STR": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 14,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "INT": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 10,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "WIS": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 12,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "DEX": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 16,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CON": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 15,
+          "formula": "4d6 drop lowest, assign"
+        },
+        "CHA": {
+          "dice": [],
+          "dropped_index": null,
+          "bonus": 0,
+          "total": 10,
+          "formula": "4d6 drop lowest, assign"
+        }
+      },
+      "race_id": "dwarf",
+      "class_id": "thief",
+      "hp_rolls": [
+        1,
+        2
+      ],
+      "hp_override": null,
+      "hp": 5,
+      "starting_gold": 170,
+      "gold_dice": [
+        6,
+        5,
+        6
+      ],
+      "armor_id": "leather",
+      "shield_id": "none",
+      "weapons": [
+        "shortsword",
+        "dagger",
+        "sling"
+      ],
+      "gear": [
+        "backpack",
+        "thieves_tools",
+        "rations_dry",
+        "rope_50",
+        "grappling_hook",
+        "torches_6",
+        "waterskin",
+        "flint_steel",
+        "sling_bullets_20"
+      ],
+      "spells_known": [],
+      "bonus_languages": [],
+      "magic_items": [],
+      "magic_item_roll": {
+        "profile": "specialist",
+        "chance_pct": 10,
+        "slots": [
+          {
+            "category": "weapon",
+            "label": "Magic Weapon",
+            "chance_pct": 10,
+            "roll": 32,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "armor",
+            "label": "Magic Armor",
+            "chance_pct": 10,
+            "roll": 52,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "potion",
+            "label": "1-2 Potions",
+            "chance_pct": 10,
+            "roll": 41,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "ring",
+            "label": "Magic Ring",
+            "chance_pct": 10,
+            "roll": 66,
+            "owned": false,
+            "count": 0
+          },
+          {
+            "category": "misc",
+            "label": "Miscellaneous Item",
+            "chance_pct": 10,
+            "roll": 57,
+            "owned": false,
+            "count": 0
+          }
+        ],
+        "total_items": 0
+      },
+      "notes": "",
+      "plugin_data": {
+        "backgrounds_quirks": {
+          "origin": "Orphan raised by traveling tinkers along the border road",
+          "keepsake": "Cracked pocket compass whose needle drifts slightly west",
+          "quirk": "Counts steps aloud when climbing stairs"
+        }
+      },
+      "updated_at": "2026-12-24T01:34:09.568633+00:00",
+      "party_role": "specialist"
+    }
+  ],
+  "generated_at": "2026-12-24 01:34 UTC",
+  "updated_at": "2026-12-24T01:34:09.568729+00:00"
+}

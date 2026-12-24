@@ -1,0 +1,229 @@
+# Project Prompts & Design Decisions — Basic Fantasy Folio
+
+This document records the chronological prompts used to build **Basic Fantasy Folio** alongside the key architectural, rules, data-model, and design decisions taken during development.
+
+---
+
+## Prompts Used to Build This Project
+
+### 1. Core Basic Fantasy RPG Character Generator (Native Python, Zero JS/Node)
+> Create a character generator webapp for the Basic Fantasy RPG (https://bfsrd.opengamingnetwork.com/ ) that allows users to roll attributes using various options (366 in order, 3d6 assign, 4d6 drop lowest, etc.), select class and race options, etc. Design the program and its data model in such a way that additional class and race options can easily be added by expanding data files, adding a plugin system, or updating JSON config files. Use Python as the programming language, and generate a web UI that, if possible, runs in native Python and does not require Node, JS, or similar. Add an option to export generated characters or print a character sheet.
+
+### 2. Random Names & Full Random Character Generation
+> Add an option to randomise names, as well as an option to fully randomly generate a character.
+
+### 3. Supplement Classes (Basic Fantasy Downloads)
+> Add plugins for some of the additional classes listed on the Basic Fantasy downloads page (https://basicfantasy.org/downloads.html) - especially assassins, barbarians,  druids, necromancers, rangers and paladins.
+
+### 4. Level Selection (1–20), Full Progression Tables & Random Party Generator
+> Expand the character generator so that the character's level can be selected at character creation time; update hit point, spell, and ability calculations to reflect level. On random character creation, allow level selection. Expand all data files for classes, including plugins, to reflect full level range of abilities from Basic Fantasy SRD and supplements. Also allow export of a generated random party of 3-10 individuals from a selected level range (1-6), with an appropriate mix of classes (40-60% fighters, 20-30% spellcasters, remainder thieves & specialists).
+
+### 5. Party Overview & Summary Sheet + Saved Roster Party Export
+> Add a party overview and summary sheet to the exported character sheet packet for a random party. Also allow export of a similar printable party sheet packet for a party selected from the saved roster.
+
+### 6. Declarative JSON Plugin Bundles & Generic Factory Architecture
+> Implement the new classes and races in the plugins directory as JSON files as per the standard classes together with a generic factory class rather than dedicated Python files for each supplement, and add a document describing the architecture and usage of the plugin system.
+
+### 7. JSON REST API & Level-Scaled Random Magic Items
+> Implement an API to access the random character and party generation options of the program, returning a JSON object. Also implement a 10% per level above 1 chance of class-appropriate random magical items, so that a 3rd-level fighter has a 20% chance per item of owning a random magic weapon, armor, 1-2 potions, and a miscellaneous item, while a 4th-level magic-user has a 30% chance per item of a random wand, 2-4 scrolls, a ring, and a miscellaneous item. Look for suitable random tables on the web using searches for "basic Dungeons & Dragons" or "B/X Dungeons & Dragons / D&D" if needed.
+
+### 8. Human & Humanoid Encounter Generator (Extensible via Plugins)
+> Add an option to randomly generate various humanoid encounters - a mercenary band, a merchant caravan, pilgrims, refugees, vagabonds, soldiers, an orc or goblin warband, raiders, explorers, and the like - and export a printable overview. Perform web searches for human and humanoid random encounters to populate encounter types. Implement this so that additional encounter options can be added via a system similar to plugins.
+
+### 9. B/X Race-as-Class Options & Optional AD&D Hit Dice Rules
+> Add race-as-class options: halfling ,  dwarf, and elf as per B/X D&D, in addition to the current options. Also implement the option to use AD&D hit dice (d12 for barbarian, d10 for fighter and ranger, d8 for cleric and druid, d6 for tief, assassin and bard; d4 for mage, illusionist, and necromancer). implement all these options as plugins as per the existing plugin implementation.
+
+### 10. Project Prompt & Decision Log
+> Add a PROMPTS.md in the root directory that lists the prompts used to create this project as well as the decisions you took to create this project.
+
+### 11. Unit Tests & Documentation Updates
+> Add unit tests and test code where appropriate. Update documentation where required.
+
+### 12. Prometheus Metrics & Scrape-Friendly Logging
+> Add a metrics endpoint to the server that emits metrics in a Prometheus-compatible format. Also enable logging in a format suitable for scraping.
+
+### 13. Persistent Storage, Thread-Pool Concurrency, uv Packaging, Docker & Multi-Replica Helm Chart
+> Add a persistent storage option for saved characters and rosters. Add threading to support larger number of HTTP and API requests. Add a Dockerfile and a Helm chart for the project, as well as Helm tests; the chart should allow a multi-replica deployment, implement a config map per pod for JSON data, and create any persistent volumes and volume claims required for storage. Use uv to manage and package the Python server application.
+
+### 14. Prompt Log Consolidation & Optimal Agentic Prompt Blueprint
+> Update PROMPTS.md to reflect the new prompts used since its additional generation and the decisions taken based on these prompts. Add a section to PROMPTS.md in which an optimal prompt based on the prompts used and decisions taken to produce the current state of that application is provided and explained so that this project can serve as an example of agentic application development.
+
+### 15. Grounding the Optimal Blueprint Prompt in Authoritative SRD & Supplement Sources
+> I am concerned that the optimal single-shot agentic prompt you have generated does not reference any of the domain-specific data provided by the Basic Fantasy SRD and document links provided in prompts 1 and 3.
+
+### 16. UI Select All Controls & Direct PDF Export
+> Add a select all option to the UI for party generation and export. Also add an option to export a character sheet or printable party packet directly to PDF.
+
+### 17. Level-Eligible Retainers & Stronghold Followers
+> Add the option to generate retainers and followers for characters of eligible level during character generation.
+
+---
+
+## Key Decisions Taken
+
+### 1. Pure Python Standard Library & Zero-JavaScript Web UI
+- **Runtime:** Built `server.py` and the `bfrpg/` package entirely with Python 3.11 standard library modules (no pip packages, no Node/npm runtime dependency for the app itself). The application runs standalone via `python3 server.py --port 3000 --host 0.0.0.0`.
+- **Zero `<script>` tags:** Every HTML page, printable character sheet, party packet, and encounter overview is rendered server-side (`bfrpg/templates.py`, `bfrpg/exporters.py`, `bfrpg/styles.py`). All interactive actions use standard HTML `<form>` submissions (`POST /action/...`) with HTTP `303` redirects.
+- **Cookie-free session handling:** Active drafts, generated parties, and encounters are persisted as JSON files under `data/sessions/`, `data/parties/`, and `data/encounter_sessions/`, and tracked via a `?sid=<id>` query parameter so sessions work reliably inside iframes and browsers without cookies or JavaScript.
+- **Hosted shell preservation:** Existing Vite/React template files (`src/`, `vite.config.ts`) were left untouched while routing the live server on port `3000`.
+
+### 2. Data-Driven Core Model (`data/`)
+- Core SRD content lives in standalone JSON files so rules can be expanded without touching Python code:
+  - `data/rules.json` — ability modifiers, rolling methods, encumbrance, and language tables.
+  - `data/equipment.json` — armor, shields, weapons, gear, and starter packs.
+  - `data/spells.json` — Magic-User and Cleric spells (Levels 1–6).
+  - `data/magic_items.json` — classic B/X-style magic item tables by category.
+  - `data/names.json` — race-specific name pools for randomized naming.
+  - `data/races/` — 4 core races (`human`, `dwarf`, `elf`, `halfling`).
+  - `data/classes/` — 6 core classes (`fighter`, `cleric`, `magic_user`, `thief`, `fighter_magic_user`, `magic_user_thief`).
+  - `data/encounters/` — 13 core human and humanoid encounter definitions (`bandits`, `border_tax_collectors`, `explorers`, `goblin_warband`, `hobgoblin_patrol`, `mercenary_band`, `merchant_caravan`, `orc_warband`, `pilgrims`, `raiders`, `refugees`, `soldiers`, `vagabonds`).
+  - `data/plugins_config.json` — persistent list of enabled plugin IDs.
+
+### 3. Generic JSON Plugin Factory (`bfrpg/plugins.py`)
+- Replaced per-supplement Python modules with **declarative JSON plugin bundles** under `plugins/<bundle_id>/`, loaded by a single `JsonPluginFactory` into `JsonSupplementPlugin` instances.
+- Each bundle requires only `plugin.json` and may optionally include `classes/*.json`, `races/*.json`, `encounters/*.json`, `hit_dice_overrides.json`, `spells.json`, `starter_packs.json`, `weapons.json`, `gear.json`, and `roll_methods.json`—using the same schemas as `data/`.
+- Kept Python plugins (`.py` files directly in `plugins/`) strictly for procedural hooks that cannot be expressed in static JSON, such as `plugins/backgrounds_quirks.py`.
+- Added path-traversal protection (`_safe_child()`), strict plugin ID regex validation, required-field schema checks, fault isolation (errors surface on the **Data & Plugins** page without crashing the server), and hot reloading via `GameData.reload()`.
+- Documented the architecture, schemas, and authoring workflow in `docs/PLUGIN_ARCHITECTURE.md`.
+
+### 4. Built-In Plugins & Default Enable State
+- **Enabled by default** (in `data/plugins_config.json`):
+  - `supplement_assassin`, `supplement_barbarian`, `supplement_druid`, `supplement_necromancer`, `supplement_rangers_paladins` — Basic Fantasy supplement classes with full L1–20 tables, spell lists where applicable, and starter packs.
+  - `bx_race_as_class` — B/X-style Dwarf, Elf, and Halfling race-as-class options.
+  - `encounter_frontier_folk` and `encounter_wilderness_tribes` — additional encounter archetype bundles.
+  - `backgrounds_quirks` — procedural origin, keepsake, and quirk generator hook.
+- **Available and disabled by default** (toggleable in **Data & Plugins**):
+  - `adnd_hit_dice` — kept off by default so core Basic Fantasy RPG Hit Dice remain the baseline until opted in.
+  - `supplement_gnome` — optional Gnome race bundle.
+  - `encounter_border_raiders` — optional Lizardfolk Marsh-Raiders & Ogre Toll-Keepers encounter bundle.
+
+### 5. Rules Engine, Progressions & Level Handling (`bfrpg/rules.py`, `bfrpg/data_loader.py`)
+- **Full Level 1–20 support:** Expanded core and supplement classes with full XP thresholds, ascending attack bonuses, saving throws, scaling Thief skills, Turn Undead tables, and spell slots/lists (Levels 1–6).
+- **Post-9th-level HP:** Applied flat `hp_after_9` HP bonuses per level beyond Level 9 with **no Constitution modifier**, matching Basic Fantasy / B/X rules.
+- **Attribute rolling:** Supported `3d6 in order`, `3d6 assign`, `4d6 drop lowest` (assign or in order), `3d6 reroll 1s`, `2d6 + 6`, Standard Array (`15, 14, 13, 12, 10, 8`), and manual entry, plus die-by-die history, score swapping, and class-based auto-assignment.
+- **B/X race-as-class fidelity:**
+  - Enforced class-level caps: `dwarf_bx` (max L12, `d8`, `+3` flat HP after L9), `elf_bx` (max L10, `d6`, `+2` flat HP after L9, arcane spell slots L1–5), and `halfling_bx` (max L8, `d6`, `+0` flat HP after L9).
+  - Restricted each B/X class to its matching race (`allowed_races`) and clamped randomized levels and lookups to the class's `max_level` (instead of falling back to Level 1).
+  - Added `ignore_racial_save_bonuses: true` on B/X race-as-class definitions because B/X Dwarf and Halfling saving throw tables already incorporate their racial bonuses, preventing double-subtraction with core BFRPG racial save bonuses.
+- **AD&D Hit Dice overrides (`hit_dice_overrides.json`):**
+  - Applied overrides **after** core and plugin classes are merged in `GameData.reload()`, setting `barbarian: d12`, `fighter/ranger: d10`, `cleric/druid: d8`, `thief/assassin/bard: d6`, and `magic_user/mage/illusionist/necromancer: d4`.
+  - Added `ignore_race_hd_cap: true` so `effective_hit_die()` does not silently clamp overridden classes back down to a race's `max_hit_die` (for example, allowing a Human Fighter to use `d10` and a Human Barbarian to use `d12` rather than being capped at Human's core `d8`).
+  - Displayed active Hit Die override source and level-cap indicators in the generator UI and `computed` API data.
+
+### 6. Balanced Party Generator & Printable Packets (`bfrpg/party.py`, `bfrpg/exporters.py`)
+- Generated parties of 3–10 characters across a selectable level range (1–6) using each class's `role` tag (`fighter`, `spellcaster`, `specialist`) to maintain the target mix (`40–60%` fighters, `20–30%` spellcasters, remainder thieves/specialists).
+- Prepended an archival **Party Overview & Summary Sheet** cover page to printable HTML party packets (and included structured summaries in JSON, plain text, and CSV exports).
+- Reused the same packet renderer for custom parties multi-selected from the **Saved Roster** (`/export/roster/party/...`).
+
+### 7. Level-Scaled Classic Magic Items (`bfrpg/magic_items.py`)
+- Implemented a `(level - 1) * 10%` independent roll per class-appropriate item slot (so L1 = 0%, L3 = 20%, L4 = 30%, etc.), organized by class profile (e.g., martial weapons/armor/1–2 potions/misc vs. arcane wand/2–4 scrolls/ring/misc).
+- Populated `data/magic_items.json` from classic B/X Dungeons & Dragons style item categories and exposed manual re-rolling in the generator as well as automatic inclusion in API responses and exports.
+
+### 8. Extensible Human & Humanoid Encounter Generator (`bfrpg/encounters.py`)
+- Built encounters from JSON archetypes supporting terrain filtering, small/standard/large scaling tiers, alignment weights, reaction modifiers, morale, base units, leveled leaders (using real class/race data and random names), mounts/vehicles, activities, motives, adventure hooks, and treasure notes.
+- Wired encounter definitions into the same plugin pipeline (`plugins/<id>/encounters/*.json`) so new encounter packs can be dropped in and toggled identically to class/race supplements.
+- Provided printable HTML overview plus JSON and plain text exports (`/export/encounter/...`).
+
+### 9. JSON REST API & Export Endpoints (`server.py`)
+- Exposed JSON endpoints returning live rules metadata and generated objects (with optional `seed` support for deterministic output):
+  - `GET /api` — API index and endpoint summary.
+  - `GET /api/options` — active races, classes (reflecting enabled plugins and Hit Dice overrides), rolling methods, encounter types, and plugin states.
+  - `GET /api/character` and `POST /api/character` — random or parameterized character generation.
+  - `GET /api/party` and `POST /api/party` — balanced random party generation.
+  - `GET /api/encounter` — random or filtered human/humanoid encounter generation.
+- Export routes for single characters (`/export/json`, `/export/text`, `/export/csv`, printable `/sheet`), random parties (`/export/party/...`), saved roster parties (`/export/roster/party/...`), and encounters (`/export/encounter/...`).
+
+### 10. Visual Styling & Print Output (`bfrpg/styles.py`, `bfrpg/templates.py`)
+- Designed an archival print-friendly aesthetic with dedicated `@media print` CSS formatted for US Letter so individual character sheets, multi-page party packets (with cover summary), and encounter overviews print cleanly straight from the browser with zero JavaScript.
+
+### 11. Zero-Dependency Automated Test Suite (`tests/`)
+- Built an expanding standard-library `unittest` suite (`python3 -m unittest discover -s tests -v`, initially 48 tests and later expanded to 63 tests) to preserve the zero-pip-package constraint.
+- Covered core rules & B/X race-as-class math (`test_rules.py`), `JsonPluginFactory` validation & `adnd_hit_dice` overrides + split ConfigMap/PVC overlays (`test_plugins_and_data.py`), level-scaled magic items & party balancing (`test_magic_items_and_party.py`), encounter generation (`test_encounters.py`), exporters/JSON & SQLite storage/concurrency/zero-`<script>` HTML views (`test_exporters_and_storage.py`), Prometheus metrics & structured logging (`test_metrics_and_logging.py`), end-to-end pooled HTTP/REST API concurrency bursts (`test_server_api.py`), and `uv`/Docker/Helm chart validation (`test_packaging_and_helm.py`).
+- Isolated all write-path tests (`Storage`, custom CRUD, plugin config toggles, and server tests) inside `tempfile.TemporaryDirectory` so running tests never mutates live `data/` files or active sessions.
+
+### 12. Stdlib Prometheus Metrics & Structured Logging (`bfrpg/metrics.py`)
+- Exposed `GET /metrics` emitting Prometheus text exposition format `0.0.4` (`text/plain; version=0.0.4; charset=utf-8`) with zero external dependencies, keeping the web UI completely free of telemetry or log displays.
+- Normalized variable paths (`/assets/:file`, query strings stripped) to prevent high-cardinality Prometheus label explosion while emitting HTTP request counters, latency histograms, in-flight gauge, character/party/encounter generation counters, export counters, plugin reload count, and live inventory/health gauges.
+- Replaced silent `log_message()` with a thread-safe single-line structured logger writing JSON Lines to `stdout` by default (`LOG_FORMAT=json`), with optional `LOG_FORMAT=logfmt` and `LOG_LEVEL` env-var controls for log scrapers such as Promtail/Loki, Fluent Bit, and Vector.
+
+### 13. Persistent Storage, Pooled Threading, `uv`, Docker & Helm Chart (`bfrpg/storage.py`, `server.py`, `pyproject.toml`, `Dockerfile`, `charts/bfrpg-folio/`)
+- **Persistent Saved Characters & Named Rosters (`bfrpg/storage.py`):** Added named **Saved Rosters** (`save_roster`, `get_roster`, `list_rosters`, `delete_roster`), selectable `BFRPG_STORAGE_BACKEND` (`json` vs. `sqlite`), web actions (`/action/{save_roster,load_roster,delete_roster}`), `/export/saved_roster/*` routes, and `GET|POST /api/rosters` (accepting either raw character objects, `{character, computed}` member envelopes from `/api/party`, or `character_ids`).
+- **Backend Selection by Deployment Topology:** Defaulted single-container `Dockerfile` runs to `sqlite` WAL mode (`busy_timeout=10000`) for fast transactional writes, while defaulting multi-replica Helm deployments on shared `ReadWriteMany` storage to `json` atomic writes (`os.replace` + `fcntl.flock`) to avoid cross-node SQLite `-shm` locking hazards over network filesystems.
+- **Split Read-Only Data vs. Writable Storage (`bfrpg/data_loader.py`):** Separated `BFRPG_DATA_DIR` (mounted read-only from Kubernetes ConfigMaps) from `BFRPG_STORAGE_DIR` (backed by a PVC), automatically seeding `plugins_config.json` and routing custom JSON race/class/encounter additions to `<storage_dir>/custom_data/`.
+- **Bounded Thread-Pool HTTP Server (`server.py`):** Implemented `PooledThreadingHTTPServer` backed by `concurrent.futures.ThreadPoolExecutor` (`BFRPG_MAX_WORKERS`, `BFRPG_LISTEN_BACKLOG=256`, `socket timeout=30`, `HTTP/1.0` request completion) and protected `GameData` reloads and plugin config toggles with `RLock`s so concurrent bursts return threads quickly to the pool without unbounded OS thread creation.
+- **`uv` Packaging & Container (`pyproject.toml`, `Dockerfile`, `.dockerignore`):** Packaged the zero-dependency application with PEP 621 / `setuptools` (`bfrpg-folio = "server:main"`), `[tool.uv] package = true`, and a `uv sync --no-dev --no-editable` non-root `Dockerfile` with a `/health` probe.
+- **Multi-Replica Helm Chart & Helm Tests (`charts/bfrpg-folio/`):** Created a v2 Helm chart defaulting to `replicaCount: 3`, per-pod JSON ConfigMaps (`perPodIsolated: true` creating `<fullname>-pod-N-json-{core,races,classes,encounters}`), a `ReadWriteMany` `PersistentVolume` + `PersistentVolumeClaim`, `PodDisruptionBudget`, optional `Ingress`/`HPA`, and a `helm.sh/hook: test` Pod verifying `/health`, `/metrics`, `/api/*`, persisted roster roundtrips, and `ThreadPoolExecutor` concurrency bursts. Synced live `data/` JSON files into `charts/bfrpg-folio/files/data/` and added `tests/test_packaging_and_helm.py` to enforce parity and template correctness even without `helm`/`docker`/`uv` installed locally.
+
+### 14. Documentation & Optimal Blueprint Distillation (`PROMPTS.md`)
+- Kept `PROMPTS.md` synchronized with all incremental prompts and architectural trade-offs and distilled the conversation into a single reusable specification prompt (below) so future developers or agents can study how incremental constraints compose into a cohesive system.
+
+### 15. Grounding the Blueprint Prompt in Primary Rules Sources (`PROMPTS.md`)
+- Revised the Optimal Single-Shot Agentic Prompt below to explicitly include the primary **Basic Fantasy RPG SRD** (`https://bfsrd.opengamingnetwork.com/`), **Basic Fantasy Downloads** (`https://basicfantasy.org/downloads.html`), and web-research directives for **Basic / B/X D&D** magic item and humanoid encounter tables so an agent reproducing the app from scratch relies on canonical tabletop data rather than invented stats.
+
+### 16. Zero-JS Select All Controls & Pure-Python PDF Engine (`bfrpg/pdf.py`, `bfrpg/templates.py`, `server.py`)
+- **Zero-JS Select All / Clear:** Added query-driven `Select All` / `Clear` controls (`?select=all` / `?select=none`) on both the **Party Generator** (`member_idx` filtering across exports and `Save Selected to Roster`) and the **Saved Character Roster** (`id` selection + `All as PDF Packet`) while keeping `<script>` tags completely absent.
+- **Pure-Python PDF 1.4 Generator (`bfrpg/pdf.py`):** Implemented a zero-dependency PDF 1.4 engine using compressed Flate streams, US Letter coordinates, Base-14 Type1 fonts with `WinAnsiEncoding`, vector tables, pagination, and Cover Summary + Member Sheet packets served over `/export/pdf`, `/export/party/pdf`, `/export/roster/party/pdf`, and `/export/saved_roster/pdf`.
+
+### 17. Level-Eligible Retainers & Stronghold Followers (`data/rules.json`, `bfrpg/rules.py`, `bfrpg/templates.py`, `bfrpg/exporters.py`, `bfrpg/pdf.py`)
+- **Authoritative BFRPG Rules (`data/rules.json`):** Added `retinue_rules` specifying Level 2+ eligibility for adventuring retainers (capped by Charisma max retainers `1..7` and half-employer max level `floor(level / 2)`, with Loyalty `7 + CHA mod`, `1/2 XP share`, and `15% treasure share`) and Level 9+ ("name level") Stronghold Followers by class (`3d6` Fighter/Barbarian/Ranger/Paladin/Dwarf B/X, `2d8` Cleric/Druid, `2d6` Thief/Assassin/combination classes, `1d8` Magic-User/Necromancer), plus a named lieutenant and upkeep notes.
+- **Generator UI, API & Exports:** Added a `Retainers & Followers (Lvl 2+/9+)` option to the random character generator (`include_retainers`), a dedicated **Section 5: Retainers & Stronghold Followers** panel with per-count retainer rolling, follower rolling, individual dismissal, and clearing, plus full propagation across the printable character sheet, JSON/Text/CSV exports, US Letter PDF sheets, and `/api/character`.
+
+---
+
+## Optimal Single-Shot Agentic Prompt (Retrospective Blueprint)
+
+If starting from scratch with an AI coding agent and wanting to arrive at the current **Basic Fantasy Folio** architecture cleanly—without mid-project refactors—the following consolidated prompt captures the authoritative domain references, functional requirements, rules invariants, operational constraints, and verification expectations learned across Prompts 1–16:
+
+```text
+Build "Basic Fantasy Folio", a production-grade Basic Fantasy RPG (BFRPG) character, party, and human/humanoid encounter generator web application, JSON REST API, and Kubernetes-ready service.
+
+1. Runtime & UI Constraints
+- Language & Dependencies: Pure Python 3.11+ standard library only (`dependencies = []` in `pyproject.toml`, managed and packaged via `uv` with console entrypoint `bfrpg-folio = "server:main"`). Do not use Node.js, npm, Flask/FastAPI, pip runtime packages, cookies, or any `<script>` tags in rendered HTML.
+- Server-Rendered Zero-JS Web UI: Use HTTP GET + POST-Redirect-GET (`303`, `Content-Length: 0`) HTML `<form>` actions and `?sid=<id>` query-string session tracking so every workflow functions inside sandboxes and iframes without JavaScript, including server-side `Select All` / `Clear` controls for party generation, roster saving, and batch export.
+- Print & Export: Design clean archival US Letter `@media print` stylesheets plus a pure-Python stdlib PDF 1.4 generator (`bfrpg/pdf.py`) for direct PDF downloads of single character sheets and multi-page party packets (Overview cover + member sheets), alongside self-contained HTML, JSON, Plain Text, and CSV.
+
+2. Authoritative Domain Sources, Research & Data Model (`data/`)
+- Basic Fantasy RPG Core Rules (`https://bfsrd.opengamingnetwork.com/`): Consult the Basic Fantasy SRD to populate authentic Level 1–20 JSON tables in `data/` for:
+  - Core races (`human`, `dwarf`, `elf`, `halfling`), ability requirements, racial saving throw bonuses, languages, and race Hit Die caps.
+  - Core classes (`fighter`, `cleric`, `magic_user`, `thief`) and Elf combination classes (`fighter_magic_user`, `magic_user_thief`) with exact Level 1–20 XP thresholds, ascending attack bonuses, saving throws, Turn Undead tables, Thief skill percentages, and Level 1–6 Cleric/Magic-User spell slots and spell lists.
+  - Ability score modifiers, encumbrance tiers, movement rates, weapons, armor/shields, equipment, and starting gold starter packs.
+- Official BFRPG Supplements (`https://basicfantasy.org/downloads.html`): Consult the Basic Fantasy Downloads supplements (and research exact Level 1–20 class tables, special abilities, and spell lists) to author declarative JSON bundles for `assassin`, `barbarian`, `druid`, `necromancer`, `rangers_paladins` (Ranger and Paladin), and optional `gnome`.
+- Classic Basic / B/X D&D & AD&D References (perform web searches as needed to verify tables):
+  - Magic Items (`data/magic_items.json`): Search "basic Dungeons & Dragons" / "B/X D&D magic items" to populate classic item tables across potions, scrolls, rings, wands/staves/rods, magic armor/shields, magic weapons, and miscellaneous magic items.
+  - Human & Humanoid Encounters (`data/encounters/` & encounter plugins): Search classic B/X / OSR human & humanoid random encounter tables to populate mercenaries, merchant caravans, pilgrims, refugees, vagabonds, soldiers, bandits, tax collectors, raiders, explorers, and orc/goblin/hobgoblin warbands.
+  - Variant Rules Plugins: Use B/X D&D progressions for `dwarf_bx` (L1–12), `elf_bx` (L1–10 with arcane spells), and `halfling_bx` (L1–8), plus AD&D 1e class Hit Dice (`d12` barbarian, `d10` fighter/ranger, `d8` cleric/druid, `d6` thief/assassin/bard, `d4` magic-user/mage/illusionist/necromancer).
+
+3. Core Rules Engine & Generators (`bfrpg/rules.py`, `bfrpg/magic_items.py`, `bfrpg/party.py`, `bfrpg/encounters.py`)
+- Character Generator: Support ability rolling (`3d6 in order`, `3d6 assign`, `4d6 drop lowest` assign/in-order, `3d6 reroll 1s`, `2d6 + 6`, Standard Array `15/14/13/12/10/8`, and manual entry) with die-by-die breakdowns, score swapping, class auto-assignment, random race-appropriate naming, and one-click random generation across Levels 1–20. Apply flat `hp_after_9` HP gains above Level 9 with no CON modifier.
+- Level-Scaled Magic Items: Roll an independent `(level - 1) * 10%` chance per class-appropriate item slot (e.g., L3 Fighter has 20% per slot for magic weapon, armor, 1–2 potions, misc; L4 Magic-User has 30% per slot for wand, 2–4 scrolls, ring, misc).
+- Retainers & Stronghold Followers: Offer optional generation during character creation for eligible levels—Level 2+ retainers capped by CHA (`1..7`) at `<= floor(level / 2)` with BFRPG Loyalty (`7 + CHA mod`), and Level 9+ class-specific stronghold followers (`3d6` Fighter, `2d8` Cleric, `2d6` Thief, `1d8` Magic-User) led by a named lieutenant—included on character sheets, JSON/Text/CSV exports, and PDFs.
+- Balanced Party Generator: Generate parties of 3–10 characters across a selectable level range (1–6) maintaining ~40–60% martial fighters, ~20–30% spellcasters, and the remainder specialists; prepend a Party Overview & Summary Sheet cover page and also export printable packets from characters multi-selected in the Saved Roster.
+- Extensible Encounter Generator: Generate scaled encounters (small/standard/large) with terrain/category filters, surprise, morale, reaction rolls, leveled leaders built from active class/race data, hooks, and treasure notes.
+
+4. Declarative JSON Plugin & Extension Architecture (`bfrpg/plugins.py`, `docs/PLUGIN_ARCHITECTURE.md`)
+- Implement a single generic `JsonPluginFactory` loading toggleable bundles under `plugins/<bundle_id>/` (driven by `plugin.json` plus optional `races/*.json`, `classes/*.json`, `encounters/*.json`, `hit_dice_overrides.json`, `spells.json`, and `starter_packs.json`), reserving `.py` plugins (e.g., `backgrounds_quirks.py`) only for procedural hooks.
+- Model `bx_race_as_class` with `ignore_racial_save_bonuses: true` (preventing double-subtraction where B/X Dwarf and Halfling saves already include racial bonuses) and clamp lookups/rolls to `max_level`. Model `adnd_hit_dice` (disabled by default) with `ignore_race_hd_cap: true` so race `max_hit_die` limits do not clamp overridden class dice (e.g., Human Fighter `d10`, Human Barbarian `d12`).
+- Enforce path-traversal checks, isolate broken plugin JSON without crashing the server, support UI toggles + custom JSON CRUD on `/extensions`, and document the schema in `docs/PLUGIN_ARCHITECTURE.md`.
+
+5. Persistence, HTTP Concurrency & JSON REST API (`bfrpg/storage.py`, `server.py`)
+- Bounded Concurrency: Serve HTTP/API requests with a `ThreadPoolExecutor`-backed `HTTPServer` (`BFRPG_MAX_WORKERS`, `BFRPG_LISTEN_BACKLOG=256`, socket timeout 30s) and guard `GameData` reloads and plugin toggles with re-entrant locks.
+- Selectable Persistent Storage: Support `BFRPG_STORAGE_BACKEND=json` (thread-locked temp-file + `os.replace` + `fcntl.flock` for RWX network storage) and `sqlite` (WAL mode + `busy_timeout=10000` for single-node durability). Persist draft sessions, saved characters, and named Saved Rosters, and split read-only `BFRPG_DATA_DIR` from writable `BFRPG_STORAGE_DIR` (custom JSON overlays + seeded `plugins_config.json`).
+- Endpoints: Expose `GET /health`, `GET /api`, `GET /api/options`, `GET|POST /api/{character,party,encounter,rosters}`, and `/export/saved_roster/{html,json,text,csv}`.
+
+6. Observability, Containerization & Multi-Replica Helm Chart
+- Observability (`bfrpg/metrics.py`): Expose stdlib Prometheus metrics on `GET /metrics` (`text/plain; version=0.0.4`) with normalized low-cardinality routes and single-line JSON (`LOG_FORMAT=json`) or `logfmt` request logs to stdout, keeping UI pages free of telemetry displays.
+- Container & Kubernetes: Provide a non-root `uv` `Dockerfile` (`EXPOSE 3000`, `HEALTHCHECK`) and a Helm v2 chart (`charts/bfrpg-folio/`) supporting multi-replica deployments (`replicaCount: 3`), per-pod JSON ConfigMaps (`perPodIsolated: true`), `PersistentVolume` + `PersistentVolumeClaim`, `PodDisruptionBudget`, and a `helm.sh/hook: test` Pod verifying `/health`, `/metrics`, REST APIs, roster persistence, and concurrent request bursts.
+
+7. Tests & Project Documentation
+- Build a comprehensive stdlib `unittest` suite (`tests/`) isolated via `tempfile.TemporaryDirectory` covering rules, SRD/supplement data integrity, B/X caps, AD&D Hit Dice overrides, magic items, party mix, encounters, JSON + SQLite concurrency, split ConfigMap/PVC storage, pooled API bursts, zero-`<script>` HTML checks, and packaging/Helm validation.
+- Maintain `README.md` and `PROMPTS.md` documenting prompts, architectural decisions, and test/deployment commands.
+```
+
+### Why This Prompt Works as an Example of Agentic Application Development
+
+1. **Grounds Domain Logic in Authoritative Primary Sources:** Explicitly pointing the agent to the Basic Fantasy SRD (`https://bfsrd.opengamingnetwork.com/`), the Basic Fantasy Downloads archive (`https://basicfantasy.org/downloads.html`), and web research for classic B/X tables anchors every XP threshold, saving throw, Turn Undead row, spell list, magic item table, and encounter archetype in real tabletop rules rather than improvised placeholder data.
+2. **Establishes Non-Negotiable Architectural Boundaries First:** By stating "Python 3.11 standard library only", "zero `<script>` tags", and "POST-Redirect-GET with `?sid=`", the prompt eliminates an entire class of speculative dependency sprawl (React state wrappers, ORMs, Prometheus client wheels, cookie banners) before a single file is written.
+3. **Separates Domain Data from Engine Mechanics Early:** In this project's real history, class supplements were initially imagined as Python code before Prompt #6 refactored them into declarative JSON bundles with `JsonPluginFactory`, and Prompt #8 extended that same pattern to encounters. Specifying the generic factory pattern upfront prevents duplicated per-supplement code and makes B/X race-as-class and AD&D Hit Dice trivial data additions rather than invasive code rewrites.
+4. **Captures Subtle Rule Interactions as Explicit Invariants:** Two real rules bugs surfaced naturally during iterative builds: B/X Dwarf/Halfling saving throw tables already included racial bonuses (causing double-subtraction unless `ignore_racial_save_bonuses` existed), and AD&D Hit Dice overrides (`d10`/`d12`) were silently clamped by Human's `max_hit_die: 8` unless `ignore_race_hd_cap` existed. Naming such invariants in a blueprint prompt ensures edge-case correctness on the first pass.
+5. **Designs Infrastructure Around Deployment Topology Trade-Offs:** Rather than asking abstractly for "persistence and a Helm chart," the optimal prompt connects *how* storage behaves under different topologies—WAL-mode SQLite for single containers versus `os.replace` + `fcntl.flock` JSON files across `ReadWriteMany` Kubernetes PVCs, plus separating read-only ConfigMap paths (`BFRPG_DATA_DIR`) from writable PVC paths (`BFRPG_STORAGE_DIR`).
+6. **Embeds Automated Self-Verification Loops:** Requiring isolated `unittest` coverage, live HTTP concurrency bursts, `/health` probes, and Helm test hooks gives the coding agent concrete pass/fail oracles it can execute iteratively without corrupting live data or skipping edge cases.

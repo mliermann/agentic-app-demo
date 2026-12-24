@@ -1,0 +1,13 @@
+{
+  "enabled_plugins": [
+    "backgrounds_quirks",
+    "bx_race_as_class",
+    "encounter_frontier_folk",
+    "encounter_wilderness_tribes",
+    "supplement_assassin",
+    "supplement_barbarian",
+    "supplement_druid",
+    "supplement_necromancer",
+    "supplement_rangers_paladins"
+  ]
+}

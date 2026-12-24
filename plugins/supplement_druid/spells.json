@@ -1,0 +1,148 @@
+{
+  "druid": {
+    "1": [
+      {
+        "name": "Entangle",
+        "range": "80'",
+        "duration": "1 turn",
+        "desc": "Grasses, vines, and roots seize creatures in a 40' area (save vs. Spells)."
+      },
+      {
+        "name": "Faerie Fire",
+        "range": "60'",
+        "duration": "1 turn/lvl",
+        "desc": "Outlines targets in pale glowing light; attacks gain +1 to hit."
+      },
+      {
+        "name": "Invisibility to Animals",
+        "range": "Touch",
+        "duration": "1 turn + 1/lvl",
+        "desc": "Makes recipient imperceptible to normal and giant animals."
+      },
+      {
+        "name": "Locate Plant or Animal",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Points toward the nearest known specimen of a wild plant or creature."
+      },
+      {
+        "name": "Pass without Trace",
+        "range": "Touch",
+        "duration": "1 turn/lvl",
+        "desc": "Target leaves no footprints or scent trail, even across snow or mud."
+      },
+      {
+        "name": "Purify Food and Water",
+        "range": "10'",
+        "duration": "Permanent",
+        "desc": "Renders spoiled or poisoned rations and water safe to consume."
+      },
+      {
+        "name": "Shillelagh",
+        "range": "Touch",
+        "duration": "1 turn",
+        "desc": "Enchants a club or quarterstaff to +1 to hit and 1d6+1 damage."
+      },
+      {
+        "name": "Speak with Animals",
+        "range": "30'",
+        "duration": "6 turns",
+        "desc": "Allows simple conversation with normal beasts."
+      }
+    ],
+    "2": [
+      {
+        "name": "Barkskin",
+        "range": "Touch",
+        "duration": "4 rounds + 1/lvl",
+        "desc": "Hardens skin like oak bark for +1 AC and saves."
+      },
+      {
+        "name": "Charm Person or Mammal",
+        "range": "80'",
+        "duration": "Special",
+        "desc": "Befriends a living mammal or humanoid."
+      },
+      {
+        "name": "Cure Light Wounds",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Restores 1d6+1 hit points."
+      },
+      {
+        "name": "Heat Metal",
+        "range": "40'",
+        "duration": "7 rounds",
+        "desc": "Heats armor or weapons until too painful to hold."
+      }
+    ],
+    "3": [
+      {
+        "name": "Call Lightning",
+        "range": "360'",
+        "duration": "1 turn/lvl",
+        "desc": "Summons outdoor lightning bolts dealing 2d8 + 1d8/lvl damage."
+      },
+      {
+        "name": "Hold Animal",
+        "range": "80'",
+        "duration": "2 rounds/lvl",
+        "desc": "Paralyzes up to 1d4 beasts."
+      },
+      {
+        "name": "Protection from Fire",
+        "range": "Touch",
+        "duration": "Special",
+        "desc": "Shields against mundane and magical flames."
+      }
+    ],
+    "4": [
+      {
+        "name": "Cure Serious Wounds",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Restores 2d6+2 hit points."
+      },
+      {
+        "name": "Dispel Magic",
+        "range": "120'",
+        "duration": "Instant",
+        "desc": "Cancels magical effects in a 20' cube."
+      },
+      {
+        "name": "Hallucinatory Forest",
+        "range": "80'",
+        "duration": "Permanent",
+        "desc": "Conjures an illusory woodland."
+      }
+    ],
+    "5": [
+      {
+        "name": "Insect Plague",
+        "range": "360'",
+        "duration": "1 turn/lvl",
+        "desc": "Summons a massive cloud of biting locusts."
+      },
+      {
+        "name": "Transmute Rock to Mud",
+        "range": "160'",
+        "duration": "Special",
+        "desc": "Turns stone floor or wall into deep mire."
+      }
+    ],
+    "6": [
+      {
+        "name": "Conjure Fire Elemental",
+        "range": "80'",
+        "duration": "1 turn/lvl",
+        "desc": "Calls a fiery spirit to serve the druid."
+      },
+      {
+        "name": "Transport via Plants",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Step into a great tree and emerge from another."
+      }
+    ]
+  }
+}

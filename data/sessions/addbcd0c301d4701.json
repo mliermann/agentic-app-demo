@@ -1,0 +1,160 @@
+{
+  "id": "b41ec88909",
+  "name": "Bofur Stonehelm",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "120",
+  "height": "4'4\"",
+  "weight": "170 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "DEX": 15,
+    "INT": 13,
+    "CON": 12,
+    "STR": 9,
+    "WIS": 8,
+    "CHA": 5
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 9,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 13,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 8,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 15,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 5,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "dwarf",
+  "class_id": "assassin",
+  "hp_rolls": [
+    2
+  ],
+  "hp_override": null,
+  "hp": 2,
+  "starting_gold": 90,
+  "gold_dice": [
+    1,
+    6,
+    2
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [
+    "shortsword",
+    "dagger",
+    "crossbow_light"
+  ],
+  "gear": [
+    "backpack",
+    "thieves_tools",
+    "quarrels_20",
+    "rope_50",
+    "grappling_hook",
+    "torches_6",
+    "rations_dry",
+    "waterskin",
+    "flint_steel"
+  ],
+  "spells_known": [],
+  "bonus_languages": [
+    "Bugbear"
+  ],
+  "magic_items": [],
+  "magic_item_roll": {
+    "profile": "specialist",
+    "chance_pct": 0,
+    "slots": [
+      {
+        "category": "weapon",
+        "label": "Magic Weapon",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "armor",
+        "label": "Magic Armor",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "potion",
+        "label": "1-2 Potions",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "ring",
+        "label": "Magic Ring",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "misc",
+        "label": "Miscellaneous Item",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      }
+    ],
+    "total_items": 0
+  },
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Disgraced herald who pawned a tarnished signet for gear",
+      "keepsake": "Stained letter addressed to a name you do not recognize",
+      "quirk": "Speaks softly indoors and whistles on empty roads"
+    }
+  },
+  "updated_at": "2026-12-24T01:34:09.566137+00:00"
+}

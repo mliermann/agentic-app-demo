@@ -1,0 +1,262 @@
+"""Unit tests for exporters, multi-backend persistent Storage, concurrency safety, and zero-script HTML."""
+
+from __future__ import annotations
+
+import concurrent.futures
+import csv
+import io
+import json
+import random
+import re
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+from bfrpg.data_loader import GameData
+from bfrpg.encounters import generate_encounter
+from bfrpg.exporters import (
+    export_csv,
+    export_encounter_json,
+    export_encounter_text,
+    export_json,
+    export_party_json,
+    export_party_text,
+    export_text,
+    safe_filename,
+)
+from bfrpg.party import build_party_from_members, generate_party
+from bfrpg.pdf import export_character_pdf, export_party_pdf
+from bfrpg.rules import create_random_character
+from bfrpg.storage import Storage
+from bfrpg.templates import (
+    render_encounter_print_html,
+    render_encounters_page,
+    render_extensions_page,
+    render_generator_page,
+    render_party_page,
+    render_party_print_html,
+    render_roster_page,
+    render_sheet_page,
+)
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+class TestExportersAndTemplates(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.game = GameData(ROOT_DIR)
+        cls.char = create_random_character(cls.game, rng=random.Random(5), level=4)
+        cls.party = generate_party(cls.game, size=4, min_level=1, max_level=4, rng=random.Random(6))
+        cls.encounter = generate_encounter(cls.game, encounter_id="mercenary_band", rng=random.Random(7))
+
+    def test_safe_filename(self) -> None:
+        self.assertEqual(safe_filename("Aldric the Bold!", "json"), "aldric_the_bold.json")
+        self.assertEqual(safe_filename("   ", "txt"), "bfrpg_character.txt")
+
+    def test_character_exporters(self) -> None:
+        payload = json.loads(export_json(self.char, self.game))
+        self.assertEqual(payload["system"], "Basic Fantasy RPG")
+        self.assertEqual(payload["character"]["name"], self.char["name"])
+        self.assertEqual(payload["computed"]["level"], self.char["level"])
+
+        txt = export_text(self.char, self.game)
+        self.assertIn("BASIC FANTASY RPG CHARACTER SHEET", txt)
+        self.assertIn(self.char["name"], txt)
+        self.assertIn("SAVING THROWS", txt)
+
+        rows = list(csv.reader(io.StringIO(export_csv([self.char], self.game))))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0][0], "Name")
+        self.assertEqual(rows[1][0], self.char["name"])
+
+    def test_party_and_encounter_exporters(self) -> None:
+        p_json = json.loads(export_party_json(self.party, self.game))
+        self.assertEqual(p_json["party"]["size"], 4)
+        self.assertEqual(len(p_json["members"]), 4)
+
+        p_txt = export_party_text(self.party, self.game)
+        self.assertIn("MEMBER 1 OF 4", p_txt)
+        self.assertIn("Party Mix:", p_txt)
+
+        e_json = json.loads(export_encounter_json(self.encounter))
+        self.assertEqual(e_json["encounter"]["encounter_id"], "mercenary_band")
+
+        e_txt = export_encounter_text(self.encounter)
+        self.assertIn("ENCOUNTER OVERVIEW", e_txt)
+        self.assertIn(self.encounter["title"], e_txt)
+
+    def test_pdf_exporters_produce_valid_multipage_pdf14(self) -> None:
+        char_pdf = export_character_pdf(self.char, self.game)
+        self.assertTrue(char_pdf.startswith(b"%PDF-1.4\n"))
+        self.assertTrue(char_pdf.rstrip().endswith(b"%%EOF"))
+        self.assertIn(b"/Type /Catalog", char_pdf)
+        self.assertIn(b"/BaseFont /Times-Bold", char_pdf)
+        self.assertIn(b"xref\n", char_pdf)
+        self.assertIn(b"startxref\n", char_pdf)
+
+        streams = re.findall(rb"stream\n(.*?)\nendstream", char_pdf, flags=re.DOTALL)
+        self.assertGreaterEqual(len(streams), 1)
+        decompressed = b"\n".join(zlib.decompress(s) for s in streams).decode("cp1252", errors="replace")
+        self.assertIn(self.char["name"], decompressed)
+        self.assertIn("ABILITY SCORES", decompressed)
+        self.assertIn("SAVING THROWS", decompressed)
+
+        # Multi-page party packet PDF: Overview page + 4 character sheets
+        party_pdf = export_party_pdf(self.party, self.game)
+        self.assertTrue(party_pdf.startswith(b"%PDF-1.4\n"))
+        self.assertTrue(party_pdf.rstrip().endswith(b"%%EOF"))
+        p_streams = re.findall(rb"stream\n(.*?)\nendstream", party_pdf, flags=re.DOTALL)
+        self.assertGreaterEqual(len(p_streams), 5)
+        p_text = b"\n".join(zlib.decompress(s) for s in p_streams).decode("cp1252", errors="replace")
+        self.assertIn("Party Overview", p_text)
+        for member in self.party["members"]:
+            self.assertIn(member["name"], p_text)
+
+        # Level 10 character with retainers & stronghold followers exports cleanly to PDF/JSON/Text/CSV
+        high_char = create_random_character(
+            self.game, rng=random.Random(21), level=10, allowed_class_ids=["fighter"], forced_race_id="human", include_retainers=True
+        )
+        high_pdf = export_character_pdf(high_char, self.game)
+        self.assertTrue(high_pdf.startswith(b"%PDF-1.4\n"))
+        self.assertTrue(high_pdf.rstrip().endswith(b"%%EOF"))
+        h_streams = re.findall(rb"stream\n(.*?)\nendstream", high_pdf, flags=re.DOTALL)
+        h_text = b"\n".join(zlib.decompress(s) for s in h_streams).decode("cp1252", errors="replace")
+        self.assertIn("RETAINERS", h_text)
+        self.assertIn("STRONGHOLD FOLLOWERS", h_text)
+
+        high_json = json.loads(export_json(high_char, self.game))
+        self.assertTrue(high_json["computed"]["retainer_eligible"])
+        self.assertTrue(high_json["computed"]["follower_eligible"])
+        self.assertGreaterEqual(len(high_json["computed"]["retainers"]), 1)
+        self.assertIsNotNone(high_json["computed"]["followers"])
+
+        high_txt = export_text(high_char, self.game)
+        self.assertIn("RETAINERS (", high_txt)
+        self.assertIn("STRONGHOLD FOLLOWERS", high_txt)
+
+    def test_all_rendered_html_views_contain_zero_script_tags(self) -> None:
+        saved_roster = build_party_from_members([self.char], self.game, name="Vault Guard")
+        saved_roster["id"] = "roster_demo"
+        saved_roster["saved_at"] = "2026-01-01 00:00 UTC"
+        pages = {
+            "generator": render_generator_page(self.char, self.game, sid="test1234"),
+            "sheet": render_sheet_page(self.char, self.game, sid="test1234"),
+            "sheet_standalone": render_sheet_page(self.char, self.game, sid="test1234", standalone=True),
+            "party_all": render_party_page(self.party, self.game, sid="test1234", select_mode="all"),
+            "party_none": render_party_page(self.party, self.game, sid="test1234", select_mode="none"),
+            "party_print": render_party_print_html(self.party, self.game),
+            "roster_selected": render_roster_page(
+                [self.char],
+                self.game,
+                sid="test1234",
+                rosters=[saved_roster],
+                storage_backend="sqlite",
+                select_all=True,
+            ),
+            "encounters": render_encounters_page(self.encounter, self.game, sid="test1234"),
+            "encounter_print": render_encounter_print_html(self.encounter),
+            "extensions": render_extensions_page(self.game, sid="test1234"),
+        }
+        for label, html in pages.items():
+            self.assertIn("<html", html.lower(), f"{label} missing <html>")
+            self.assertNotIn("<script", html.lower(), f"{label} contains forbidden <script> tag")
+        self.assertIn("checked", pages["roster_selected"])
+        self.assertIn("Select All", pages["roster_selected"])
+        self.assertIn("Select All", pages["party_all"])
+        self.assertIn("checked", pages["party_all"])
+        self.assertNotIn('name="member_idx" value="0" checked', pages["party_none"])
+
+
+class TestStorage(unittest.TestCase):
+    def _assert_crud_and_safety(self, backend: str) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Storage(Path(tmp), backend=backend)
+            self.assertEqual(store.backend, backend)
+
+            sid = store.new_sid()
+            self.assertIsNone(store.get_session(sid))
+            store.save_session(sid, {"name": "Rowan"})
+            self.assertEqual(store.get_session(sid)["name"], "Rowan")
+
+            # Unsafe IDs must be rejected
+            self.assertIsNone(store.get_session("../etc/passwd"))
+            store.save_session("../escape", {"bad": True})
+            self.assertFalse((Path(tmp) / "escape.json").exists())
+            self.assertIsNone(store.get_roster("../escape"))
+            self.assertFalse(store.delete_roster("../escape"))
+
+            cid = store.save_character({"name": "Thorin", "level": 2})
+            self.assertEqual(store.get_saved_character(cid)["name"], "Thorin")
+            self.assertEqual(len(store.list_saved_characters()), 1)
+
+            # Named saved rosters CRUD
+            rid = store.save_roster(
+                {
+                    "name": "Silver Spears",
+                    "members": [{"id": cid, "name": "Thorin", "level": 2}],
+                }
+            )
+            roster = store.get_roster(rid)
+            self.assertIsNotNone(roster)
+            self.assertEqual(roster["name"], "Silver Spears")
+            self.assertEqual(roster["character_ids"], [cid])
+            self.assertEqual(len(store.list_rosters()), 1)
+
+            info = store.info()
+            self.assertEqual(info["backend"], backend)
+            self.assertEqual(info["saved_characters"], 1)
+            self.assertEqual(info["saved_rosters"], 1)
+
+            # Re-open from disk to prove persistence across restarts
+            reopened = Storage(Path(tmp), backend=backend)
+            self.assertEqual(reopened.get_saved_character(cid)["name"], "Thorin")
+            self.assertEqual(reopened.get_roster(rid)["name"], "Silver Spears")
+
+            self.assertTrue(reopened.delete_roster(rid))
+            self.assertFalse(reopened.delete_roster(rid))
+            self.assertIsNone(reopened.get_roster(rid))
+
+            self.assertTrue(reopened.delete_saved_character(cid))
+            self.assertFalse(reopened.delete_saved_character(cid))
+
+            reopened.save_party(sid, {"size": 4})
+            self.assertEqual(reopened.get_party(sid)["size"], 4)
+
+            reopened.save_encounter(sid, {"title": "Orc Warband"})
+            self.assertEqual(reopened.get_encounter(sid)["title"], "Orc Warband")
+
+    def _assert_concurrent_writes(self, backend: str) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Storage(Path(tmp), backend=backend)
+
+            def write_worker(i: int) -> tuple[str, str]:
+                cid = store.save_character({"id": f"char_{i:03d}", "name": f"Hero {i}", "level": (i % 6) + 1})
+                rid = store.save_roster(
+                    {
+                        "id": f"roster_{i:03d}",
+                        "name": f"Company {i}",
+                        "members": [{"id": cid, "name": f"Hero {i}"}],
+                    }
+                )
+                return cid, rid
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+                ids = list(pool.map(write_worker, range(30)))
+
+            self.assertEqual(len(ids), 30)
+            self.assertEqual(len(store.list_saved_characters()), 30)
+            self.assertEqual(len(store.list_rosters()), 30)
+
+    def test_json_storage_crud_persistence_and_concurrency(self) -> None:
+        self._assert_crud_and_safety("json")
+        self._assert_concurrent_writes("json")
+
+    def test_sqlite_storage_crud_persistence_and_concurrency(self) -> None:
+        self._assert_crud_and_safety("sqlite")
+        self._assert_concurrent_writes("sqlite")
+
+
+if __name__ == "__main__":
+    unittest.main()

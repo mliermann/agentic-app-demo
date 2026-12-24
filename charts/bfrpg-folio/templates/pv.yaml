@@ -1,0 +1,28 @@
+{{- if and .Values.persistence.enabled .Values.persistence.createPv (not .Values.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "bfrpg-folio.fullname" . }}-pv
+  labels:
+    {{- include "bfrpg-folio.labels" . | nindent 4 }}
+    app.kubernetes.io/component: storage
+spec:
+  capacity:
+    storage: {{ .Values.persistence.size }}
+  volumeMode: Filesystem
+  accessModes:
+    {{- toYaml .Values.persistence.accessModes | nindent 4 }}
+  persistentVolumeReclaimPolicy: {{ .Values.persistence.reclaimPolicy }}
+  {{- if .Values.persistence.storageClassName }}
+  storageClassName: {{ .Values.persistence.storageClassName | quote }}
+  {{- end }}
+  {{- if .Values.persistence.nfs.enabled }}
+  nfs:
+    server: {{ .Values.persistence.nfs.server | quote }}
+    path: {{ .Values.persistence.nfs.path | quote }}
+  {{- else }}
+  hostPath:
+    path: {{ .Values.persistence.hostPath.path | quote }}
+    type: {{ .Values.persistence.hostPath.type | quote }}
+  {{- end }}
+{{- end }}

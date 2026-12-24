@@ -1,0 +1,81 @@
+{
+  "id": "vagabonds",
+  "name": "Vagabonds & Drifters",
+  "category": "human",
+  "weight": 9,
+  "terrains": ["road", "clear", "forest", "borderlands", "settlement"],
+  "summary": "Deserters, tinkers, beggars, and wandering knaves living by wits, odd jobs, and opportunistic theft.",
+  "alignment_weights": {"Lawful": 5, "Neutral": 55, "Chaotic": 40},
+  "reaction_mod": -1,
+  "scale_tiers": {
+    "small": {"group_dice": "1d4+1", "label": "Straggling Trio"},
+    "standard": {"group_dice": "2d4+2", "label": "Camp of Drifters"},
+    "large": {"group_dice": "3d6+4", "label": "Vagabond Crew"}
+  },
+  "base_units": [
+    {
+      "role": "Drifter / Knave",
+      "count_expr": "remaining",
+      "ac": 12,
+      "ac_desc": 7,
+      "hd": "1-1",
+      "hp_avg": 3,
+      "attack": "+0 (Dagger 1d4, Club 1d4, or Sling 1d4)",
+      "move": "30' (10')",
+      "morale": 6,
+      "save_as": "NM",
+      "xp": 10,
+      "equipment": "Tattered cloak, knife, loaded dice, rope scrap, tin cup"
+    },
+    {
+      "role": "Runaway / Deserter",
+      "count_expr": "30%",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1",
+      "hp_avg": 5,
+      "attack": "+1 (Short Sword 1d6 or Hatchet 1d6)",
+      "move": "30' (10')",
+      "morale": 7,
+      "save_as": "F1",
+      "xp": 15,
+      "equipment": "Worn leather armor, notched blade, stolen army boots"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Sly Spokesman / Fence",
+      "class_id": "thief",
+      "min_group_size": 3,
+      "level_range": [1, 2],
+      "count_dice": "1",
+      "morale": 7,
+      "role_note": "Talks fast, offers dubious rumors for silver, and keeps one eye on unattended saddlebags."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "1 battered pushcart jingling with tinware, old horseshoes, and patched boots"
+  ],
+  "activities": [
+    "Roasting a poached hare beneath a stone culvert beside the road.",
+    "Playing crooked dice on a tree stump while loudly cheering.",
+    "Faking a broken axle or sprained ankle to slow down generous travelers.",
+    "Hiding hastily in the brush when they hear horses approaching."
+  ],
+  "motives": [
+    "Scrounging a hot meal, dry boots, or a few silver pieces without hard work.",
+    "Dodging the sheriff's tax collectors or a press-gang hunting deserters.",
+    "Fencing small stolen trinkets to travelers who ask no questions."
+  ],
+  "hooks": [
+    "Knows a secret smuggler's postern leading into the nearby walled town.",
+    "Found a brass signet ring near an abandoned tower and will sell it for 15 gp.",
+    "One drifter actually deserted from a nearby warlord's camp and draws a crude map.",
+    "Warns the party about a sinkhole or snare trap half a mile up the track."
+  ],
+  "treasure_notes": [
+    "1d6 sp per vagabond, a brass snuffbox (8 gp), and stolen silver buttons (5 gp).",
+    "A tarnished goblet (20 gp), spare wool blankets, and 1d4 chalk sticks."
+  ],
+  "source": "Core: B/X & BFRPG SRD"
+}

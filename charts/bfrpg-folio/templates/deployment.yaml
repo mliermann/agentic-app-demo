@@ -1,0 +1,167 @@
+{{- $fullName := include "bfrpg-folio.fullname" . -}}
+{{- $labels := include "bfrpg-folio.labels" . -}}
+{{- $selectorLabels := include "bfrpg-folio.selectorLabels" . -}}
+{{- $saName := include "bfrpg-folio.serviceAccountName" . -}}
+{{- $pvcName := include "bfrpg-folio.pvcName" . -}}
+{{- $dataHash := sha256sum (include (print $.Template.BasePath "/configmap-data.yaml") .) -}}
+{{- $indices := list "" -}}
+{{- if .Values.configMap.perPodIsolated -}}
+{{- $indices = until (int .Values.replicaCount) -}}
+{{- end -}}
+{{- range $idx := $indices }}
+{{- $suffix := "" -}}
+{{- $replicas := $.Values.replicaCount -}}
+{{- if $.Values.configMap.perPodIsolated -}}
+{{- $suffix = printf "-pod-%v" $idx -}}
+{{- $replicas = 1 -}}
+{{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $fullName }}{{ $suffix }}
+  labels:
+    {{- $labels | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  {{- if or $.Values.configMap.perPodIsolated (not $.Values.autoscaling.enabled) }}
+  replicas: {{ $replicas }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- $selectorLabels | nindent 6 }}
+      {{- if $.Values.configMap.perPodIsolated }}
+      bfrpg.folio/pod-ordinal: {{ $idx | quote }}
+      {{- end }}
+  template:
+    metadata:
+      annotations:
+        checksum/json-config: {{ $dataHash | quote }}
+        {{- with $.Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- $selectorLabels | nindent 8 }}
+        {{- if $.Values.configMap.perPodIsolated }}
+        bfrpg.folio/pod-ordinal: {{ $idx | quote }}
+        {{- end }}
+    spec:
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ $saName }}
+      securityContext:
+        {{- toYaml $.Values.podSecurityContext | nindent 8 }}
+      {{- if not $.Values.affinity }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    {{- $selectorLabels | nindent 20 }}
+                topologyKey: kubernetes.io/hostname
+      {{- else }}
+      affinity:
+        {{- toYaml $.Values.affinity | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $.Chart.Name }}
+          securityContext:
+            {{- toYaml $.Values.securityContext | nindent 12 }}
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag | default $.Chart.AppVersion }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          args:
+            - "--host"
+            - {{ $.Values.server.host | quote }}
+            - "--port"
+            - {{ $.Values.server.port | quote }}
+            - "--workers"
+            - {{ $.Values.server.maxWorkers | quote }}
+          env:
+            - name: BFRPG_HOST
+              value: {{ $.Values.server.host | quote }}
+            - name: BFRPG_PORT
+              value: {{ $.Values.server.port | quote }}
+            - name: BFRPG_MAX_WORKERS
+              value: {{ $.Values.server.maxWorkers | quote }}
+            - name: BFRPG_LISTEN_BACKLOG
+              value: {{ $.Values.server.listenBacklog | quote }}
+            - name: BFRPG_DATA_DIR
+              value: {{ $.Values.configMap.mountPath | quote }}
+            - name: BFRPG_PLUGINS_DIR
+              value: "/app/plugins"
+            {{- if $.Values.persistence.enabled }}
+            - name: BFRPG_STORAGE_DIR
+              value: {{ $.Values.persistence.mountPath | quote }}
+            - name: BFRPG_STORAGE_BACKEND
+              value: {{ $.Values.persistence.backend | quote }}
+            {{- else }}
+            - name: BFRPG_STORAGE_DIR
+              value: "/tmp/bfrpg-storage"
+            - name: BFRPG_STORAGE_BACKEND
+              value: {{ $.Values.persistence.backend | quote }}
+            {{- end }}
+            - name: LOG_FORMAT
+              value: {{ $.Values.server.logFormat | quote }}
+            - name: LOG_LEVEL
+              value: {{ $.Values.server.logLevel | quote }}
+          ports:
+            - name: http
+              containerPort: {{ $.Values.server.port }}
+              protocol: TCP
+          livenessProbe:
+            {{- toYaml $.Values.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml $.Values.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          volumeMounts:
+            {{- range $path, $_ := $.Files.Glob "files/data/*.json" }}
+            - name: json-core
+              mountPath: {{ $.Values.configMap.mountPath }}/{{ base $path }}
+              subPath: {{ base $path }}
+              readOnly: true
+            {{- end }}
+            - name: json-races
+              mountPath: {{ $.Values.configMap.mountPath }}/races
+              readOnly: true
+            - name: json-classes
+              mountPath: {{ $.Values.configMap.mountPath }}/classes
+              readOnly: true
+            - name: json-encounters
+              mountPath: {{ $.Values.configMap.mountPath }}/encounters
+              readOnly: true
+            - name: persistent-storage
+              mountPath: {{ $.Values.persistence.mountPath }}
+      volumes:
+        - name: json-core
+          configMap:
+            name: {{ $fullName }}-json-core{{ $suffix }}
+        - name: json-races
+          configMap:
+            name: {{ $fullName }}-json-races{{ $suffix }}
+        - name: json-classes
+          configMap:
+            name: {{ $fullName }}-json-classes{{ $suffix }}
+        - name: json-encounters
+          configMap:
+            name: {{ $fullName }}-json-encounters{{ $suffix }}
+        - name: persistent-storage
+          {{- if $.Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ $pvcName }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- end }}

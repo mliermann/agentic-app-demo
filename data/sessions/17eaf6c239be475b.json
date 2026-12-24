@@ -1,0 +1,148 @@
+{
+  "id": "68d836e2be",
+  "name": "Tobias Goodbarrel",
+  "player": "",
+  "alignment": "Chaotic",
+  "deity": "",
+  "age": "58",
+  "height": "2'11\"",
+  "weight": "84 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "STR": 17,
+    "DEX": 13,
+    "CON": 13,
+    "WIS": 13,
+    "INT": 12,
+    "CHA": 7
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 17,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 13,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 13,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 13,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 7,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "halfling",
+  "class_id": "barbarian",
+  "hp_rolls": [
+    6
+  ],
+  "hp_override": null,
+  "hp": 7,
+  "starting_gold": 80,
+  "gold_dice": [
+    2,
+    5,
+    1
+  ],
+  "armor_id": "leather",
+  "shield_id": "shield",
+  "weapons": [
+    "hand_axe",
+    "hand_axe",
+    "javelin"
+  ],
+  "gear": [
+    "backpack",
+    "rope_50",
+    "rations_dry",
+    "torches_6",
+    "waterskin",
+    "flint_steel",
+    "bedroll"
+  ],
+  "spells_known": [],
+  "bonus_languages": [],
+  "magic_items": [],
+  "magic_item_roll": {
+    "profile": "fighter",
+    "chance_pct": 0,
+    "slots": [
+      {
+        "category": "weapon",
+        "label": "Magic Weapon",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "armor",
+        "label": "Magic Armor or Shield",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "potion",
+        "label": "1-2 Potions",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "misc",
+        "label": "Miscellaneous Item",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      }
+    ],
+    "total_items": 0
+  },
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Disgraced herald who pawned a tarnished signet for gear",
+      "keepsake": "Cracked pocket compass whose needle drifts slightly west",
+      "quirk": "Checks tavern rafters before ordering a meal"
+    }
+  },
+  "updated_at": "2026-12-24T01:34:09.598509+00:00"
+}

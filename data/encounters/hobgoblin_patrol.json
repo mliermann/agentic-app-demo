@@ -1,0 +1,69 @@
+{
+  "id": "hobgoblin_patrol",
+  "name": "Hobgoblin War-Party",
+  "category": "humanoid",
+  "weight": 9,
+  "terrains": ["hills", "mountains", "forest", "borderlands", "dungeon", "road"],
+  "summary": "Disciplined, militaristic goblinoids marching in tight formation with clean steel and martial banners.",
+  "alignment_weights": {"Lawful": 20, "Neutral": 15, "Chaotic": 65},
+  "reaction_mod": -2,
+  "scale_tiers": {
+    "small": {"group_dice": "1d6", "label": "Scout File"},
+    "standard": {"group_dice": "2d6+2", "label": "War-Party"},
+    "large": {"group_dice": "4d6", "label": "Cohort"}
+  },
+  "base_units": [
+    {
+      "role": "Hobgoblin Legionary",
+      "count_expr": "remaining",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1+1",
+      "hp_avg": 5,
+      "attack": "+1 (Longsword 1d8 or Spear 1d6)",
+      "move": "30' (10')",
+      "morale": 8,
+      "save_as": "F1",
+      "xp": 25,
+      "equipment": "Scale/chain leather, shield, well-oiled blade, crimson plume"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Hobgoblin Captain / King",
+      "min_group_size": 1,
+      "ac": 16,
+      "ac_desc": 3,
+      "hd": "5",
+      "hp_avg": 22,
+      "attack": "+5 (Broad Sword 1d8+2)",
+      "move": "30' (10')",
+      "morale": 10,
+      "xp": 360,
+      "equipment": "Chain mail, iron shield, horse-hair crest, battle horn",
+      "role_note": "Tactical and unforgiving (raises morale to 10; favors disciplined volley or flank maneuvers)."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "1 black war-mastiff led on an iron collar chain"
+  ],
+  "activities": [
+    "Inspecting hoof-prints and measuring the width of a wagon road.",
+    "Drilling shield-wall turns in a rocky clearing at dusk.",
+    "Fortifying a ruined tollhouse with sharpened stakes and iron caltrops."
+  ],
+  "motives": [
+    "Scouting border defenses before a larger seasonal offensive.",
+    "Pressing weaker goblins or villagers into forced labor.",
+    "Hunting a rival humanoid band that stole their banner."
+  ],
+  "hooks": [
+    "Carries clean tally-sticks indicating the strength of nearby human garrisons.",
+    "Respects strength and may accept a formal duel or paid safe-passage pact."
+  ],
+  "treasure_notes": [
+    "Neatly counted purses: 2d6 sp and 1d6 gp per legionary; captain wears a bronze torque (50 gp).",
+    "Well-made spare sword, coiled rope, iron caltrops, and an enemy banner worth ransom."
+  ],
+  "source": "Core: B/X & OSE Classic Stats (AC 6 [13], HD 1+1, ML 8/10)"
+}

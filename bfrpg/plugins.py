@@ -1,0 +1,414 @@
+"""Plugin discovery, generic JSON plugin factory, and safe hot-loading for Basic Fantasy Folio."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+from pathlib import Path
+from typing import Any, Callable
+
+SAFE_PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+class PluginRegistry:
+    """Collects extensions registered by enabled JSON plugin bundles and Python plugins."""
+
+    def __init__(self) -> None:
+        self.races: dict[str, dict[str, Any]] = {}
+        self.classes: dict[str, dict[str, Any]] = {}
+        self.encounters: dict[str, dict[str, Any]] = {}
+        self.hit_dice_overrides: dict[str, tuple[int, str]] = {}
+        self.starter_packs: dict[str, dict[str, Any]] = {}
+        self.extra_gear: list[dict[str, Any]] = []
+        self.extra_weapons: list[dict[str, Any]] = []
+        self.spells: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        self.background_rollers: list[dict[str, Any]] = []
+        self.note_hooks: list[tuple[str, Callable[..., list[str]]]] = []
+        self.roll_methods: list[dict[str, Any]] = []
+
+    def register_race(self, race: dict[str, Any]) -> None:
+        if isinstance(race, dict) and race.get("id") and race.get("name"):
+            self.races[str(race["id"])] = dict(race)
+
+    def register_class(self, cls_data: dict[str, Any]) -> None:
+        if isinstance(cls_data, dict) and cls_data.get("id") and cls_data.get("name"):
+            self.classes[str(cls_data["id"])] = dict(cls_data)
+
+    def register_encounter(self, encounter: dict[str, Any]) -> None:
+        if isinstance(encounter, dict) and encounter.get("id") and encounter.get("name"):
+            self.encounters[str(encounter["id"])] = dict(encounter)
+
+    def register_hit_dice_override(self, class_id: str, hit_die: int, source: str = "Plugin") -> None:
+        cid = str(class_id).strip().lower()
+        try:
+            hd = int(hit_die)
+        except (TypeError, ValueError):
+            return
+        if cid and 4 <= hd <= 20:
+            self.hit_dice_overrides[cid] = (hd, str(source))
+
+    def register_starter_pack(self, class_id: str, pack: dict[str, Any]) -> None:
+        if isinstance(pack, dict):
+            self.starter_packs[str(class_id)] = dict(pack)
+
+    def register_spells(self, spell_type: str, level: int | str, spells: list[dict[str, Any]]) -> None:
+        st = str(spell_type)
+        lv = str(level)
+        self.spells.setdefault(st, {})[lv] = [dict(sp) for sp in spells if isinstance(sp, dict)]
+
+    def register_weapon(self, weapon: dict[str, Any]) -> None:
+        if isinstance(weapon, dict) and weapon.get("id") and weapon.get("name"):
+            self.extra_weapons.append(dict(weapon))
+
+    def register_gear(self, item: dict[str, Any]) -> None:
+        if isinstance(item, dict) and item.get("id") and item.get("name"):
+            self.extra_gear.append(dict(item))
+
+    def register_background_roller(
+        self, plugin_id: str, label: str, fn: Callable[..., dict[str, Any]]
+    ) -> None:
+        self.background_rollers.append({"plugin_id": plugin_id, "label": label, "fn": fn})
+
+    def register_note_hook(self, plugin_id: str, fn: Callable[..., list[str]]) -> None:
+        self.note_hooks.append((plugin_id, fn))
+
+    def register_roll_method(self, method: dict[str, Any]) -> None:
+        if isinstance(method, dict) and method.get("id") and method.get("label"):
+            self.roll_methods.append(dict(method))
+
+
+class JsonSupplementPlugin:
+    """Runtime plugin instance synthesized from a declarative JSON plugin bundle."""
+
+    def __init__(
+        self,
+        info: dict[str, Any],
+        races: list[dict[str, Any]],
+        classes: list[dict[str, Any]],
+        spells: dict[str, dict[str, list[dict[str, Any]]]],
+        starter_packs: dict[str, dict[str, Any]],
+        weapons: list[dict[str, Any]],
+        gear: list[dict[str, Any]],
+        roll_methods: list[dict[str, Any]],
+        encounters: list[dict[str, Any]] | None = None,
+        hit_dice_overrides: dict[str, int] | None = None,
+    ) -> None:
+        self.info = info
+        self.races = races
+        self.classes = classes
+        self.encounters = encounters or []
+        self.hit_dice_overrides = hit_dice_overrides or {}
+        self.spells = spells
+        self.starter_packs = starter_packs
+        self.weapons = weapons
+        self.gear = gear
+        self.roll_methods = roll_methods
+
+    def provides_summary(self) -> str:
+        parts: list[str] = []
+        if self.races:
+            parts.append(f"{len(self.races)} race{'s' if len(self.races) != 1 else ''}")
+        if self.classes:
+            parts.append(f"{len(self.classes)} class{'es' if len(self.classes) != 1 else ''}")
+        if self.encounters:
+            parts.append(f"{len(self.encounters)} encounter{'s' if len(self.encounters) != 1 else ''}")
+        if self.hit_dice_overrides:
+            parts.append(f"{len(self.hit_dice_overrides)} HD overrides")
+        if self.spells:
+            n_books = len(self.spells)
+            parts.append(f"{n_books} spell list{'s' if n_books != 1 else ''}")
+        if self.starter_packs:
+            parts.append(f"{len(self.starter_packs)} pack{'s' if len(self.starter_packs) != 1 else ''}")
+        if self.weapons:
+            parts.append(f"{len(self.weapons)} weapon{'s' if len(self.weapons) != 1 else ''}")
+        if self.gear:
+            parts.append(f"{len(self.gear)} gear item{'s' if len(self.gear) != 1 else ''}")
+        if self.roll_methods:
+            parts.append(f"{len(self.roll_methods)} roll method{'s' if len(self.roll_methods) != 1 else ''}")
+        return ", ".join(parts) if parts else "No content"
+
+    def register(self, registry: PluginRegistry) -> None:
+        """Register every declared entity into the central PluginRegistry."""
+        default_source = f"Plugin: {self.info.get('name', self.info.get('id', 'JSON Plugin'))}"
+        for race in self.races:
+            item = dict(race)
+            item.setdefault("source", default_source)
+            registry.register_race(item)
+        for cls_data in self.classes:
+            item = dict(cls_data)
+            item.setdefault("source", default_source)
+            registry.register_class(item)
+        for encounter in self.encounters:
+            item = dict(encounter)
+            item.setdefault("source", default_source)
+            registry.register_encounter(item)
+        for class_id, hd in self.hit_dice_overrides.items():
+            registry.register_hit_dice_override(class_id, hd, source=default_source)
+        for spell_type, levels_map in self.spells.items():
+            if not isinstance(levels_map, dict):
+                continue
+            for level, spell_list in levels_map.items():
+                if isinstance(spell_list, list):
+                    registry.register_spells(spell_type, level, spell_list)
+        for class_id, pack in self.starter_packs.items():
+            registry.register_starter_pack(class_id, pack)
+        for weapon in self.weapons:
+            registry.register_weapon(weapon)
+        for item in self.gear:
+            registry.register_gear(item)
+        for method in self.roll_methods:
+            registry.register_roll_method(method)
+
+
+class JsonPluginFactory:
+    """Generic factory that reads a directory of JSON files and produces a JsonSupplementPlugin.
+
+    Expected directory layout inside ``plugins/<plugin_id>/``:
+      - ``plugin.json``               (required manifest: id, name, version, description, author)
+      - ``races/*.json``              (optional race definitions, same schema as data/races/*.json)
+      - ``classes/*.json``            (optional class definitions, same schema as data/classes/*.json)
+      - ``encounters/*.json``         (optional encounter definitions, same schema as data/encounters/*.json)
+      - ``hit_dice_overrides.json``   (optional {class_id: hit_die_int} overrides)
+      - ``spells.json``               (optional {spell_type: {level: [spell_dicts]}})
+      - ``starter_packs.json``  (optional {class_id: pack_dict})
+      - ``weapons.json``        (optional [weapon_dicts])
+      - ``gear.json``           (optional [gear_dicts])
+      - ``roll_methods.json``   (optional [roll_method_dicts])
+    """
+
+    @staticmethod
+    def _read_json_file(path: Path) -> Any:
+        return json.loads(path.read_text(encoding="utf-8"))
+
+    @staticmethod
+    def _safe_child(bundle_dir: Path, *parts: str) -> Path:
+        target = bundle_dir.joinpath(*parts).resolve()
+        base = bundle_dir.resolve()
+        if base not in target.parents and target != base:
+            raise ValueError(f"Unsafe path outside plugin bundle: {target}")
+        return target
+
+    @classmethod
+    def _load_entity_dir(
+        cls, bundle_dir: Path, subdir: str, kind: str
+    ) -> list[dict[str, Any]]:
+        folder = cls._safe_child(bundle_dir, subdir)
+        if not folder.exists() or not folder.is_dir():
+            return []
+        entities: list[dict[str, Any]] = []
+        for json_file in sorted(folder.glob("*.json")):
+            if json_file.name.startswith("_"):
+                continue
+            resolved = json_file.resolve()
+            if folder.resolve() not in resolved.parents:
+                continue
+            data = cls._read_json_file(resolved)
+            if not isinstance(data, dict):
+                raise ValueError(f"{subdir}/{json_file.name} must contain a JSON object.")
+            if not data.get("id") or not data.get("name"):
+                raise ValueError(f"{subdir}/{json_file.name} missing required 'id' or 'name'.")
+            if kind == "class":
+                levels = data.get("levels")
+                if not isinstance(levels, dict) or not levels:
+                    raise ValueError(f"{subdir}/{json_file.name} must define a non-empty 'levels' object.")
+            entities.append(data)
+        return entities
+
+    @classmethod
+    def from_directory(cls, bundle_dir: Path) -> JsonSupplementPlugin:
+        """Instantiate a JsonSupplementPlugin from a plugin bundle directory."""
+        manifest_path = cls._safe_child(bundle_dir, "plugin.json")
+        if not manifest_path.exists():
+            raise FileNotFoundError(f"Missing plugin.json in {bundle_dir.name}")
+
+        raw_manifest = cls._read_json_file(manifest_path)
+        if not isinstance(raw_manifest, dict):
+            raise ValueError("plugin.json must contain a JSON object.")
+
+        default_id = bundle_dir.name
+        plugin_id = str(raw_manifest.get("id") or default_id).strip()
+        if not SAFE_PLUGIN_ID_RE.match(plugin_id):
+            raise ValueError(f"Invalid plugin id '{plugin_id}' in {bundle_dir.name}/plugin.json.")
+
+        info: dict[str, Any] = {
+            "id": plugin_id,
+            "name": str(raw_manifest.get("name") or plugin_id.replace("_", " ").title()),
+            "version": str(raw_manifest.get("version") or "1.0"),
+            "description": str(raw_manifest.get("description") or ""),
+            "author": str(raw_manifest.get("author") or "Custom"),
+        }
+
+        races = cls._load_entity_dir(bundle_dir, "races", "race")
+        classes = cls._load_entity_dir(bundle_dir, "classes", "class")
+        encounters = cls._load_entity_dir(bundle_dir, "encounters", "encounter")
+
+        spells: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        spells_path = cls._safe_child(bundle_dir, "spells.json")
+        if spells_path.exists():
+            raw_spells = cls._read_json_file(spells_path)
+            if not isinstance(raw_spells, dict):
+                raise ValueError("spells.json must contain an object keyed by spell_type.")
+            spells = raw_spells
+
+        starter_packs: dict[str, dict[str, Any]] = {}
+        packs_path = cls._safe_child(bundle_dir, "starter_packs.json")
+        if packs_path.exists():
+            raw_packs = cls._read_json_file(packs_path)
+            if not isinstance(raw_packs, dict):
+                raise ValueError("starter_packs.json must contain an object keyed by class_id.")
+            starter_packs = raw_packs
+
+        weapons: list[dict[str, Any]] = []
+        weapons_path = cls._safe_child(bundle_dir, "weapons.json")
+        if weapons_path.exists():
+            raw_weapons = cls._read_json_file(weapons_path)
+            if not isinstance(raw_weapons, list):
+                raise ValueError("weapons.json must contain a JSON array.")
+            weapons = raw_weapons
+
+        gear: list[dict[str, Any]] = []
+        gear_path = cls._safe_child(bundle_dir, "gear.json")
+        if gear_path.exists():
+            raw_gear = cls._read_json_file(gear_path)
+            if not isinstance(raw_gear, list):
+                raise ValueError("gear.json must contain a JSON array.")
+            gear = raw_gear
+
+        roll_methods: list[dict[str, Any]] = []
+        rm_path = cls._safe_child(bundle_dir, "roll_methods.json")
+        if rm_path.exists():
+            raw_rm = cls._read_json_file(rm_path)
+            if not isinstance(raw_rm, list):
+                raise ValueError("roll_methods.json must contain a JSON array.")
+            roll_methods = raw_rm
+
+        hit_dice_overrides: dict[str, int] = {}
+        hd_path = cls._safe_child(bundle_dir, "hit_dice_overrides.json")
+        if hd_path.exists():
+            raw_hd = cls._read_json_file(hd_path)
+            if not isinstance(raw_hd, dict):
+                raise ValueError("hit_dice_overrides.json must contain an object mapping class_id to hit die integer.")
+            for cid, val in raw_hd.items():
+                if not isinstance(val, int) or isinstance(val, bool) or not (4 <= val <= 20):
+                    raise ValueError(f"hit_dice_overrides.json invalid hit die for '{cid}': {val!r}")
+                hit_dice_overrides[str(cid).strip().lower()] = val
+
+        return JsonSupplementPlugin(
+            info=info,
+            races=races,
+            classes=classes,
+            spells=spells,
+            starter_packs=starter_packs,
+            weapons=weapons,
+            gear=gear,
+            roll_methods=roll_methods,
+            encounters=encounters,
+            hit_dice_overrides=hit_dice_overrides,
+        )
+
+
+def read_enabled_plugins(config_path: Path) -> set[str]:
+    if not config_path.exists():
+        return set()
+    try:
+        data = json.loads(config_path.read_text(encoding="utf-8"))
+        return {str(pid) for pid in data.get("enabled_plugins", [])}
+    except Exception:
+        return set()
+
+
+def write_enabled_plugins(config_path: Path, enabled: set[str]) -> None:
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"enabled_plugins": sorted(enabled)}
+    config_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def discover_and_load_plugins(
+    plugins_dir: Path, config_path: Path
+) -> tuple[list[dict[str, Any]], PluginRegistry]:
+    """Discover both JSON plugin bundles (plugins/<id>/plugin.json) and Python plugins (plugins/*.py)."""
+    enabled = read_enabled_plugins(config_path)
+    registry = PluginRegistry()
+    discovered: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+
+    if not plugins_dir.exists():
+        return discovered, registry
+
+    # 1. Declarative JSON plugin bundles instantiated via JsonPluginFactory
+    for entry in sorted(plugins_dir.iterdir()):
+        if not entry.is_dir() or entry.name.startswith("_") or entry.name.startswith("."):
+            continue
+        manifest = entry / "plugin.json"
+        if not manifest.exists():
+            continue
+
+        dir_id = entry.name
+        meta: dict[str, Any] = {
+            "id": dir_id,
+            "name": dir_id.replace("_", " ").title(),
+            "version": "1.0",
+            "description": "",
+            "author": "Custom",
+            "file": f"{entry.name}/plugin.json",
+            "kind": "JSON Bundle",
+            "provides": "",
+            "enabled": dir_id in enabled,
+            "error": None,
+        }
+        try:
+            plugin = JsonPluginFactory.from_directory(entry)
+            meta.update(plugin.info)
+            meta["provides"] = plugin.provides_summary()
+            meta["enabled"] = meta["id"] in enabled or dir_id in enabled
+            if meta["enabled"]:
+                plugin.register(registry)
+        except Exception as exc:
+            meta["error"] = f"{type(exc).__name__}: {exc}"
+        seen_ids.add(meta["id"])
+        discovered.append(meta)
+
+    # 2. Behavioral Python plugins (for procedural hooks, custom dice rollers, etc.)
+    for path in sorted(plugins_dir.glob("*.py")):
+        if path.name.startswith("_"):
+            continue
+        plugin_id = path.stem
+        meta = {
+            "id": plugin_id,
+            "name": plugin_id.replace("_", " ").title(),
+            "version": "1.0",
+            "description": "",
+            "author": "Custom",
+            "file": path.name,
+            "kind": "Python Hook",
+            "provides": "Hooks",
+            "enabled": plugin_id in enabled,
+            "error": None,
+        }
+        try:
+            spec = importlib.util.spec_from_file_location(f"bfrpg_plugin_{plugin_id}", path)
+            if spec is None or spec.loader is None:
+                raise RuntimeError("Could not build module spec")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            info = getattr(module, "PLUGIN_INFO", None)
+            if isinstance(info, dict):
+                meta["id"] = str(info.get("id", plugin_id))
+                meta["name"] = str(info.get("name", meta["name"]))
+                meta["version"] = str(info.get("version", meta["version"]))
+                meta["description"] = str(info.get("description", ""))
+                meta["author"] = str(info.get("author", "Custom"))
+                meta["enabled"] = meta["id"] in enabled or plugin_id in enabled
+
+            if meta["id"] in seen_ids:
+                continue
+            if meta["enabled"]:
+                register_fn = getattr(module, "register", None)
+                if callable(register_fn):
+                    register_fn(registry)
+        except Exception as exc:
+            meta["error"] = f"{type(exc).__name__}: {exc}"
+        discovered.append(meta)
+
+    return discovered, registry

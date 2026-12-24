@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "basic-fantasy-folio"
+version = "1.2.0"
+description = "Native Python character, party, and encounter generator for Basic Fantasy RPG with zero external runtime dependencies."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = []
+
+[project.scripts]
+bfrpg-folio = "server:main"
+
+[tool.uv]
+package = true
+managed = true
+
+[tool.setuptools]
+py-modules = ["server"]
+packages = ["bfrpg"]
+include-package-data = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

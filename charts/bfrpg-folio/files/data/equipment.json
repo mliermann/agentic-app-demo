@@ -1,0 +1,102 @@
+{
+  "armor": [
+    {"id": "none", "name": "No Armor", "ac": 11, "cost_gp": 0, "weight": 0, "category": "none", "notes": "Base unarmored AC 11"},
+    {"id": "leather", "name": "Leather Armor", "ac": 13, "cost_gp": 20, "weight": 15, "category": "leather", "notes": "Light armor"},
+    {"id": "chain_mail", "name": "Chain Mail", "ac": 15, "cost_gp": 60, "weight": 40, "category": "metal", "notes": "Metal armor"},
+    {"id": "plate_mail", "name": "Plate Mail", "ac": 17, "cost_gp": 300, "weight": 50, "category": "metal", "notes": "Heavy metal armor"}
+  ],
+  "shields": [
+    {"id": "none", "name": "No Shield", "ac_bonus": 0, "cost_gp": 0, "weight": 0},
+    {"id": "shield", "name": "Shield", "ac_bonus": 1, "cost_gp": 7, "weight": 5}
+  ],
+  "weapons": [
+    {"id": "battle_axe", "name": "Battle Axe", "damage": "1d8", "type": "melee", "blunt": false, "large": true, "mu_allowed": false, "cost_gp": 7, "weight": 7, "notes": "Two-handed"},
+    {"id": "club", "name": "Club / Cudgel", "damage": "1d4", "type": "melee", "blunt": true, "large": false, "mu_allowed": true, "cost_gp": 1, "weight": 2, "notes": "Blunt"},
+    {"id": "crossbow_light", "name": "Light Crossbow", "damage": "1d6", "type": "ranged", "blunt": false, "large": false, "mu_allowed": false, "cost_gp": 20, "weight": 4, "range": "60/120/180", "notes": "Uses quarrels"},
+    {"id": "dagger", "name": "Dagger", "damage": "1d4", "type": "melee", "blunt": false, "large": false, "mu_allowed": true, "cost_gp": 2, "weight": 1, "range": "10/20/30", "notes": "Throwable"},
+    {"id": "hand_axe", "name": "Hand Axe", "damage": "1d6", "type": "melee", "blunt": false, "large": false, "mu_allowed": false, "cost_gp": 4, "weight": 5, "range": "10/20/30", "notes": "Throwable"},
+    {"id": "javelin", "name": "Javelin", "damage": "1d6", "type": "ranged", "blunt": false, "large": false, "mu_allowed": false, "cost_gp": 1, "weight": 2, "range": "30/60/90", "notes": "Thrown spear"},
+    {"id": "longbow", "name": "Longbow", "damage": "1d8", "type": "ranged", "blunt": false, "large": true, "mu_allowed": false, "cost_gp": 60, "weight": 3, "range": "70/140/210", "notes": "Large"},
+    {"id": "longsword", "name": "Longsword", "damage": "1d8", "type": "melee", "blunt": false, "large": false, "mu_allowed": false, "cost_gp": 10, "weight": 4, "notes": "Versatile"},
+    {"id": "mace", "name": "Mace", "damage": "1d6", "type": "melee", "blunt": true, "large": false, "mu_allowed": false, "cost_gp": 6, "weight": 10, "notes": "Blunt"},
+    {"id": "maul", "name": "Maul", "damage": "1d8", "type": "melee", "blunt": true, "large": true, "mu_allowed": false, "cost_gp": 8, "weight": 10, "notes": "Two-handed, blunt"},
+    {"id": "quarterstaff", "name": "Quarterstaff / Walking Staff", "damage": "1d6", "type": "melee", "blunt": true, "large": true, "mu_allowed": true, "cost_gp": 2, "weight": 4, "notes": "Two-handed, blunt"},
+    {"id": "shortbow", "name": "Shortbow", "damage": "1d6", "type": "ranged", "blunt": false, "large": false, "mu_allowed": false, "cost_gp": 25, "weight": 2, "range": "50/100/150", "notes": "Uses arrows"},
+    {"id": "shortsword", "name": "Shortsword", "damage": "1d6", "type": "melee", "blunt": false, "large": false, "mu_allowed": false, "cost_gp": 6, "weight": 3, "notes": "Light blade"},
+    {"id": "sling", "name": "Sling", "damage": "1d4", "type": "ranged", "blunt": true, "large": false, "mu_allowed": false, "cost_gp": 1, "weight": 0.5, "range": "30/60/90", "notes": "Blunt, stones"},
+    {"id": "spear", "name": "Spear", "damage": "1d6", "type": "melee", "blunt": false, "large": false, "mu_allowed": false, "cost_gp": 5, "weight": 5, "range": "20/40/60", "notes": "Two-handed: 1d8"},
+    {"id": "two_handed_sword", "name": "Two-Handed Sword", "damage": "1d10", "type": "melee", "blunt": false, "large": true, "mu_allowed": false, "cost_gp": 18, "weight": 10, "notes": "Two-handed, large"},
+    {"id": "warhammer", "name": "Warhammer", "damage": "1d6", "type": "melee", "blunt": true, "large": false, "mu_allowed": false, "cost_gp": 4, "weight": 6, "notes": "Blunt"}
+  ],
+  "gear": [
+    {"id": "backpack", "name": "Backpack", "cost_gp": 4, "weight": 2},
+    {"id": "bedroll", "name": "Bedroll", "cost_gp": 2, "weight": 5},
+    {"id": "belt_pouch", "name": "Belt Pouch (small)", "cost_gp": 1, "weight": 0.5},
+    {"id": "arrows_20", "name": "Arrows (20) & Quiver", "cost_gp": 5, "weight": 2},
+    {"id": "quarrels_20", "name": "Crossbow Bolts (20) & Case", "cost_gp": 6, "weight": 2},
+    {"id": "sling_bullets_20", "name": "Sling Bullets (20)", "cost_gp": 1, "weight": 2},
+    {"id": "crowbar", "name": "Crowbar", "cost_gp": 2, "weight": 5},
+    {"id": "flint_steel", "name": "Flint & Steel", "cost_gp": 1, "weight": 0},
+    {"id": "grappling_hook", "name": "Grappling Hook", "cost_gp": 2, "weight": 4},
+    {"id": "holy_symbol", "name": "Holy Symbol (silver)", "cost_gp": 25, "weight": 1},
+    {"id": "holy_symbol_wood", "name": "Holy Symbol (wooden)", "cost_gp": 1, "weight": 0},
+    {"id": "holy_water", "name": "Holy Water (flask)", "cost_gp": 10, "weight": 1},
+    {"id": "lantern", "name": "Lantern (hooded)", "cost_gp": 5, "weight": 2},
+    {"id": "oil_flask", "name": "Lamp Oil (flask)", "cost_gp": 1, "weight": 1},
+    {"id": "rations_dry", "name": "Rations, dry (1 week)", "cost_gp": 10, "weight": 10},
+    {"id": "rope_50", "name": "Rope, hemp (50 ft)", "cost_gp": 1, "weight": 10},
+    {"id": "sack_large", "name": "Sack, large", "cost_gp": 2, "weight": 0.5},
+    {"id": "spellbook", "name": "Spellbook (blank)", "cost_gp": 15, "weight": 3},
+    {"id": "iron_spikes_12", "name": "Iron Spikes (12)", "cost_gp": 1, "weight": 5},
+    {"id": "thieves_tools", "name": "Thieves' Tools", "cost_gp": 25, "weight": 1},
+    {"id": "torches_6", "name": "Torches (6)", "cost_gp": 1, "weight": 6},
+    {"id": "waterskin", "name": "Waterskin", "cost_gp": 1, "weight": 4},
+    {"id": "chalk_10", "name": "Chalk (10 sticks)", "cost_gp": 1, "weight": 0},
+    {"id": "mirror_steel", "name": "Small Steel Mirror", "cost_gp": 7, "weight": 0.5},
+    {"id": "pole_10", "name": "10-foot Wooden Pole", "cost_gp": 1, "weight": 7}
+  ],
+  "starter_packs": {
+    "cleric": {
+      "label": "Cleric Pack",
+      "armor": "chain_mail",
+      "shield": "shield",
+      "weapons": ["mace", "sling"],
+      "gear": ["backpack", "holy_symbol_wood", "rations_dry", "torches_6", "waterskin", "flint_steel", "rope_50"]
+    },
+    "fighter": {
+      "label": "Fighter Pack",
+      "armor": "chain_mail",
+      "shield": "shield",
+      "weapons": ["longsword", "dagger"],
+      "gear": ["backpack", "rations_dry", "torches_6", "waterskin", "flint_steel", "rope_50", "bedroll"]
+    },
+    "magic_user": {
+      "label": "Magic-User Pack",
+      "armor": "none",
+      "shield": "none",
+      "weapons": ["quarterstaff", "dagger"],
+      "gear": ["backpack", "spellbook", "rations_dry", "lantern", "oil_flask", "waterskin", "flint_steel", "chalk_10"]
+    },
+    "thief": {
+      "label": "Thief Pack",
+      "armor": "leather",
+      "shield": "none",
+      "weapons": ["shortsword", "dagger", "sling"],
+      "gear": ["backpack", "thieves_tools", "rations_dry", "rope_50", "grappling_hook", "torches_6", "waterskin", "flint_steel", "sling_bullets_20"]
+    },
+    "fighter_magic_user": {
+      "label": "Fighter / Magic-User Pack",
+      "armor": "chain_mail",
+      "shield": "none",
+      "weapons": ["longsword", "dagger"],
+      "gear": ["backpack", "spellbook", "rations_dry", "torches_6", "waterskin", "flint_steel"]
+    },
+    "magic_user_thief": {
+      "label": "Magic-User / Thief Pack",
+      "armor": "leather",
+      "shield": "none",
+      "weapons": ["shortsword", "dagger"],
+      "gear": ["backpack", "thieves_tools", "spellbook", "rations_dry", "lantern", "oil_flask", "waterskin", "flint_steel"]
+    }
+  }
+}

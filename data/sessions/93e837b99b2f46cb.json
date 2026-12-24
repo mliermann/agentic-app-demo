@@ -1,0 +1,120 @@
+{
+  "id": "eb3ad70356",
+  "name": "Nadia",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "",
+  "height": "",
+  "weight": "",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "3d6_order",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "STR": 12,
+    "INT": 14,
+    "WIS": 7,
+    "DEX": 14,
+    "CON": 11,
+    "CHA": 14
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [
+        4,
+        6,
+        2
+      ],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "3d6"
+    },
+    "INT": {
+      "dice": [
+        6,
+        6,
+        2
+      ],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "3d6"
+    },
+    "WIS": {
+      "dice": [
+        3,
+        1,
+        3
+      ],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 7,
+      "formula": "3d6"
+    },
+    "DEX": {
+      "dice": [
+        5,
+        5,
+        4
+      ],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "3d6"
+    },
+    "CON": {
+      "dice": [
+        6,
+        3,
+        2
+      ],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "3d6"
+    },
+    "CHA": {
+      "dice": [
+        3,
+        5,
+        6
+      ],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "3d6"
+    }
+  },
+  "race_id": "human",
+  "class_id": "fighter",
+  "hp_rolls": [
+    4
+  ],
+  "hp_override": null,
+  "hp": 5,
+  "starting_gold": 140,
+  "gold_dice": [
+    3,
+    6,
+    5
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [],
+  "gear": [],
+  "spells_known": [],
+  "bonus_languages": [],
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Grave-digger who swore an oath to lay a restless knight to rest",
+      "keepsake": "Brass button stamped with an extinct barony's owl",
+      "quirk": "Counts steps aloud when climbing stairs"
+    }
+  },
+  "updated_at": "2026-12-23T19:44:02.016020+00:00"
+}

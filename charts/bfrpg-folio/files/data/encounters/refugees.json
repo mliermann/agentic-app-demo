@@ -1,0 +1,88 @@
+{
+  "id": "refugees",
+  "name": "Refugees",
+  "category": "human",
+  "weight": 8,
+  "terrains": ["road", "clear", "forest", "hills", "borderlands", "settlement"],
+  "summary": "Exhausted villagers fleeing war, fire, famine, or monster raids with whatever fits in a handcart.",
+  "alignment_weights": {"Lawful": 45, "Neutral": 50, "Chaotic": 5},
+  "reaction_mod": 1,
+  "scale_tiers": {
+    "small": {"group_dice": "1d6+3", "label": "Displaced Family"},
+    "standard": {"group_dice": "3d6+4", "label": "Fleeing Hamlet"},
+    "large": {"group_dice": "5d6+10", "label": "Refugee Column"}
+  },
+  "base_units": [
+    {
+      "role": "Villager / Commoner",
+      "count_expr": "80%",
+      "ac": 11,
+      "ac_desc": 8,
+      "hd": "1-1",
+      "hp_avg": 2,
+      "attack": "+0 (Pitchfork 1d4 or Improvised Club 1d4)",
+      "move": "20' (5')",
+      "morale": 5,
+      "save_as": "NM",
+      "xp": 10,
+      "equipment": "Patched cloak, bundle of clothes, cooking pot, keepsakes"
+    },
+    {
+      "role": "Militia Defender",
+      "count_expr": "remaining",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1",
+      "hp_avg": 4,
+      "attack": "+0 (Spear 1d6 or Woodaxe 1d6)",
+      "move": "30' (10')",
+      "morale": 7,
+      "save_as": "F1",
+      "xp": 15,
+      "equipment": "Leather jerkin, wooden shield, spear or hatchet"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Village Elder / Headman",
+      "min_group_size": 1,
+      "ac": 11,
+      "ac_desc": 8,
+      "hd": "1",
+      "hp_avg": 4,
+      "attack": "+0 (Walking Stick 1d4)",
+      "move": "20' (5')",
+      "morale": 6,
+      "xp": 15,
+      "equipment": "Heavy shawl, iron village key, wrapped heirloom deed",
+      "role_note": "Pleads for directions, food, or protection for the children."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "2 squeaking handcarts stacked with quilts, iron kettles, and seed sacks",
+    "1 gaunt milk cow and a crate of clucking hens",
+    "1 sagging farm wagon with a cracked axle"
+  ],
+  "activities": [
+    "Huddling behind a roadside hedge trying to quiet a coughing child.",
+    "Arguing tearfully over whether to take the high ridge or the valley road.",
+    "Repairing a split wagon wheel using green branches and strips of leather.",
+    "Begging passersby for spare salt, water, or news of the baron's levy."
+  ],
+  "motives": [
+    "Reaching the safety of a walled town before their pursuers catch up.",
+    "Locating a missing relative left behind during a midnight raid.",
+    "Finding dry shelter and enough grain to survive the week."
+  ],
+  "hooks": [
+    "Describes the exact size, banners, and direction of an orc or raider warband that burned their farm.",
+    "Promises a buried silver box beneath their ruined hearth if the party drives off the squatters.",
+    "A wounded scout hiding among them carries a warning letter meant for the town garrison.",
+    "A local smith among the group can mend battered armor for a few coins or safe escort."
+  ],
+  "treasure_notes": [
+    "Virtually penniless: 2d10 cp and 1d6 sp pooled together, plus a sentimental silver locket (10 gp).",
+    "A brass candlestick (12 gp), one prized wheel of hard cheese, and a family deed to frontier land."
+  ],
+  "source": "Core: B/X & BFRPG SRD"
+}

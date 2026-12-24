@@ -1,0 +1,401 @@
+{
+  "id": "druid",
+  "name": "Druid",
+  "role": "spellcaster",
+  "source": "Plugin: Druids Supplement",
+  "description": "Guardian of wild places and ancient groves who casts nature magic, eschews metal armor, and walks unharmed among beasts.",
+  "hit_die": 6,
+  "hp_after_9": 1,
+  "prime_requisites": [
+    "WIS"
+  ],
+  "ability_min": {
+    "WIS": 9
+  },
+  "armor_allowed": [
+    "none",
+    "leather"
+  ],
+  "shield_allowed": true,
+  "weapon_restriction": "none",
+  "turn_undead": false,
+  "spellcaster": "druid",
+  "features": [
+    "No Metal Armor: Restricted to leather/hide armor and wooden shields.",
+    "Nature Weapons: Favors clubs, daggers, quarterstaffs, slings, and spears.",
+    "Nature Spellcasting: Casts Druid spells (Levels 1\u20136) using Cleric progression.",
+    "Post-9th Level HP: Gains +1 HP per level after Level 9 (no CON modifier)."
+  ],
+  "levels": {
+    "1": {
+      "xp": 0,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 11,
+        "magic_wands": 12,
+        "paralysis_petrify": 14,
+        "dragon_breath": 16,
+        "spells": 15
+      },
+      "spells_l1": 1,
+      "spell_slots": {
+        "1": 1
+      }
+    },
+    "2": {
+      "xp": 1500,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 13,
+        "dragon_breath": 15,
+        "spells": 14
+      },
+      "spells_l1": 2,
+      "spell_slots": {
+        "1": 2
+      }
+    },
+    "3": {
+      "xp": 3000,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 13,
+        "dragon_breath": 15,
+        "spells": 14
+      },
+      "spells_l1": 2,
+      "spell_slots": {
+        "1": 2,
+        "2": 1
+      }
+    },
+    "4": {
+      "xp": 6000,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 9,
+        "magic_wands": 10,
+        "paralysis_petrify": 13,
+        "dragon_breath": 15,
+        "spells": 14
+      },
+      "spells_l1": 2,
+      "spell_slots": {
+        "1": 2,
+        "2": 2
+      }
+    },
+    "5": {
+      "xp": 12000,
+      "attack_bonus": 3,
+      "saves": {
+        "death_ray_poison": 9,
+        "magic_wands": 10,
+        "paralysis_petrify": 13,
+        "dragon_breath": 15,
+        "spells": 14
+      },
+      "spells_l1": 2,
+      "spell_slots": {
+        "1": 2,
+        "2": 2,
+        "3": 1
+      }
+    },
+    "6": {
+      "xp": 24000,
+      "attack_bonus": 3,
+      "saves": {
+        "death_ray_poison": 9,
+        "magic_wands": 10,
+        "paralysis_petrify": 12,
+        "dragon_breath": 14,
+        "spells": 13
+      },
+      "spells_l1": 3,
+      "spell_slots": {
+        "1": 3,
+        "2": 2,
+        "3": 2
+      }
+    },
+    "7": {
+      "xp": 48000,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 9,
+        "magic_wands": 10,
+        "paralysis_petrify": 12,
+        "dragon_breath": 14,
+        "spells": 13
+      },
+      "spells_l1": 3,
+      "spell_slots": {
+        "1": 3,
+        "2": 2,
+        "3": 2,
+        "4": 1
+      }
+    },
+    "8": {
+      "xp": 90000,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 12,
+        "dragon_breath": 14,
+        "spells": 13
+      },
+      "spells_l1": 3,
+      "spell_slots": {
+        "1": 3,
+        "2": 3,
+        "3": 2,
+        "4": 2
+      }
+    },
+    "9": {
+      "xp": 180000,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 12,
+        "dragon_breath": 14,
+        "spells": 13
+      },
+      "spells_l1": 3,
+      "spell_slots": {
+        "1": 3,
+        "2": 3,
+        "3": 2,
+        "4": 2,
+        "5": 1
+      }
+    },
+    "10": {
+      "xp": 270000,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 7,
+        "magic_wands": 8,
+        "paralysis_petrify": 11,
+        "dragon_breath": 13,
+        "spells": 11
+      },
+      "spells_l1": 4,
+      "spell_slots": {
+        "1": 4,
+        "2": 3,
+        "3": 3,
+        "4": 2,
+        "5": 2
+      }
+    },
+    "11": {
+      "xp": 360000,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 7,
+        "magic_wands": 8,
+        "paralysis_petrify": 11,
+        "dragon_breath": 13,
+        "spells": 11
+      },
+      "spells_l1": 4,
+      "spell_slots": {
+        "1": 4,
+        "2": 4,
+        "3": 3,
+        "4": 2,
+        "5": 2,
+        "6": 1
+      }
+    },
+    "12": {
+      "xp": 450000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 10,
+        "dragon_breath": 12,
+        "spells": 10
+      },
+      "spells_l1": 4,
+      "spell_slots": {
+        "1": 4,
+        "2": 4,
+        "3": 3,
+        "4": 3,
+        "5": 2,
+        "6": 2
+      }
+    },
+    "13": {
+      "xp": 540000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 10,
+        "dragon_breath": 12,
+        "spells": 10
+      },
+      "spells_l1": 4,
+      "spell_slots": {
+        "1": 4,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "5": 2,
+        "6": 2
+      }
+    },
+    "14": {
+      "xp": 630000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 9,
+        "dragon_breath": 11,
+        "spells": 9
+      },
+      "spells_l1": 4,
+      "spell_slots": {
+        "1": 4,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "5": 3,
+        "6": 2
+      }
+    },
+    "15": {
+      "xp": 720000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 9,
+        "dragon_breath": 11,
+        "spells": 9
+      },
+      "spells_l1": 5,
+      "spell_slots": {
+        "1": 5,
+        "2": 4,
+        "3": 4,
+        "4": 3,
+        "5": 3,
+        "6": 2
+      }
+    },
+    "16": {
+      "xp": 810000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 5,
+        "magic_wands": 6,
+        "paralysis_petrify": 9,
+        "dragon_breath": 11,
+        "spells": 9
+      },
+      "spells_l1": 5,
+      "spell_slots": {
+        "1": 5,
+        "2": 5,
+        "3": 4,
+        "4": 3,
+        "5": 3,
+        "6": 2
+      }
+    },
+    "17": {
+      "xp": 900000,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 5,
+        "magic_wands": 6,
+        "paralysis_petrify": 9,
+        "dragon_breath": 11,
+        "spells": 9
+      },
+      "spells_l1": 5,
+      "spell_slots": {
+        "1": 5,
+        "2": 5,
+        "3": 4,
+        "4": 4,
+        "5": 3,
+        "6": 3
+      }
+    },
+    "18": {
+      "xp": 990000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 8,
+        "dragon_breath": 10,
+        "spells": 8
+      },
+      "spells_l1": 6,
+      "spell_slots": {
+        "1": 6,
+        "2": 5,
+        "3": 4,
+        "4": 4,
+        "5": 3,
+        "6": 3
+      }
+    },
+    "19": {
+      "xp": 1080000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 8,
+        "dragon_breath": 10,
+        "spells": 8
+      },
+      "spells_l1": 6,
+      "spell_slots": {
+        "1": 6,
+        "2": 5,
+        "3": 5,
+        "4": 4,
+        "5": 3,
+        "6": 3
+      }
+    },
+    "20": {
+      "xp": 1170000,
+      "attack_bonus": 8,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 8,
+        "dragon_breath": 10,
+        "spells": 8
+      },
+      "spells_l1": 6,
+      "spell_slots": {
+        "1": 6,
+        "2": 5,
+        "3": 5,
+        "4": 4,
+        "5": 4,
+        "6": 3
+      }
+    }
+  }
+}

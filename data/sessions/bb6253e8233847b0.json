@@ -1,0 +1,154 @@
+{
+  "id": "0bcc490109",
+  "name": "Lukas Thorne",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "35",
+  "height": "5'9\"",
+  "weight": "151 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "INT": 16,
+    "CON": 15,
+    "DEX": 14,
+    "STR": 12,
+    "WIS": 11,
+    "CHA": 7
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 16,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 15,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 7,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "human",
+  "class_id": "magic_user",
+  "hp_rolls": [
+    1
+  ],
+  "hp_override": null,
+  "hp": 2,
+  "starting_gold": 110,
+  "gold_dice": [
+    6,
+    3,
+    2
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [
+    "quarterstaff",
+    "dagger"
+  ],
+  "gear": [
+    "backpack",
+    "spellbook",
+    "rations_dry",
+    "lantern",
+    "oil_flask",
+    "waterskin",
+    "flint_steel",
+    "chalk_10"
+  ],
+  "spells_known": [
+    "Read Magic",
+    "Protection from Evil"
+  ],
+  "bonus_languages": [
+    "Dragon",
+    "Gnoll"
+  ],
+  "magic_items": [],
+  "magic_item_roll": {
+    "profile": "spellcaster_arcane",
+    "chance_pct": 0,
+    "slots": [
+      {
+        "category": "wand",
+        "label": "Magic Wand / Staff",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "scroll",
+        "label": "2-4 Scrolls",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "ring",
+        "label": "Magic Ring",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "misc",
+        "label": "Miscellaneous Item",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      }
+    ],
+    "total_items": 0
+  },
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "River ferryman displaced when the old bridge was rebuilt",
+      "keepsake": "Tiny iron key with no matching lock",
+      "quirk": "Never spends the oldest coin in the purse"
+    }
+  },
+  "updated_at": "2026-12-24T01:34:09.559748+00:00"
+}

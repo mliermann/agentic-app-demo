@@ -1,0 +1,147 @@
+{
+  "id": "210746de74",
+  "name": "Faelar Autumnbranch",
+  "player": "",
+  "alignment": "Chaotic",
+  "deity": "",
+  "age": "124",
+  "height": "5'3\"",
+  "weight": "98 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "STR": 17,
+    "CON": 15,
+    "DEX": 14,
+    "WIS": 11,
+    "INT": 10,
+    "CHA": 6
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 17,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 10,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 15,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 6,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "elf",
+  "class_id": "fighter",
+  "hp_rolls": [
+    3
+  ],
+  "hp_override": null,
+  "hp": 4,
+  "starting_gold": 120,
+  "gold_dice": [
+    6,
+    1,
+    5
+  ],
+  "armor_id": "chain_mail",
+  "shield_id": "shield",
+  "weapons": [
+    "longsword",
+    "dagger"
+  ],
+  "gear": [
+    "backpack",
+    "rations_dry",
+    "torches_6",
+    "waterskin",
+    "flint_steel",
+    "rope_50",
+    "bedroll"
+  ],
+  "spells_known": [],
+  "bonus_languages": [],
+  "magic_items": [],
+  "magic_item_roll": {
+    "profile": "fighter",
+    "chance_pct": 0,
+    "slots": [
+      {
+        "category": "weapon",
+        "label": "Magic Weapon",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "armor",
+        "label": "Magic Armor or Shield",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "potion",
+        "label": "1-2 Potions",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "misc",
+        "label": "Miscellaneous Item",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      }
+    ],
+    "total_items": 0
+  },
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "River ferryman displaced when the old bridge was rebuilt",
+      "keepsake": "Tiny iron key with no matching lock",
+      "quirk": "Counts steps aloud when climbing stairs"
+    }
+  },
+  "updated_at": "2026-12-24T01:34:09.581734+00:00"
+}

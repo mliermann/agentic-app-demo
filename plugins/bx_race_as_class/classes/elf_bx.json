@@ -1,0 +1,41 @@
+{
+  "id": "elf_bx",
+  "name": "Elf (B/X)",
+  "role": "fighter",
+  "source": "Plugin: B/X Race-as-Class",
+  "description": "Classic B/X D&D demihuman race-as-class uniting Fighter weapon and armor mastery with full Magic-User spellcasting up to 5th-level spells (maximum Level 10).",
+  "hit_die": 6,
+  "hp_after_9": 2,
+  "max_level": 10,
+  "ignore_race_hd_cap": true,
+  "ignore_racial_save_bonuses": true,
+  "allowed_races": ["elf"],
+  "prime_requisites": ["STR", "INT"],
+  "ability_min": {"INT": 9},
+  "armor_allowed": ["none", "leather", "metal"],
+  "shield_allowed": true,
+  "weapon_restriction": "none",
+  "turn_undead": false,
+  "spellcaster": "magic_user",
+  "magic_item_profile": "spellcaster_arcane",
+  "features": [
+    "B/X Level Limit: Maximum Level 10 (gains +2 HP after Level 9, no CON mod).",
+    "Spell-Sword: Fights with any weapon/armor AND casts Magic-User spells up to 5th level.",
+    "Immunity to Ghoul Paralysis: Completely unaffected by the paralytic touch of ghouls.",
+    "Darkvision / Infravision: 60 feet in darkness.",
+    "Keen Senses: 2-in-6 chance to detect secret doors when searching and 2-in-6 to listen at doors.",
+    "Superior B/X Saves: Built into class table (already reflects elven heritage)."
+  ],
+  "levels": {
+    "1": {"xp": 0, "attack_bonus": 1, "saves": {"death_ray_poison": 12, "magic_wands": 13, "paralysis_petrify": 13, "dragon_breath": 15, "spells": 15}, "spells_l1": 1, "spell_slots": {"1": 1}},
+    "2": {"xp": 4000, "attack_bonus": 2, "saves": {"death_ray_poison": 12, "magic_wands": 13, "paralysis_petrify": 13, "dragon_breath": 15, "spells": 15}, "spells_l1": 2, "spell_slots": {"1": 2}},
+    "3": {"xp": 8000, "attack_bonus": 2, "saves": {"death_ray_poison": 12, "magic_wands": 13, "paralysis_petrify": 13, "dragon_breath": 15, "spells": 15}, "spells_l1": 2, "spell_slots": {"1": 2, "2": 1}},
+    "4": {"xp": 16000, "attack_bonus": 3, "saves": {"death_ray_poison": 10, "magic_wands": 11, "paralysis_petrify": 11, "dragon_breath": 13, "spells": 12}, "spells_l1": 2, "spell_slots": {"1": 2, "2": 2}},
+    "5": {"xp": 32000, "attack_bonus": 4, "saves": {"death_ray_poison": 10, "magic_wands": 11, "paralysis_petrify": 11, "dragon_breath": 13, "spells": 12}, "spells_l1": 2, "spell_slots": {"1": 2, "2": 2, "3": 1}},
+    "6": {"xp": 64000, "attack_bonus": 4, "saves": {"death_ray_poison": 10, "magic_wands": 11, "paralysis_petrify": 11, "dragon_breath": 13, "spells": 12}, "spells_l1": 2, "spell_slots": {"1": 2, "2": 2, "3": 2}},
+    "7": {"xp": 120000, "attack_bonus": 5, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 9, "dragon_breath": 10, "spells": 10}, "spells_l1": 3, "spell_slots": {"1": 3, "2": 2, "3": 2, "4": 1}},
+    "8": {"xp": 250000, "attack_bonus": 6, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 9, "dragon_breath": 10, "spells": 10}, "spells_l1": 3, "spell_slots": {"1": 3, "2": 3, "3": 2, "4": 2}},
+    "9": {"xp": 400000, "attack_bonus": 6, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 9, "dragon_breath": 10, "spells": 10}, "spells_l1": 3, "spell_slots": {"1": 3, "2": 3, "3": 3, "4": 2, "5": 1}},
+    "10": {"xp": 600000, "attack_bonus": 6, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 8, "dragon_breath": 8, "spells": 8}, "spells_l1": 3, "spell_slots": {"1": 3, "2": 3, "3": 3, "4": 3, "5": 2}}
+  }
+}

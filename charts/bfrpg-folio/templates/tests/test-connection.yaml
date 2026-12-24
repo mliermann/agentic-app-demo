@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "bfrpg-folio.fullname" . }}-test-suite"
+  labels:
+    {{- include "bfrpg-folio.labels" . | nindent 4 }}
+    app.kubernetes.io/component: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  containers:
+    - name: api-and-concurrency-test
+      image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      env:
+        - name: TARGET_URL
+          value: "http://{{ include "bfrpg-folio.fullname" . }}:{{ .Values.service.port }}"
+        - name: CONCURRENCY_BURST
+          value: {{ .Values.tests.concurrencyBurst | quote }}
+      command:
+        - python3
+        - -c
+        - |
+          import concurrent.futures
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+
+          base = os.environ["TARGET_URL"].rstrip("/")
+          burst = int(os.environ.get("CONCURRENCY_BURST", "24"))
+
+          def fetch(path, method="GET", payload=None, form=None):
+              headers = {}
+              body = None
+              if payload is not None:
+                  body = json.dumps(payload).encode("utf-8")
+                  headers["Content-Type"] = "application/json"
+              elif form is not None:
+                  body = urllib.parse.urlencode(form).encode("utf-8")
+                  headers["Content-Type"] = "application/x-www-form-urlencoded"
+              req = urllib.request.Request(f"{base}{path}", data=body, headers=headers, method=method)
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  return resp.status, resp.read().decode("utf-8")
+
+          status, raw_health = fetch("/health")
+          assert status == 200, f"/health status={status}"
+          health = json.loads(raw_health)
+          assert health.get("status") == "ok", health
+
+          status, metrics = fetch("/metrics")
+          assert status == 200 and "bfrpg_http_requests_total" in metrics, "missing metrics"
+          assert "bfrpg_http_workers_max" in metrics, "missing worker metric"
+
+          for path in ("/api/options", "/api/character?level=3", "/api/party?size=3", "/api/encounter"):
+              st, body = fetch(path)
+              assert st == 200 and json.loads(body), f"failed {path}"
+
+          # Verify persistent roster write -> read -> export -> delete roundtrip
+          _, party_raw = fetch("/api/party?size=3&min_level=1&max_level=3&seed=77")
+          party_members = json.loads(party_raw)["members"]
+          st, created_raw = fetch(
+              "/api/rosters",
+              method="POST",
+              payload={"name": "Helm Smoke Roster", "members": party_members},
+          )
+          assert st in (200, 201), f"POST /api/rosters status={st}"
+          created = json.loads(created_raw)
+          roster_id = created["roster"]["id"]
+          st, listed_raw = fetch("/api/rosters")
+          assert st == 200 and roster_id in listed_raw, "saved roster not listed"
+          st, exported_raw = fetch(f"/export/saved_roster/json?rid={urllib.parse.quote(roster_id)}")
+          assert st == 200 and "Helm Smoke Roster" in exported_raw, "saved roster export failed"
+          fetch("/action/delete_roster", method="POST", form={"roster_id": roster_id})
+
+          # Verify multi-threaded burst across replicas
+          with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+              futs = [pool.submit(fetch, f"/api/character?seed={1000 + i}") for i in range(burst)]
+              results = [f.result() for f in futs]
+          assert all(st == 200 for st, _ in results), "burst request failed"
+          print(f"Helm test passed: {burst} concurrent requests + persistence OK")

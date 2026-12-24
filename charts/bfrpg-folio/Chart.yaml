@@ -1,0 +1,13 @@
+apiVersion: v2
+name: bfrpg-folio
+description: Multi-replica Helm chart for Basic Fantasy Folio (native Python BFRPG character, party, and encounter generator).
+type: application
+version: 1.2.0
+appVersion: "1.2.0"
+keywords:
+  - rpg
+  - basic-fantasy
+  - python
+  - prometheus
+maintainers:
+  - name: Basic Fantasy Folio Maintainers

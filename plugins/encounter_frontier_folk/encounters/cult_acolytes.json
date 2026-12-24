@@ -1,0 +1,62 @@
+{
+  "id": "cult_acolytes",
+  "name": "Wandering Cultists",
+  "category": "human",
+  "weight": 8,
+  "terrains": ["road", "forest", "hills", "swamp", "borderlands", "dungeon", "settlement"],
+  "summary": "Hooded zealots and robed acolytes traveling discreetly toward a secret ritual site or forbidden shrine.",
+  "alignment_weights": {"Lawful": 10, "Neutral": 20, "Chaotic": 70},
+  "reaction_mod": -1,
+  "scale_tiers": {
+    "small": {"group_dice": "1d4+2", "label": "Secret Cell"},
+    "standard": {"group_dice": "2d6+2", "label": "Procession of Initiates"},
+    "large": {"group_dice": "4d6", "label": "Zealot Congregation"}
+  },
+  "base_units": [
+    {
+      "role": "Hooded Initiate",
+      "count_expr": "remaining",
+      "ac": 12,
+      "ac_desc": 7,
+      "hd": "1",
+      "hp_avg": 4,
+      "attack": "+0 (Curved Dagger 1d4 or Club 1d4)",
+      "move": "30' (10')",
+      "morale": 8,
+      "save_as": "C1",
+      "xp": 25,
+      "equipment": "Dyed wool robe, brass medallion, ritual dagger, candle stub"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Cult Priest / Fanatic",
+      "class_id": "cleric",
+      "min_group_size": 1,
+      "level_range": [2, 4],
+      "count_dice": "1",
+      "morale": 10,
+      "role_note": "Speaks in ominous riddles; hides true motives behind polite piety."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "1 black-draped cart carrying incense braziers, chalk, and a covered stone idol"
+  ],
+  "activities": [
+    "Whispering litanies inside a ring of guttering tallow candles.",
+    "Scrubbing strange crimson chalk symbols onto a crossroads boundary stone.",
+    "Hiding hastily behind hooded lanterns whenever strangers speak of the town church."
+  ],
+  "motives": [
+    "Gathering before the new moon at an unholy ruined altar.",
+    "Buying rare reagents, bones, or silent cooperation from local villagers."
+  ],
+  "hooks": [
+    "Carries a wax-sealed cipher naming a respectable merchant in town as their patron.",
+    "A nervous young initiate secretly wants to escape the cult with the party's help."
+  ],
+  "treasure_notes": [
+    "Silver ritual dagger (30 gp), incense packets (20 gp), and 2d10 gp in sacrificial offerings."
+  ],
+  "source": "Plugin: Frontier Folk & Zealots (B/X Acolytes & Cultists)"
+}

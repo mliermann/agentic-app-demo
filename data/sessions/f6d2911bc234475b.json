@@ -1,0 +1,114 @@
+{
+  "id": "48e4751159",
+  "name": "Yorick Sawyer",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "35",
+  "height": "5'6\"",
+  "weight": "204 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "INT": 17,
+    "CON": 15,
+    "DEX": 14,
+    "STR": 12,
+    "WIS": 12,
+    "CHA": 8
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 17,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 15,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 8,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "human",
+  "class_id": "magic_user",
+  "hp_rolls": [
+    3
+  ],
+  "hp_override": null,
+  "hp": 4,
+  "starting_gold": 80,
+  "gold_dice": [
+    3,
+    2,
+    3
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [
+    "quarterstaff",
+    "dagger"
+  ],
+  "gear": [
+    "backpack",
+    "spellbook",
+    "rations_dry",
+    "lantern",
+    "oil_flask",
+    "waterskin",
+    "flint_steel",
+    "chalk_10"
+  ],
+  "spells_known": [
+    "Read Magic",
+    "Protection from Evil"
+  ],
+  "bonus_languages": [
+    "Bugbear",
+    "Hobgoblin"
+  ],
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Acolyte expelled from an abbey for reading sealed ledgers",
+      "keepsake": "Brass button stamped with an extinct barony's owl",
+      "quirk": "Speaks softly indoors and whistles on empty roads"
+    }
+  },
+  "updated_at": "2026-12-23T21:33:13.943548+00:00"
+}

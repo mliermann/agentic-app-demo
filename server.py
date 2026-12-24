@@ -1,0 +1,1737 @@
+#!/usr/bin/env python3
+"""Basic Fantasy Folio — standalone pure-Python HTTP server (zero pip, zero Node, zero JS).
+
+Usage:
+    python3 server.py [--host 0.0.0.0] [--port 3000]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import mimetypes
+import os
+import random
+import threading
+import time
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from typing import Any
+
+from bfrpg.data_loader import GameData
+from bfrpg.encounters import CATEGORY_LABELS, SCALE_LABELS, TERRAIN_LABELS, generate_encounter
+from bfrpg.exporters import (
+    export_csv,
+    export_encounter_json,
+    export_encounter_text,
+    export_json,
+    export_party_json,
+    export_party_text,
+    export_text,
+    safe_filename,
+)
+from bfrpg.magic_items import roll_magic_items
+from bfrpg.metrics import (
+    PROMETHEUS_CONTENT_TYPE,
+    MetricsRegistry,
+    configure_logger,
+    log_event,
+    normalize_route_path,
+)
+from bfrpg.party import build_party_from_members, generate_party
+from bfrpg.pdf import export_character_pdf, export_party_pdf
+from bfrpg.plugins import read_enabled_plugins, write_enabled_plugins
+from bfrpg.rules import (
+    ABILITY_KEYS,
+    ability_mod,
+    apply_starter_pack,
+    auto_assign_for_class,
+    calculate_hp,
+    compute_sheet,
+    create_default_character,
+    create_random_character,
+    effective_hit_die,
+    generate_character_followers,
+    generate_character_retainers,
+    generate_random_name,
+    retinue_eligibility,
+    roll_ability_set,
+    roll_hit_points,
+    roll_starting_gold,
+)
+from bfrpg.storage import Storage
+from bfrpg.styles import CSS
+from bfrpg.templates import (
+    render_encounter_print_html,
+    render_encounters_page,
+    render_extensions_page,
+    render_generator_page,
+    render_party_page,
+    render_party_print_html,
+    render_roster_page,
+    render_sheet_page,
+)
+
+ROOT_DIR = Path(__file__).resolve().parent
+ASSETS_DIR = ROOT_DIR / "src" / "assets" / "images"
+
+DEFAULT_WORKERS = max(32, min(128, (os.cpu_count() or 2) * 16))
+MAX_WORKERS = max(4, min(256, int(os.environ.get("BFRPG_MAX_WORKERS", str(DEFAULT_WORKERS)))))
+LISTEN_BACKLOG = max(32, min(1024, int(os.environ.get("BFRPG_LISTEN_BACKLOG", "256"))))
+
+DATA_DIR = Path(os.environ.get("BFRPG_DATA_DIR") or (ROOT_DIR / "data"))
+STORAGE_DIR = Path(os.environ.get("BFRPG_STORAGE_DIR") or DATA_DIR)
+STORAGE_BACKEND = os.environ.get("BFRPG_STORAGE_BACKEND", "json")
+
+GAME = GameData(ROOT_DIR, data_dir=DATA_DIR, storage_dir=STORAGE_DIR)
+STORAGE = Storage(STORAGE_DIR, backend=STORAGE_BACKEND)
+METRICS = MetricsRegistry(max_workers=MAX_WORKERS)
+LOGGER = configure_logger("bfrpg.server")
+PLUGIN_CONFIG_LOCK = threading.RLock()
+
+
+class PooledThreadingHTTPServer(HTTPServer):
+    """HTTPServer backed by a bounded ThreadPoolExecutor and larger accept backlog."""
+
+    allow_reuse_address = True
+    request_queue_size = LISTEN_BACKLOG
+    daemon_threads = True
+
+    def __init__(
+        self,
+        server_address: tuple[str, int],
+        RequestHandlerClass: type[BaseHTTPRequestHandler],
+        max_workers: int = MAX_WORKERS,
+    ) -> None:
+        self.max_workers = max(4, int(max_workers))
+        self._executor = ThreadPoolExecutor(
+            max_workers=self.max_workers,
+            thread_name_prefix="bfrpg-http",
+        )
+        super().__init__(server_address, RequestHandlerClass)
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        self._executor.submit(self._worker_handle, request, client_address)
+
+    def _worker_handle(self, request: Any, client_address: Any) -> None:
+        try:
+            self.finish_request(request, client_address)
+        except Exception:
+            self.handle_error(request, client_address)
+        finally:
+            self.shutdown_request(request)
+
+    def server_close(self) -> None:
+        try:
+            super().server_close()
+        finally:
+            self._executor.shutdown(wait=False, cancel_futures=True)
+
+
+def clamp_int(val: Any, low: int, high: int, fallback: int) -> int:
+    try:
+        return max(low, min(high, int(val)))
+    except (TypeError, ValueError):
+        return fallback
+
+
+class FolioHandler(BaseHTTPRequestHandler):
+    server_version = "BasicFantasyFolio/1.2"
+    timeout = 30
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        # Handled by structured JSON/logfmt logger in _dispatch_with_observability
+        pass
+
+    def _send(
+        self,
+        body: bytes | str,
+        content_type: str = "text/html; charset=utf-8",
+        status: int = 200,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        data = body.encode("utf-8") if isinstance(body, str) else body
+        self._req_status = status
+        self._req_bytes = len(data)
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        if headers:
+            for k, v in headers.items():
+                self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _redirect(self, location: str) -> None:
+        self._req_status = 303
+        self._req_bytes = 0
+        self.send_response(303)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _dispatch_with_observability(self, method: str, handler_fn: Any) -> None:
+        raw_path, _ = self._parse_qs()
+        route = normalize_route_path(raw_path)
+        self._req_status = 200
+        self._req_bytes = 0
+        METRICS.inc_in_flight()
+        start = time.monotonic()
+        exc_msg = ""
+        try:
+            handler_fn()
+        except Exception as exc:
+            exc_msg = f"{type(exc).__name__}: {exc}"
+            self._req_status = 500
+            self._req_bytes = 0
+            try:
+                self._send_json({"error": "Internal server error"}, status=500)
+            except Exception:
+                pass
+        finally:
+            duration = max(0.0, time.monotonic() - start)
+            METRICS.dec_in_flight()
+            METRICS.observe_http_request(method, route, self._req_status, duration)
+            level = (
+                logging.ERROR
+                if self._req_status >= 500
+                else (logging.WARNING if self._req_status >= 400 else logging.INFO)
+            )
+            fields: dict[str, Any] = {
+                "method": method,
+                "path": raw_path,
+                "route": route,
+                "status": self._req_status,
+                "duration_ms": round(duration * 1000.0, 2),
+                "response_bytes": self._req_bytes,
+                "client_ip": self.client_address[0] if self.client_address else "",
+                "user_agent": self.headers.get("User-Agent", ""),
+            }
+            if exc_msg:
+                fields["error"] = exc_msg
+            log_event(LOGGER, "http_request", level=level, **fields)
+
+    def _parse_qs(self) -> tuple[str, dict[str, list[str]]]:
+        parsed = urllib.parse.urlparse(self.path)
+        return parsed.path, urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+
+    def _read_form(self) -> dict[str, list[str]]:
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        if length > 1_000_000:
+            return {}
+        raw = self.rfile.read(length).decode("utf-8", errors="replace")
+        return urllib.parse.parse_qs(raw, keep_blank_values=True)
+
+    def _first(self, form: dict[str, list[str]], key: str, default: str = "") -> str:
+        vals = form.get(key)
+        return vals[0] if vals else default
+
+    def _get_or_create_session(self, qs: dict[str, list[str]]) -> tuple[str, dict[str, Any], bool]:
+        sid = self._first(qs, "sid", "")
+        if sid:
+            char = STORAGE.get_session(sid)
+            if char is not None:
+                return sid, char, False
+        sid = STORAGE.new_sid()
+        char = create_default_character(GAME)
+        STORAGE.save_session(sid, char)
+        METRICS.inc_character_generated("default_session")
+        return sid, char, True
+
+    def _get_or_create_party(self, sid: str) -> dict[str, Any]:
+        party = STORAGE.get_party(sid)
+        if party is not None and party.get("members"):
+            return party
+        party = generate_party(GAME, size=5, min_level=1, max_level=3, method="4d6_drop_lowest")
+        STORAGE.save_party(sid, party)
+        return party
+
+    def _get_or_create_encounter(self, sid: str) -> dict[str, Any]:
+        enc = STORAGE.get_encounter(sid)
+        if enc is not None and enc.get("units") is not None:
+            return enc
+        enc = generate_encounter(GAME, category="any", terrain="road", scale="standard")
+        STORAGE.save_encounter(sid, enc)
+        return enc
+
+    def _extract_notice(self, qs: dict[str, list[str]]) -> tuple[str, str] | None:
+        msg = self._first(qs, "msg", "")
+        if not msg:
+            return None
+        kind = self._first(qs, "kind", "info")
+        if kind not in ("info", "ok", "warn"):
+            kind = "info"
+        return (kind, msg)
+
+    def _redir_with_notice(self, path: str, sid: str, msg: str, kind: str = "ok", anchor: str = "") -> None:
+        q = urllib.parse.urlencode({"sid": sid, "msg": msg, "kind": kind})
+        self._redirect(f"{path}?{q}{anchor}")
+
+    def _send_json(self, payload: dict[str, Any], status: int = 200) -> None:
+        self._send(
+            json.dumps(payload, indent=2) + "\n",
+            "application/json; charset=utf-8",
+            status=status,
+        )
+
+    def _read_json_body(self) -> tuple[dict[str, Any] | None, str | None]:
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        if length <= 0:
+            return {}, None
+        if length > 200_000:
+            return None, "Request body too large."
+        raw = self.rfile.read(length).decode("utf-8", errors="replace")
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            return None, f"Invalid JSON body: {exc}"
+        if not isinstance(data, dict):
+            return None, "JSON body must be an object."
+        return data, None
+
+    def _parse_bool(self, val: Any, default: bool = True) -> bool:
+        if val is None or val == "":
+            return default
+        if isinstance(val, bool):
+            return val
+        s = str(val).strip().lower()
+        if s in ("1", "true", "yes", "on"):
+            return True
+        if s in ("0", "false", "no", "off"):
+            return False
+        return default
+
+    def _build_api_character_response(self, params: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        valid_methods = {m["id"] for m in GAME.rules.get("roll_methods", []) if m["id"] != "manual"}
+        raw_method = str(params.get("roll_method") or params.get("method") or "4d6_drop_lowest").strip()
+        if raw_method not in valid_methods:
+            return 400, {
+                "error": f"Invalid roll_method '{raw_method}'.",
+                "valid_roll_methods": sorted(valid_methods),
+            }
+
+        raw_race = str(params.get("race_id") or params.get("race") or "").strip().lower()
+        forced_race = None
+        if raw_race:
+            if raw_race not in GAME.races:
+                return 400, {
+                    "error": f"Unknown race_id '{raw_race}'.",
+                    "valid_races": sorted(GAME.races.keys()),
+                }
+            forced_race = raw_race
+
+        raw_class = str(params.get("class_id") or params.get("class") or "").strip().lower()
+        allowed_classes = None
+        if raw_class:
+            if raw_class not in GAME.classes:
+                return 400, {
+                    "error": f"Unknown class_id '{raw_class}'.",
+                    "valid_classes": sorted(GAME.classes.keys()),
+                }
+            allowed_classes = [raw_class]
+
+        level = clamp_int(params.get("level", 1), 1, 20, 1)
+        include_magic = self._parse_bool(
+            params.get("include_magic_items", params.get("magic_items")), default=True
+        )
+        raw_chance = params.get("magic_chance_pct")
+        chance_override = (
+            clamp_int(raw_chance, 0, 100, 0)
+            if raw_chance not in (None, "")
+            else None
+        )
+        include_retainers = self._parse_bool(params.get("include_retainers"), default=False)
+        raw_ret_cnt = params.get("retainer_count")
+        ret_cnt_override = (
+            clamp_int(raw_ret_cnt, 1, 7, 1)
+            if raw_ret_cnt not in (None, "")
+            else None
+        )
+
+        seed_val = params.get("seed")
+        if seed_val not in (None, ""):
+            try:
+                rng = random.Random(int(seed_val))
+            except (TypeError, ValueError):
+                rng = random.Random(str(seed_val))
+        else:
+            rng = random.Random()
+
+        char = create_random_character(
+            GAME,
+            rng=rng,
+            method=raw_method,
+            level=level,
+            allowed_class_ids=allowed_classes,
+            forced_race_id=forced_race,
+            include_magic_items=include_magic,
+            magic_chance_override_pct=chance_override,
+            include_retainers=include_retainers,
+            retainer_count=ret_cnt_override,
+        )
+        s = compute_sheet(char, GAME)
+        return 200, {
+            "system": "Basic Fantasy RPG",
+            "character": char,
+            "computed": {
+                "race": s["race"]["name"],
+                "class": s["cls"]["name"],
+                "level": s["level"],
+                "hp": s["hp"],
+                "hit_die": s["hd_label"],
+                "ac": s["ac"],
+                "ac_vs_large": s["ac_vs_large"],
+                "base_attack_bonus": s["base_ab"],
+                "melee_attack_bonus": s["melee_ab"],
+                "ranged_attack_bonus": s["ranged_ab"],
+                "initiative_modifier": s["initiative_mod"],
+                "movement_ft": s["move_ft"],
+                "encumbrance": s["enc_tier"],
+                "total_weight_lbs": s["total_weight"],
+                "remaining_gp": s["remaining_gp"],
+                "xp_adjustment_pct": s["xp_pct"],
+                "xp_for_next_level": s["xp_next"],
+                "ability_scores": s["scores"],
+                "ability_modifiers": s["mods"],
+                "saving_throws": s["saves"],
+                "languages": s["languages"],
+                "thief_skills": s["thief_skills"],
+                "turn_undead": s["turn_undead"],
+                "spell_slots": s["spell_slots"],
+                "magic_items": s["magic_items"],
+                "magic_item_chance_pct": s["magic_item_chance_pct"],
+                "magic_item_roll": char.get("magic_item_roll", {}),
+                "retainer_eligible": s["retainer_eligible"],
+                "max_retainers": s["retainers"],
+                "max_retainer_level": s["max_retainer_level"],
+                "loyalty": s["loyalty"],
+                "retainers": s["retinue_retainers"],
+                "follower_eligible": s["follower_eligible"],
+                "followers": s["retinue_followers"],
+                "plugin_notes": s["plugin_notes"],
+            },
+        }
+
+    def _build_api_party_response(self, params: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        valid_methods = {m["id"] for m in GAME.rules.get("roll_methods", []) if m["id"] != "manual"}
+        raw_method = str(params.get("roll_method") or params.get("method") or "4d6_drop_lowest").strip()
+        if raw_method not in valid_methods:
+            return 400, {
+                "error": f"Invalid roll_method '{raw_method}'.",
+                "valid_roll_methods": sorted(valid_methods),
+            }
+
+        size = clamp_int(params.get("size", params.get("party_size", 5)), 3, 10, 5)
+        min_level = clamp_int(params.get("min_level", 1), 1, 6, 1)
+        max_level = clamp_int(params.get("max_level", 3), 1, 6, 3)
+        include_magic = self._parse_bool(
+            params.get("include_magic_items", params.get("magic_items")), default=True
+        )
+        seed_val = params.get("seed")
+        if seed_val not in (None, ""):
+            try:
+                rng = random.Random(int(seed_val))
+            except (TypeError, ValueError):
+                rng = random.Random(str(seed_val))
+        else:
+            rng = random.Random()
+
+        party = generate_party(
+            GAME,
+            size=size,
+            min_level=min_level,
+            max_level=max_level,
+            method=raw_method,
+            include_magic_items=include_magic,
+            rng=rng,
+        )
+        members_out = []
+        sheets = []
+        for m in party["members"]:
+            s = compute_sheet(m, GAME)
+            sheets.append(s)
+            members_out.append(
+                {
+                    "character": m,
+                    "computed": {
+                        "race": s["race"]["name"],
+                        "class": s["cls"]["name"],
+                        "role": m.get("party_role", ""),
+                        "level": s["level"],
+                        "hp": s["hp"],
+                        "hit_die": s["hd_label"],
+                        "ac": s["ac"],
+                        "ac_vs_large": s["ac_vs_large"],
+                        "melee_attack_bonus": s["melee_ab"],
+                        "ranged_attack_bonus": s["ranged_ab"],
+                        "movement_ft": s["move_ft"],
+                        "ability_scores": s["scores"],
+                        "ability_modifiers": s["mods"],
+                        "saving_throws": s["saves"],
+                        "languages": s["languages"],
+                        "thief_skills": s["thief_skills"],
+                        "turn_undead": s["turn_undead"],
+                        "spell_slots": s["spell_slots"],
+                        "magic_items": s["magic_items"],
+                        "magic_item_chance_pct": s["magic_item_chance_pct"],
+                        "plugin_notes": s["plugin_notes"],
+                    },
+                }
+            )
+        total_hp = sum(s["hp"] for s in sheets)
+        n = len(sheets)
+        return 200, {
+            "system": "Basic Fantasy RPG",
+            "party": {
+                "id": party["id"],
+                "name": party["name"],
+                "size": party["size"],
+                "min_level": party["min_level"],
+                "max_level": party["max_level"],
+                "roll_method": party["roll_method"],
+                "counts": party["counts"],
+                "percentages": party["percentages"],
+                "generated_at": party["generated_at"],
+            },
+            "summary": {
+                "total_hp": total_hp,
+                "average_hp": round(total_hp / n, 1) if n else 0,
+                "average_ac": round(sum(s["ac"] for s in sheets) / n, 1) if n else 0,
+                "total_remaining_gp": round(sum(s["remaining_gp"] for s in sheets), 1),
+                "total_weight_lbs": round(sum(s["total_weight"] for s in sheets), 1),
+                "total_magic_items": sum(len(s["magic_items"]) for s in sheets),
+                "languages": sorted({l for s in sheets for l in s["languages"]}),
+            },
+            "members": members_out,
+        }
+
+    def _build_api_encounter_response(self, params: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        raw_cat = str(params.get("category") or "any").strip().lower()
+        if raw_cat not in CATEGORY_LABELS:
+            return 400, {
+                "error": f"Invalid category '{raw_cat}'.",
+                "valid_categories": list(CATEGORY_LABELS.keys()),
+            }
+        raw_terr = str(params.get("terrain") or "any").strip().lower()
+        if raw_terr not in TERRAIN_LABELS:
+            return 400, {
+                "error": f"Invalid terrain '{raw_terr}'.",
+                "valid_terrains": list(TERRAIN_LABELS.keys()),
+            }
+        raw_scale = str(params.get("scale") or "standard").strip().lower()
+        if raw_scale not in SCALE_LABELS:
+            return 400, {
+                "error": f"Invalid scale '{raw_scale}'.",
+                "valid_scales": list(SCALE_LABELS.keys()),
+            }
+        raw_id = str(params.get("encounter_id") or params.get("type") or "").strip().lower()
+        if raw_id in ("", "random"):
+            forced_id = None
+        elif raw_id not in GAME.encounters:
+            return 400, {
+                "error": f"Unknown encounter_id '{raw_id}'.",
+                "valid_encounters": sorted(GAME.encounters.keys()),
+            }
+        else:
+            forced_id = raw_id
+
+        include_magic = self._parse_bool(
+            params.get("include_magic_items", params.get("magic_items")), default=True
+        )
+        seed_val = params.get("seed")
+        if seed_val not in (None, ""):
+            try:
+                rng = random.Random(int(seed_val))
+            except (TypeError, ValueError):
+                rng = random.Random(str(seed_val))
+        else:
+            rng = random.Random()
+
+        enc = generate_encounter(
+            GAME,
+            encounter_id=forced_id,
+            category=raw_cat,
+            terrain=raw_terr,
+            scale=raw_scale,
+            include_magic_items=include_magic,
+            rng=rng,
+        )
+        return 200, {"system": "Basic Fantasy RPG", "encounter": enc}
+
+    # ── GET Routes ──
+    def do_GET(self) -> None:
+        self._dispatch_with_observability("GET", self._do_GET_inner)
+
+    def _do_GET_inner(self) -> None:
+        path, qs = self._parse_qs()
+
+        if path == "/static/style.css":
+            self._send(CSS, "text/css; charset=utf-8", headers={"Cache-Control": "public, max-age=300"})
+            return
+
+        if path == "/favicon.ico":
+            self._send(b"", "image/x-icon", status=204)
+            return
+
+        if path == "/health":
+            info = STORAGE.info()
+            self._send_json(
+                {
+                    "status": "ok",
+                    "storage_backend": info["backend"],
+                    "saved_characters": info["saved_characters"],
+                    "saved_rosters": info["saved_rosters"],
+                }
+            )
+            return
+
+        if path == "/metrics":
+            payload = METRICS.render_prometheus(game=GAME, storage=STORAGE)
+            self._send(payload, PROMETHEUS_CONTENT_TYPE)
+            return
+
+        # ── JSON REST API ──
+        if path == "/api":
+            self._send_json(
+                {
+                    "name": "Basic Fantasy Folio JSON API",
+                    "version": "1.2",
+                    "endpoints": {
+                        "GET /api/options": "List valid races, classes, roll methods, alignments, magic item profiles, and encounter types.",
+                        "GET|POST /api/character": "Generate a random character (params: level 1-20, roll_method, race_id, class_id, include_magic_items, magic_chance_pct, include_retainers, retainer_count, seed).",
+                        "GET|POST /api/party": "Generate a balanced random party (params: size 3-10, min_level 1-6, max_level 1-6, roll_method, include_magic_items, seed).",
+                        "GET|POST /api/encounter": "Generate a random humanoid encounter (params: encounter_id, category, terrain, scale, include_magic_items, seed).",
+                        "GET|POST /api/rosters": "List persisted saved rosters or persist a new named roster from saved character IDs or member objects.",
+                        "GET /metrics": "Prometheus-compatible metrics exposition endpoint (text/plain; version=0.0.4).",
+                    },
+                    "magic_item_rule": "10% per level above 1 chance per class-appropriate item slot (L1=0%, L2=10%, L3=20%, L4=30%, ... capped at 100%).",
+                    "examples": [
+                        "/api/options",
+                        "/api/character?level=3&class_id=fighter&roll_method=4d6_drop_lowest",
+                        "/api/character?level=10&class_id=fighter&include_retainers=true&seed=42",
+                        "/api/party?size=5&min_level=1&max_level=4",
+                        "/api/encounter?category=humanoid&terrain=hills&scale=standard",
+                        "/api/encounter?encounter_id=merchant_caravan&scale=large&seed=7",
+                    ],
+                }
+            )
+            return
+
+        if path == "/api/options":
+            self._send_json(
+                {
+                    "system": "Basic Fantasy RPG",
+                    "roll_methods": [m for m in GAME.rules.get("roll_methods", []) if m["id"] != "manual"],
+                    "alignments": GAME.rules.get("alignments", ["Lawful", "Neutral", "Chaotic"]),
+                    "races": [
+                        {
+                            "id": rid,
+                            "name": r["name"],
+                            "max_hit_die": r.get("max_hit_die", 8),
+                            "ability_min": r.get("ability_min", {}),
+                            "ability_max": r.get("ability_max", {}),
+                            "allowed_classes": r.get("allowed_classes", []),
+                            "source": r.get("source", ""),
+                        }
+                        for rid, r in GAME.races.items()
+                    ],
+                    "classes": [
+                        {
+                            "id": cid,
+                            "name": c["name"],
+                            "role": c.get("role", ""),
+                            "hit_die": c.get("hit_die", 6),
+                            "hp_after_9": c.get("hp_after_9", 2),
+                            "prime_requisites": c.get("prime_requisites", []),
+                            "ability_min": c.get("ability_min", {}),
+                            "spellcaster": c.get("spellcaster"),
+                            "turn_undead": bool(c.get("turn_undead")),
+                            "source": c.get("source", ""),
+                        }
+                        for cid, c in GAME.classes.items()
+                    ],
+                    "encounters": [
+                        {
+                            "id": eid,
+                            "name": enc["name"],
+                            "category": enc.get("category", "human"),
+                            "terrains": enc.get("terrains", []),
+                            "weight": enc.get("weight", 1),
+                            "source": enc.get("source", ""),
+                        }
+                        for eid, enc in sorted(GAME.encounters.items())
+                    ],
+                    "encounter_categories": list(CATEGORY_LABELS.keys()),
+                    "encounter_terrains": list(TERRAIN_LABELS.keys()),
+                    "encounter_scales": list(SCALE_LABELS.keys()),
+                    "magic_item_profiles": GAME.magic_items.get("class_profiles", {}),
+                    "magic_item_chance_per_level_above_1_pct": GAME.magic_items.get("chance_per_level_above_1_pct", 10),
+                    "retinue_rules": GAME.rules.get("retinue_rules", {}),
+                }
+            )
+            return
+
+        if path == "/api/character":
+            params = {k: vals[0] for k, vals in qs.items() if vals}
+            status, payload = self._build_api_character_response(params)
+            if status == 200:
+                METRICS.inc_character_generated("api")
+            self._send_json(payload, status=status)
+            return
+
+        if path == "/api/party":
+            params = {k: vals[0] for k, vals in qs.items() if vals}
+            status, payload = self._build_api_party_response(params)
+            if status == 200:
+                METRICS.inc_party_generated("api")
+            self._send_json(payload, status=status)
+            return
+
+        if path == "/api/encounter":
+            params = {k: vals[0] for k, vals in qs.items() if vals}
+            status, payload = self._build_api_encounter_response(params)
+            if status == 200:
+                METRICS.inc_encounter_generated("api")
+            self._send_json(payload, status=status)
+            return
+
+        if path == "/api/rosters":
+            self._send_json(
+                {
+                    "system": "Basic Fantasy RPG",
+                    "storage": STORAGE.info(),
+                    "rosters": STORAGE.list_rosters(),
+                }
+            )
+            return
+
+        if path.startswith("/assets/"):
+            filename = Path(path.removeprefix("/assets/")).name
+            target = (ASSETS_DIR / filename).resolve()
+            if target.exists() and target.is_file() and target.parent == ASSETS_DIR.resolve():
+                mime, _ = mimetypes.guess_type(target.name)
+                self._send(
+                    target.read_bytes(),
+                    mime or "application/octet-stream",
+                    headers={"Cache-Control": "public, max-age=3600"},
+                )
+                return
+            self._send("Not found", "text/plain; charset=utf-8", status=404)
+            return
+
+        if path == "/export/csv":
+            saved = STORAGE.list_saved_characters()
+            content = export_csv(saved, GAME)
+            METRICS.inc_export("roster", "csv")
+            self._send(
+                content,
+                "text/csv; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="bfrpg_roster.csv"'},
+            )
+            return
+
+        if path in ("/export/json", "/export/text", "/export/html", "/export/pdf"):
+            cid = self._first(qs, "id", "")
+            party_idx_raw = self._first(qs, "party_idx", "")
+            sid = self._first(qs, "sid", "")
+            char = STORAGE.get_saved_character(cid) if cid else None
+            if char is None and party_idx_raw != "" and sid:
+                party = self._get_or_create_party(sid)
+                p_idx = clamp_int(party_idx_raw, -1, 99, -1)
+                members = party.get("members", [])
+                if 0 <= p_idx < len(members):
+                    char = members[p_idx]
+            if char is None:
+                char = STORAGE.get_session(sid) if sid else None
+            if char is None:
+                char = create_default_character(GAME)
+            name = char.get("name") or "character"
+            if path == "/export/pdf":
+                METRICS.inc_export("character", "pdf")
+                self._send(
+                    export_character_pdf(char, GAME),
+                    "application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "pdf")}"'},
+                )
+            elif path == "/export/json":
+                METRICS.inc_export("character", "json")
+                self._send(
+                    export_json(char, GAME),
+                    "application/json; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "json")}"'},
+                )
+            elif path == "/export/text":
+                METRICS.inc_export("character", "text")
+                self._send(
+                    export_text(char, GAME),
+                    "text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "txt")}"'},
+                )
+            else:
+                METRICS.inc_export("character", "html")
+                self._send(
+                    render_sheet_page(char, GAME, "", standalone=True),
+                    "text/html; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "html")}"'},
+                )
+            return
+
+        if path in (
+            "/export/roster/party/html",
+            "/export/roster/party/pdf",
+            "/export/roster/party/json",
+            "/export/roster/party/text",
+            "/export/roster/party/csv",
+        ):
+            sid = self._first(qs, "sid", "")
+            saved_all = STORAGE.list_saved_characters()
+            if self._first(qs, "all", "") == "1":
+                selected = saved_all
+            else:
+                wanted_ids = [cid.strip() for cid in qs.get("id", []) if cid.strip()]
+                saved_map = {str(c.get("id", "")): c for c in saved_all}
+                selected = [saved_map[cid] for cid in wanted_ids if cid in saved_map]
+            if not selected:
+                self._redir_with_notice(
+                    "/roster",
+                    sid,
+                    "Select at least one character from the roster to export a party packet.",
+                    "warn",
+                )
+                return
+            custom_name = self._first(qs, "name", "")[:80].strip()
+            party = build_party_from_members(selected, GAME, name=custom_name)
+            base_name = safe_filename(party.get("name") or f"bfrpg_roster_party_{len(selected)}", "x")[:-2]
+            if path == "/export/roster/party/pdf":
+                METRICS.inc_export("roster_party", "pdf")
+                self._send(
+                    export_party_pdf(party, GAME),
+                    "application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
+                )
+            elif path == "/export/roster/party/json":
+                METRICS.inc_export("roster_party", "json")
+                self._send(
+                    export_party_json(party, GAME),
+                    "application/json; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.json"'},
+                )
+            elif path == "/export/roster/party/text":
+                METRICS.inc_export("roster_party", "text")
+                self._send(
+                    export_party_text(party, GAME),
+                    "text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.txt"'},
+                )
+            elif path == "/export/roster/party/csv":
+                METRICS.inc_export("roster_party", "csv")
+                self._send(
+                    export_csv(party.get("members", []), GAME),
+                    "text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.csv"'},
+                )
+            else:
+                METRICS.inc_export("roster_party", "html")
+                self._send(
+                    render_party_print_html(party, GAME),
+                    "text/html; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.html"'},
+                )
+            return
+
+        if path in (
+            "/export/saved_roster/html",
+            "/export/saved_roster/pdf",
+            "/export/saved_roster/json",
+            "/export/saved_roster/text",
+            "/export/saved_roster/csv",
+        ):
+            sid = self._first(qs, "sid", "")
+            rid = self._first(qs, "rid", "")
+            roster = STORAGE.get_roster(rid) if rid else None
+            if not roster:
+                self._redir_with_notice("/roster", sid, "Saved roster not found.", "warn")
+                return
+            base_name = safe_filename(roster.get("name") or f"bfrpg_saved_roster_{rid}", "x")[:-2]
+            if path == "/export/saved_roster/pdf":
+                METRICS.inc_export("saved_roster", "pdf")
+                self._send(
+                    export_party_pdf(roster, GAME),
+                    "application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
+                )
+            elif path == "/export/saved_roster/json":
+                METRICS.inc_export("saved_roster", "json")
+                self._send(
+                    export_party_json(roster, GAME),
+                    "application/json; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.json"'},
+                )
+            elif path == "/export/saved_roster/text":
+                METRICS.inc_export("saved_roster", "text")
+                self._send(
+                    export_party_text(roster, GAME),
+                    "text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.txt"'},
+                )
+            elif path == "/export/saved_roster/csv":
+                METRICS.inc_export("saved_roster", "csv")
+                self._send(
+                    export_csv(roster.get("members", []), GAME),
+                    "text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.csv"'},
+                )
+            else:
+                METRICS.inc_export("saved_roster", "html")
+                self._send(
+                    render_party_print_html(roster, GAME),
+                    "text/html; charset=utf-8",
+                )
+            return
+
+        if path in ("/export/party/json", "/export/party/text", "/export/party/csv", "/export/party/html", "/export/party/pdf"):
+            sid, _, _ = self._get_or_create_session(qs)
+            party = self._get_or_create_party(sid)
+            if self._first(qs, "filter_selected", "") == "1":
+                members = party.get("members", [])
+                picked_indices = []
+                for raw_i in qs.get("member_idx", []):
+                    i_val = clamp_int(raw_i, -1, len(members) - 1, -1)
+                    if 0 <= i_val < len(members) and i_val not in picked_indices:
+                        picked_indices.append(i_val)
+                if not picked_indices:
+                    self._redir_with_notice("/party", sid, "Select at least one party member to export (or click Select All).", "warn", "#manifest")
+                    return
+                selected_members = [members[i_val] for i_val in picked_indices]
+                if len(selected_members) < len(members):
+                    party = build_party_from_members(selected_members, GAME, name=f"{party.get('name', 'Party')} (Selected)")
+            base_name = safe_filename(f"bfrpg_party_{party.get('size', 5)}", "x")[:-2]
+            if path == "/export/party/pdf":
+                METRICS.inc_export("party", "pdf")
+                self._send(
+                    export_party_pdf(party, GAME),
+                    "application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
+                )
+            elif path == "/export/party/json":
+                METRICS.inc_export("party", "json")
+                self._send(
+                    export_party_json(party, GAME),
+                    "application/json; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.json"'},
+                )
+            elif path == "/export/party/text":
+                METRICS.inc_export("party", "text")
+                self._send(
+                    export_party_text(party, GAME),
+                    "text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.txt"'},
+                )
+            elif path == "/export/party/csv":
+                METRICS.inc_export("party", "csv")
+                self._send(
+                    export_csv(party.get("members", []), GAME),
+                    "text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.csv"'},
+                )
+            else:
+                METRICS.inc_export("party", "html")
+                self._send(
+                    render_party_print_html(party, GAME),
+                    "text/html; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.html"'},
+                )
+            return
+
+        if path == "/":
+            sid, char, _ = self._get_or_create_session(qs)
+            notice = self._extract_notice(qs)
+            self._send(render_generator_page(char, GAME, sid, notice))
+            return
+
+        if path == "/party":
+            sid, _, _ = self._get_or_create_session(qs)
+            party = self._get_or_create_party(sid)
+            notice = self._extract_notice(qs)
+            select_mode = self._first(qs, "select", "all")
+            self._send(render_party_page(party, GAME, sid, notice, select_mode=select_mode))
+            return
+
+        if path in ("/export/encounter/html", "/export/encounter/json", "/export/encounter/text"):
+            sid, _, _ = self._get_or_create_session(qs)
+            enc = self._get_or_create_encounter(sid)
+            base_name = safe_filename(enc.get("title") or enc.get("type_name") or "encounter", "x")[:-2]
+            if path == "/export/encounter/json":
+                METRICS.inc_export("encounter", "json")
+                self._send(
+                    export_encounter_json(enc),
+                    "application/json; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.json"'},
+                )
+            elif path == "/export/encounter/text":
+                METRICS.inc_export("encounter", "text")
+                self._send(
+                    export_encounter_text(enc),
+                    "text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.txt"'},
+                )
+            else:
+                METRICS.inc_export("encounter", "html")
+                self._send(
+                    render_encounter_print_html(enc),
+                    "text/html; charset=utf-8",
+                )
+            return
+
+        if path == "/encounters":
+            sid, _, _ = self._get_or_create_session(qs)
+            enc = self._get_or_create_encounter(sid)
+            notice = self._extract_notice(qs)
+            self._send(render_encounters_page(enc, GAME, sid, notice))
+            return
+
+        if path == "/sheet":
+            cid = self._first(qs, "id", "")
+            party_idx_raw = self._first(qs, "party_idx", "")
+            sid, draft_char, _ = self._get_or_create_session(qs)
+            char = None
+            export_query = f"sid={urllib.parse.quote(sid)}"
+            if cid:
+                char = STORAGE.get_saved_character(cid)
+                if char is not None:
+                    export_query = f"id={urllib.parse.quote(cid)}"
+            elif party_idx_raw != "":
+                party = self._get_or_create_party(sid)
+                p_idx = clamp_int(party_idx_raw, -1, 99, -1)
+                members = party.get("members", [])
+                if 0 <= p_idx < len(members):
+                    char = members[p_idx]
+                    export_query = f"party_idx={p_idx}&sid={urllib.parse.quote(sid)}"
+            if char is None:
+                char = draft_char
+            notice = self._extract_notice(qs)
+            self._send(render_sheet_page(char, GAME, sid, standalone=False, notice=notice, export_query=export_query))
+            return
+
+        if path == "/roster":
+            sid, _, _ = self._get_or_create_session(qs)
+            notice = self._extract_notice(qs)
+            select_all = self._first(qs, "select", "") == "all"
+            self._send(
+                render_roster_page(
+                    STORAGE.list_saved_characters(),
+                    GAME,
+                    sid,
+                    notice,
+                    rosters=STORAGE.list_rosters(),
+                    storage_backend=STORAGE.backend,
+                    select_all=select_all,
+                )
+            )
+            return
+
+        if path == "/extensions":
+            sid, _, _ = self._get_or_create_session(qs)
+            notice = self._extract_notice(qs)
+            self._send(render_extensions_page(GAME, sid, notice))
+            return
+
+        self._send("Page not found", "text/plain; charset=utf-8", status=404)
+
+    # ── POST Action Routes (PRG pattern) & JSON API POST ──
+    def do_POST(self) -> None:
+        self._dispatch_with_observability("POST", self._do_POST_inner)
+
+    def _do_POST_inner(self) -> None:
+        path, _ = self._parse_qs()
+
+        if path in ("/api/character", "/api/party", "/api/encounter", "/api/rosters"):
+            body, err = self._read_json_body()
+            if err is not None:
+                self._send_json({"error": err}, status=400)
+                return
+            if path == "/api/rosters":
+                payload_in = body or {}
+                roster_name = str(payload_in.get("name") or "").strip()[:80]
+                members_in = payload_in.get("members")
+                if isinstance(members_in, list) and members_in:
+                    members: list[dict[str, Any]] = []
+                    for item in members_in:
+                        if not isinstance(item, dict):
+                            continue
+                        char_obj = (
+                            dict(item["character"])
+                            if isinstance(item.get("character"), dict) and "ability_scores" not in item
+                            else dict(item)
+                        )
+                        if not isinstance(char_obj.get("ability_scores"), dict) or not char_obj.get("race_id") or not char_obj.get("class_id"):
+                            self._send_json(
+                                {"error": "Each member must contain ability_scores, race_id, and class_id (or wrap a character object)."},
+                                status=400,
+                            )
+                            return
+                        members.append(char_obj)
+                else:
+                    char_ids = [str(cid).strip() for cid in (payload_in.get("character_ids") or []) if str(cid).strip()]
+                    if char_ids:
+                        members = [c for cid in char_ids if (c := STORAGE.get_saved_character(cid)) is not None]
+                    else:
+                        members = STORAGE.list_saved_characters()
+                if not members:
+                    self._send_json({"error": "Provide at least one character or character_id to persist a roster."}, status=400)
+                    return
+                for m in members:
+                    STORAGE.save_character(m)
+                roster_bundle = build_party_from_members(members, GAME, name=roster_name)
+                rid = STORAGE.save_roster(roster_bundle)
+                saved_roster = STORAGE.get_roster(rid) or roster_bundle
+                self._send_json({"system": "Basic Fantasy RPG", "roster": saved_roster}, status=201)
+                return
+            if path == "/api/character":
+                status, payload = self._build_api_character_response(body or {})
+                if status == 200:
+                    METRICS.inc_character_generated("api")
+            elif path == "/api/party":
+                status, payload = self._build_api_party_response(body or {})
+                if status == 200:
+                    METRICS.inc_party_generated("api")
+            else:
+                status, payload = self._build_api_encounter_response(body or {})
+                if status == 200:
+                    METRICS.inc_encounter_generated("api")
+            self._send_json(payload, status=status)
+            return
+
+        form = self._read_form()
+        sid = self._first(form, "sid", "")
+        if not sid or STORAGE.get_session(sid) is None:
+            sid = STORAGE.new_sid()
+            char = create_default_character(GAME)
+            STORAGE.save_session(sid, char)
+            METRICS.inc_character_generated("default_session")
+        else:
+            char = STORAGE.get_session(sid) or create_default_character(GAME)
+
+        rng = random.Random()
+
+        if path in ("/action/new", "/action/randomize_character"):
+            cur_method = self._first(form, "roll_method", char.get("roll_method", "4d6_drop_lowest"))
+            cur_level = clamp_int(self._first(form, "level", str(char.get("level", 1))), 1, 20, 1)
+            include_ret = self._first(form, "include_retainers", "") == "1"
+            char = create_random_character(
+                GAME, rng, method=cur_method, level=cur_level, include_retainers=include_ret
+            )
+            STORAGE.save_session(sid, char)
+            METRICS.inc_character_generated("web")
+            race_name = GAME.races[char["race_id"]]["name"]
+            cls_name = GAME.classes[char["class_id"]]["name"]
+            extra_notes = []
+            if include_ret:
+                if char.get("retainers"):
+                    extra_notes.append(f"{len(char['retainers'])} retainer(s)")
+                if char.get("followers"):
+                    extra_notes.append(f"{char['followers'].get('total_count', 0)} stronghold followers")
+                if not extra_notes and char.get("level", 1) < 2:
+                    extra_notes.append("retainers unlock at Lvl 2+")
+            retinue_suffix = f" · {', '.join(extra_notes)}" if extra_notes else ""
+            target = "/sheet" if self._first(form, "from") == "sheet" else "/"
+            self._redir_with_notice(
+                target,
+                sid,
+                f"Randomised: {char['name']} · Level {char['level']} {race_name} {cls_name} ({char['hp']} HP, {char['starting_gold']} gp{retinue_suffix}).",
+                "ok",
+            )
+            return
+
+        if path == "/action/roll_abilities":
+            method = self._first(form, "roll_method", "4d6_drop_lowest")
+            valid_ids = {m["id"] for m in GAME.rules.get("roll_methods", [])}
+            if method not in valid_ids:
+                method = "3d6_order"
+            scores, breakdowns = roll_ability_set(method, rng)
+            char["roll_method"] = method
+            if self._first(form, "auto_assign") == "1":
+                cls_data = GAME.classes.get(char.get("class_id", "fighter"), {})
+                scores = auto_assign_for_class(scores, cls_data)
+                breakdowns = {
+                    k: {"dice": [], "dropped_index": None, "bonus": 0, "total": scores[k], "formula": "Auto-assigned"}
+                    for k in ABILITY_KEYS
+                }
+            char["ability_scores"] = scores
+            char["roll_history"] = breakdowns
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, "Rolled new ability scores.", "ok", "#abilities")
+            return
+
+        if path == "/action/update_abilities":
+            scores = dict(char.get("ability_scores", {}))
+            for k in ABILITY_KEYS:
+                scores[k] = clamp_int(self._first(form, f"ab_{k}", str(scores.get(k, 10))), 3, 18, 10)
+            char["ability_scores"] = scores
+            char["roll_history"] = {
+                k: {"dice": [], "dropped_index": None, "bonus": 0, "total": scores[k], "formula": "Assigned"}
+                for k in ABILITY_KEYS
+            }
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, "Saved ability score assignments.", "ok", "#abilities")
+            return
+
+        if path == "/action/auto_assign_class":
+            cls_data = GAME.classes.get(char.get("class_id", "fighter"), {})
+            scores = auto_assign_for_class(char.get("ability_scores", {}), cls_data)
+            char["ability_scores"] = scores
+            char["roll_history"] = {
+                k: {"dice": [], "dropped_index": None, "bonus": 0, "total": scores[k], "formula": f"Auto for {cls_data.get('name', 'class')}"}
+                for k in ABILITY_KEYS
+            }
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, f"Assigned highest scores for {cls_data.get('name', 'class')}.", "ok", "#abilities")
+            return
+
+        if path == "/action/swap_abilities":
+            a = self._first(form, "swap_a", "STR")
+            b = self._first(form, "swap_b", "DEX")
+            if a in ABILITY_KEYS and b in ABILITY_KEYS and a != b:
+                scores = char["ability_scores"]
+                scores[a], scores[b] = scores[b], scores[a]
+                rh = char.get("roll_history") or {}
+                if a in rh or b in rh:
+                    rh[a], rh[b] = rh.get(b, {}), rh.get(a, {})
+                    char["roll_history"] = rh
+                STORAGE.save_session(sid, char)
+                self._redir_with_notice("/", sid, f"Swapped {a} and {b}.", "ok", "#abilities")
+                return
+            self._redir_with_notice("/", sid, "Select two different abilities to swap.", "info", "#abilities")
+            return
+
+        if path == "/action/update_race_class":
+            rid = self._first(form, "race_id", char.get("race_id", "human"))
+            cid = self._first(form, "class_id", char.get("class_id", "fighter"))
+            if rid in GAME.races:
+                char["race_id"] = rid
+            if cid in GAME.classes:
+                char["class_id"] = cid
+            race = GAME.races[char["race_id"]]
+            cls_data = GAME.classes[char["class_id"]]
+            # Re-roll HP for new HD if switching race/class
+            hd = effective_hit_die(race, cls_data)
+            hp_after_9 = int(cls_data.get("hp_after_9", 2))
+            con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
+            hp, rolls = roll_hit_points(
+                int(char.get("level", 1)),
+                hd,
+                con_mod,
+                bool(char.get("max_hp_first")),
+                hp_after_9=hp_after_9,
+                rng=rng,
+            )
+            char["hp"] = hp
+            char["hp_rolls"] = rolls
+            char["hp_override"] = None
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, f"Updated to {race['name']} {cls_data['name']} (HP re-rolled on d{hd}).", "ok", "#race-class")
+            return
+
+        if path == "/action/update_identity":
+            char["name"] = self._first(form, "name", "")[:80].strip()
+            char["player"] = self._first(form, "player", "")[:80].strip()
+            char["alignment"] = self._first(form, "alignment", "Lawful")[:40].strip()
+            char["deity"] = self._first(form, "deity", "")[:80].strip()
+            char["age"] = self._first(form, "age", "")[:30].strip()
+            char["height"] = self._first(form, "height", "")[:30].strip()
+            char["weight"] = self._first(form, "weight", "")[:30].strip()
+            char["notes"] = self._first(form, "notes", "")[:2000]
+            char["xp"] = clamp_int(self._first(form, "xp", "0"), 0, 9_999_999, 0)
+            old_lvl = int(char.get("level", 1))
+            new_lvl = clamp_int(self._first(form, "level", "1"), 1, 20, 1)
+            char["level"] = new_lvl
+            char["max_hp_first"] = self._first(form, "max_hp_first") == "1"
+            char["starting_gold"] = clamp_int(self._first(form, "starting_gold", "0"), 0, 999_999, 0)
+            hp_ov = self._first(form, "hp_override", "").strip()
+            char["hp_override"] = clamp_int(hp_ov, 1, 999, 1) if hp_ov else None
+            if new_lvl != old_lvl:
+                race = GAME.races[char["race_id"]]
+                cls_data = GAME.classes[char["class_id"]]
+                hd = effective_hit_die(race, cls_data)
+                hp_after_9 = int(cls_data.get("hp_after_9", 2))
+                con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
+                hd_levels = min(new_lvl, 9)
+                rolls = list(char.get("hp_rolls") or [])
+                while len(rolls) < hd_levels:
+                    rolls.append(hd if (len(rolls) == 0 and char["max_hp_first"]) else rng.randint(1, hd))
+                char["hp_rolls"] = rolls[:hd_levels]
+                char["hp"] = calculate_hp(new_lvl, hd, con_mod, char["hp_rolls"], hp_after_9=hp_after_9)
+            cls_data_cur = GAME.classes.get(char.get("class_id", "fighter"), {})
+            elig_cur = retinue_eligibility(new_lvl, char["ability_scores"]["CHA"], cls_data_cur, GAME)
+            if not elig_cur["retainer_eligible"]:
+                char["retainers"] = []
+            elif isinstance(char.get("retainers"), list):
+                char["retainers"] = char["retainers"][: elig_cur["max_retainers"]]
+            if not elig_cur["follower_eligible"]:
+                char["followers"] = None
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, "Character details updated.", "ok", "#identity")
+            return
+
+        if path == "/action/random_name":
+            # Preserve any unsaved identity fields if submitted via formaction from Section 3
+            if "player" in form:
+                char["player"] = self._first(form, "player", "")[:80].strip()
+            if "alignment" in form:
+                char["alignment"] = self._first(form, "alignment", char.get("alignment", "Lawful"))[:40].strip()
+            if "deity" in form:
+                char["deity"] = self._first(form, "deity", "")[:80].strip()
+            if "age" in form:
+                char["age"] = self._first(form, "age", "")[:30].strip()
+            if "height" in form:
+                char["height"] = self._first(form, "height", "")[:30].strip()
+            if "weight" in form:
+                char["weight"] = self._first(form, "weight", "")[:30].strip()
+            if "notes" in form:
+                char["notes"] = self._first(form, "notes", "")[:2000]
+            if "starting_gold" in form:
+                char["starting_gold"] = clamp_int(self._first(form, "starting_gold", "0"), 0, 999_999, 0)
+            if "xp" in form:
+                char["xp"] = clamp_int(self._first(form, "xp", "0"), 0, 9_999_999, 0)
+            if "level" in form:
+                char["level"] = clamp_int(self._first(form, "level", str(char.get("level", 1))), 1, 20, 1)
+            rid = char.get("race_id", "human")
+            char["name"] = generate_random_name(
+                rid, GAME, rng, current_name=char.get("name", ""), include_surname=True
+            )
+            STORAGE.save_session(sid, char)
+            origin = self._first(form, "from", "")
+            if origin == "sheet":
+                self._redir_with_notice("/sheet", sid, f"Renamed to {char['name']}.", "ok")
+            elif origin in ("masthead", "preview"):
+                self._redir_with_notice("/", sid, f"Renamed to {char['name']}.", "ok")
+            else:
+                self._redir_with_notice("/", sid, f"Renamed to {char['name']}.", "ok", "#identity")
+            return
+
+        if path == "/action/roll_hp":
+            race = GAME.races[char["race_id"]]
+            cls_data = GAME.classes[char["class_id"]]
+            hd = effective_hit_die(race, cls_data)
+            hp_after_9 = int(cls_data.get("hp_after_9", 2))
+            con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
+            lvl = int(char.get("level", 1))
+            hp, rolls = roll_hit_points(lvl, hd, con_mod, bool(char.get("max_hp_first")), hp_after_9=hp_after_9, rng=rng)
+            char["hp"] = hp
+            char["hp_rolls"] = rolls
+            char["hp_override"] = None
+            STORAGE.save_session(sid, char)
+            flat = max(0, lvl - 9) * hp_after_9
+            hd_str = f"{len(rolls)}d{hd}+{flat}" if flat else f"{len(rolls)}d{hd}"
+            self._redir_with_notice("/", sid, f"Rolled {hp} HP ({hd_str}).", "ok", "#identity")
+            return
+
+        if path == "/action/roll_gold":
+            gold, dice = roll_starting_gold(GAME, rng)
+            char["starting_gold"] = gold
+            char["gold_dice"] = dice
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, f"Rolled {gold} starting gold pieces.", "ok", "#identity")
+            return
+
+        if path == "/action/roll_background":
+            for roller in GAME.registry.background_rollers:
+                try:
+                    char.setdefault("plugin_data", {})[roller["plugin_id"]] = roller["fn"](rng)
+                except Exception:
+                    pass
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, "Rolled a new background origin and keepsake.", "ok", "#identity")
+            return
+
+        if path == "/action/starter_pack":
+            _, msg = apply_starter_pack(char, GAME)
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, msg, "ok", "#equipment")
+            return
+
+        if path == "/action/clear_gear":
+            char["armor_id"] = "none"
+            char["shield_id"] = "none"
+            char["weapons"] = []
+            char["gear"] = []
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, "Cleared equipped armor, weapons, and gear.", "info", "#equipment")
+            return
+
+        if path == "/action/update_armor":
+            aid = self._first(form, "armor_id", "none")
+            shid = self._first(form, "shield_id", "none")
+            if aid in GAME.armor_map():
+                char["armor_id"] = aid
+            if shid in GAME.shield_map():
+                char["shield_id"] = shid
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, "Updated armor and shield.", "ok", "#equipment")
+            return
+
+        if path == "/action/add_weapon":
+            wid = self._first(form, "weapon_id", "")
+            if wid in GAME.weapon_map():
+                char.setdefault("weapons", []).append(wid)
+                STORAGE.save_session(sid, char)
+                self._redir_with_notice("/", sid, f"Added {GAME.weapon_map()[wid]['name']}.", "ok", "#equipment")
+                return
+            self._redir_with_notice("/", sid, "Unknown weapon.", "warn", "#equipment")
+            return
+
+        if path == "/action/remove_weapon":
+            idx = clamp_int(self._first(form, "index", "-1"), -1, 999, -1)
+            weapons = list(char.get("weapons", []))
+            if 0 <= idx < len(weapons):
+                removed = weapons.pop(idx)
+                char["weapons"] = weapons
+                STORAGE.save_session(sid, char)
+                name = GAME.weapon_map().get(removed, {}).get("name", removed)
+                self._redir_with_notice("/", sid, f"Removed {name}.", "info", "#equipment")
+                return
+            self._redir_with_notice("/", sid, "Item not found.", "info", "#equipment")
+            return
+
+        if path == "/action/add_gear":
+            gid = self._first(form, "gear_id", "")
+            if gid in GAME.gear_map():
+                char.setdefault("gear", []).append(gid)
+                STORAGE.save_session(sid, char)
+                self._redir_with_notice("/", sid, f"Added {GAME.gear_map()[gid]['name']}.", "ok", "#equipment")
+                return
+            self._redir_with_notice("/", sid, "Unknown gear item.", "warn", "#equipment")
+            return
+
+        if path == "/action/remove_gear":
+            idx = clamp_int(self._first(form, "index", "-1"), -1, 999, -1)
+            gear = list(char.get("gear", []))
+            if 0 <= idx < len(gear):
+                removed = gear.pop(idx)
+                char["gear"] = gear
+                STORAGE.save_session(sid, char)
+                name = GAME.gear_map().get(removed, {}).get("name", removed)
+                self._redir_with_notice("/", sid, f"Removed {name}.", "info", "#equipment")
+                return
+            self._redir_with_notice("/", sid, "Item not found.", "info", "#equipment")
+            return
+
+        if path == "/action/update_spells":
+            char["spells_known"] = form.get("spells_known", [])[:60]
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, "Updated known spells.", "ok", "#equipment")
+            return
+
+        if path == "/action/roll_magic_items":
+            race = GAME.races[char["race_id"]]
+            cls_data = GAME.classes[char["class_id"]]
+            lvl = int(char.get("level", 1))
+            items, summary = roll_magic_items(race, cls_data, lvl, GAME, rng=rng)
+            char["magic_items"] = items
+            char["magic_item_roll"] = summary
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice(
+                "/",
+                sid,
+                f"Rolled magic items ({summary['chance_pct']}%/slot at Level {lvl}): {len(items)} item(s) awarded.",
+                "ok",
+                "#equipment",
+            )
+            return
+
+        if path == "/action/update_languages":
+            int_mod = ability_mod(char["ability_scores"]["INT"], GAME)
+            slots = max(0, int_mod)
+            selected = form.get("bonus_languages", [])[:slots]
+            char["bonus_languages"] = selected
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, f"Saved {len(selected)} bonus language(s) (INT allows {slots}).", "ok", "#equipment")
+            return
+
+        if path == "/action/roll_retainers":
+            raw_cnt = self._first(form, "count", "auto").strip().lower()
+            cnt = None if raw_cnt in ("", "auto") else clamp_int(raw_cnt, 1, 7, 1)
+            retainers, msg = generate_character_retainers(char, GAME, count=cnt, rng=rng)
+            char["retainers"] = retainers
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, msg, "ok" if retainers else "warn", "#retinue")
+            return
+
+        if path == "/action/roll_followers":
+            followers, msg = generate_character_followers(char, GAME, rng=rng)
+            if followers is not None:
+                char["followers"] = followers
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, msg, "ok" if followers is not None else "warn", "#retinue")
+            return
+
+        if path == "/action/remove_retainer":
+            idx = clamp_int(self._first(form, "index", "-1"), -1, 99, -1)
+            rets = list(char.get("retainers") or [])
+            if 0 <= idx < len(rets):
+                removed = rets.pop(idx)
+                char["retainers"] = rets
+                STORAGE.save_session(sid, char)
+                self._redir_with_notice("/", sid, f"Dismissed retainer {removed.get('name', '')}.", "info", "#retinue")
+                return
+            self._redir_with_notice("/", sid, "Retainer not found.", "warn", "#retinue")
+            return
+
+        if path == "/action/clear_retinue":
+            char["retainers"] = []
+            char["followers"] = None
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/", sid, "Cleared hired retainers and stronghold followers.", "info", "#retinue")
+            return
+
+        if path == "/action/save":
+            STORAGE.save_character(char)
+            STORAGE.save_session(sid, char)
+            self._redir_with_notice("/roster", sid, f"Saved '{char.get('name') or 'Character'}' to your roster.", "ok")
+            return
+
+        if path == "/action/load_saved":
+            cid = self._first(form, "char_id", "")
+            saved_char = STORAGE.get_saved_character(cid)
+            if saved_char:
+                STORAGE.save_session(sid, saved_char)
+                self._redir_with_notice("/", sid, f"Loaded '{saved_char.get('name') or 'Character'}' into the editor.", "ok")
+                return
+            self._redir_with_notice("/roster", sid, "Character not found.", "warn")
+            return
+
+        if path == "/action/delete_saved":
+            cid = self._first(form, "char_id", "")
+            if STORAGE.delete_saved_character(cid):
+                self._redir_with_notice("/roster", sid, "Deleted saved character.", "info")
+                return
+            self._redir_with_notice("/roster", sid, "Character not found.", "warn")
+            return
+
+        if path == "/action/save_roster":
+            saved_all = STORAGE.list_saved_characters()
+            wanted_ids = [cid.strip() for cid in form.get("id", []) if cid.strip()]
+            if wanted_ids:
+                saved_map = {str(c.get("id", "")): c for c in saved_all}
+                selected = [saved_map[cid] for cid in wanted_ids if cid in saved_map]
+            else:
+                selected = saved_all
+            if not selected:
+                self._redir_with_notice("/roster", sid, "Save or select at least one character before saving a roster.", "warn")
+                return
+            custom_name = self._first(form, "name", "")[:80].strip()
+            roster_bundle = build_party_from_members(selected, GAME, name=custom_name)
+            rid = STORAGE.save_roster(roster_bundle)
+            self._redir_with_notice(
+                "/roster",
+                sid,
+                f"Persisted roster '{roster_bundle['name']}' ({len(selected)} member(s), id {rid}).",
+                "ok",
+            )
+            return
+
+        if path == "/action/load_roster":
+            rid = self._first(form, "roster_id", "") or self._first(form, "rid", "")
+            roster = STORAGE.get_roster(rid)
+            if roster:
+                STORAGE.save_party(sid, roster)
+                self._redir_with_notice("/party", sid, f"Loaded persisted roster '{roster.get('name') or rid}' into Party view.", "ok")
+                return
+            self._redir_with_notice("/roster", sid, "Saved roster not found.", "warn")
+            return
+
+        if path == "/action/delete_roster":
+            rid = self._first(form, "roster_id", "") or self._first(form, "rid", "")
+            if STORAGE.delete_roster(rid):
+                self._redir_with_notice("/roster", sid, "Deleted saved roster.", "info")
+                return
+            self._redir_with_notice("/roster", sid, "Saved roster not found.", "warn")
+            return
+
+        # ── Party Generator actions ──
+        if path == "/action/generate_party":
+            size = clamp_int(self._first(form, "party_size", "5"), 3, 10, 5)
+            min_lvl = clamp_int(self._first(form, "min_level", "1"), 1, 6, 1)
+            max_lvl = clamp_int(self._first(form, "max_level", "3"), 1, 6, 3)
+            method = self._first(form, "roll_method", "4d6_drop_lowest")
+            party = generate_party(GAME, size=size, min_level=min_lvl, max_level=max_lvl, method=method, rng=rng)
+            STORAGE.save_party(sid, party)
+            METRICS.inc_party_generated("web")
+            c = party["counts"]
+            self._redir_with_notice(
+                "/party",
+                sid,
+                f"Generated {party['size']} adventurers ({c['fighter']} fighters, {c['spellcaster']} spellcasters, {c['specialist']} specialists).",
+                "ok",
+            )
+            return
+
+        if path == "/action/save_party":
+            party = self._get_or_create_party(sid)
+            members = party.get("members", [])
+            if self._first(form, "filter_selected", "") == "1":
+                picked_indices = []
+                for raw_i in form.get("member_idx", []):
+                    i_val = clamp_int(raw_i, -1, len(members) - 1, -1)
+                    if 0 <= i_val < len(members) and i_val not in picked_indices:
+                        picked_indices.append(i_val)
+                if not picked_indices:
+                    self._redir_with_notice("/party", sid, "Select at least one party member to save (or click Select All).", "warn", "#manifest")
+                    return
+                to_save = [members[i_val] for i_val in picked_indices]
+            else:
+                to_save = members
+            saved_count = 0
+            for member in to_save:
+                STORAGE.save_character(dict(member))
+                saved_count += 1
+            self._redir_with_notice("/roster", sid, f"Saved {saved_count} party member(s) to your roster.", "ok")
+            return
+
+        if path == "/action/load_party_member":
+            party = self._get_or_create_party(sid)
+            idx = clamp_int(self._first(form, "index", "-1"), -1, 99, -1)
+            members = party.get("members", [])
+            if 0 <= idx < len(members):
+                STORAGE.save_session(sid, dict(members[idx]))
+                self._redir_with_notice("/", sid, f"Loaded '{members[idx].get('name') or 'Member'}' into the editor.", "ok")
+                return
+            self._redir_with_notice("/party", sid, "Party member not found.", "warn")
+            return
+
+        # ── Encounter Generator actions ──
+        if path == "/action/generate_encounter":
+            category = self._first(form, "category", "any")
+            terrain = self._first(form, "terrain", "any")
+            scale = self._first(form, "scale", "standard")
+            enc_id_raw = self._first(form, "encounter_id", "random").strip().lower()
+            forced_id = None if enc_id_raw in ("", "random") else enc_id_raw
+            enc = generate_encounter(
+                GAME,
+                encounter_id=forced_id,
+                category=category,
+                terrain=terrain,
+                scale=scale,
+                include_magic_items=True,
+                rng=rng,
+            )
+            STORAGE.save_encounter(sid, enc)
+            METRICS.inc_encounter_generated("web")
+            rx = enc["reaction"]
+            self._redir_with_notice(
+                "/encounters",
+                sid,
+                f"Rolled: {enc['title']} ({enc['total_individuals']} individuals · Reaction {rx['total']} {rx['label']}).",
+                "ok",
+            )
+            return
+
+        # ── Data & Plugins actions ──
+        if path == "/action/reload_data":
+            GAME.reload()
+            METRICS.inc_plugin_reload()
+            self._redir_with_notice("/extensions", sid, f"Reloaded {len(GAME.races)} races, {len(GAME.classes)} classes, {len(GAME.encounters)} encounters, and {len(GAME.plugins_meta)} plugins.", "ok")
+            return
+
+        if path == "/action/toggle_plugin":
+            pid = self._first(form, "plugin_id", "").strip()
+            with PLUGIN_CONFIG_LOCK:
+                enabled = read_enabled_plugins(GAME.plugins_config)
+                if pid in enabled:
+                    enabled.remove(pid)
+                    msg = f"Disabled plugin '{pid}'."
+                else:
+                    enabled.add(pid)
+                    msg = f"Enabled plugin '{pid}'."
+                write_enabled_plugins(GAME.plugins_config, enabled)
+                GAME.reload()
+                METRICS.inc_plugin_reload()
+            self._redir_with_notice("/extensions", sid, msg, "ok")
+            return
+
+        if path == "/action/add_race":
+            ok, msg = GAME.save_custom_race(self._first(form, "race_json", ""))
+            self._redir_with_notice("/extensions", sid, msg, "ok" if ok else "warn")
+            return
+
+        if path == "/action/add_class":
+            ok, msg = GAME.save_custom_class(self._first(form, "class_json", ""))
+            self._redir_with_notice("/extensions", sid, msg, "ok" if ok else "warn")
+            return
+
+        if path == "/action/add_encounter":
+            ok, msg = GAME.save_custom_encounter(self._first(form, "encounter_json", ""))
+            self._redir_with_notice("/extensions", sid, msg, "ok" if ok else "warn")
+            return
+
+        if path == "/action/delete_race":
+            rid = self._first(form, "race_id", "")
+            ok, msg = GAME.delete_custom_race(rid)
+            self._redir_with_notice("/extensions", sid, msg, "info" if ok else "warn")
+            return
+
+        if path == "/action/delete_class":
+            cid = self._first(form, "class_id", "")
+            ok, msg = GAME.delete_custom_class(cid)
+            self._redir_with_notice("/extensions", sid, msg, "info" if ok else "warn")
+            return
+
+        if path == "/action/delete_encounter":
+            eid = self._first(form, "encounter_id", "")
+            ok, msg = GAME.delete_custom_encounter(eid)
+            self._redir_with_notice("/extensions", sid, msg, "info" if ok else "warn")
+            return
+
+        self._redirect(f"/?sid={urllib.parse.quote(sid)}")
+
+
+def main() -> None:
+    global GAME, STORAGE, METRICS
+    parser = argparse.ArgumentParser(description="Basic Fantasy Folio — Native Python Web Server")
+    parser.add_argument("--host", default=os.environ.get("BFRPG_HOST") or os.environ.get("HOST", "0.0.0.0"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("BFRPG_PORT") or os.environ.get("PORT", "3000")))
+    parser.add_argument("--workers", type=int, default=MAX_WORKERS)
+    parser.add_argument("--data-dir", default=str(DATA_DIR))
+    parser.add_argument("--storage-dir", default=str(STORAGE_DIR))
+    parser.add_argument("--storage-backend", choices=("json", "sqlite"), default=STORAGE.backend)
+    args = parser.parse_args()
+
+    cli_data = Path(args.data_dir)
+    cli_storage = Path(args.storage_dir)
+    if cli_data.resolve() != DATA_DIR.resolve() or cli_storage.resolve() != STORAGE_DIR.resolve():
+        GAME = GameData(ROOT_DIR, data_dir=cli_data, storage_dir=cli_storage)
+    if cli_storage.resolve() != STORAGE.storage_dir.resolve() or args.storage_backend != STORAGE.backend:
+        STORAGE = Storage(cli_storage, backend=args.storage_backend)
+    workers = max(4, min(256, int(args.workers)))
+    METRICS.max_workers = workers
+
+    httpd = PooledThreadingHTTPServer((args.host, args.port), FolioHandler, max_workers=workers)
+    log_event(
+        LOGGER,
+        "server_start",
+        host=args.host,
+        port=args.port,
+        workers=workers,
+        listen_backlog=httpd.request_queue_size,
+        storage_backend=STORAGE.backend,
+        storage_dir=str(STORAGE.storage_dir),
+        data_dir=str(GAME.data_dir),
+        log_format=os.environ.get("LOG_FORMAT", "json"),
+        races=len(GAME.races),
+        classes=len(GAME.classes),
+        encounters=len(GAME.encounters),
+        plugins_enabled=sum(1 for p in GAME.plugins_meta if p.get("enabled")),
+    )
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        log_event(LOGGER, "server_shutdown", host=args.host, port=args.port)
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()

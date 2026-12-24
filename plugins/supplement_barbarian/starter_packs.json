@@ -1,0 +1,21 @@
+{
+  "barbarian": {
+    "label": "Barbarian Pack",
+    "armor": "leather",
+    "shield": "shield",
+    "weapons": [
+      "battle_axe",
+      "hand_axe",
+      "javelin"
+    ],
+    "gear": [
+      "backpack",
+      "rope_50",
+      "rations_dry",
+      "torches_6",
+      "waterskin",
+      "flint_steel",
+      "bedroll"
+    ]
+  }
+}

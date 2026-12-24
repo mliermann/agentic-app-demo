@@ -1,0 +1,155 @@
+{
+  "id": "73d3c089a5",
+  "name": "Caelum Moonbrook",
+  "player": "",
+  "alignment": "Lawful",
+  "deity": "",
+  "age": "216",
+  "height": "4'11\"",
+  "weight": "111 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "WIS": 14,
+    "CON": 12,
+    "DEX": 12,
+    "STR": 11,
+    "INT": 9,
+    "CHA": 9
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 9,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 9,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "elf",
+  "class_id": "cleric",
+  "hp_rolls": [
+    4
+  ],
+  "hp_override": null,
+  "hp": 4,
+  "starting_gold": 110,
+  "gold_dice": [
+    4,
+    4,
+    3
+  ],
+  "armor_id": "chain_mail",
+  "shield_id": "shield",
+  "weapons": [
+    "mace",
+    "sling"
+  ],
+  "gear": [
+    "backpack",
+    "holy_symbol_wood",
+    "rations_dry",
+    "torches_6",
+    "waterskin",
+    "flint_steel",
+    "rope_50"
+  ],
+  "spells_known": [],
+  "bonus_languages": [],
+  "magic_items": [],
+  "magic_item_roll": {
+    "profile": "spellcaster_divine",
+    "chance_pct": 0,
+    "slots": [
+      {
+        "category": "weapon",
+        "label": "Magic Weapon",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "armor",
+        "label": "Magic Armor or Shield",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "scroll",
+        "label": "1-2 Scrolls",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "potion",
+        "label": "1-2 Potions",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "misc",
+        "label": "Miscellaneous Item",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      }
+    ],
+    "total_items": 0
+  },
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "River ferryman displaced when the old bridge was rebuilt",
+      "keepsake": "Stained letter addressed to a name you do not recognize",
+      "quirk": "Checks tavern rafters before ordering a meal"
+    }
+  },
+  "updated_at": "2026-12-24T01:34:09.574355+00:00"
+}

@@ -1,0 +1,14 @@
+{
+  "barbarian": 12,
+  "fighter": 10,
+  "ranger": 10,
+  "cleric": 8,
+  "druid": 8,
+  "thief": 6,
+  "assassin": 6,
+  "bard": 6,
+  "magic_user": 4,
+  "mage": 4,
+  "illusionist": 4,
+  "necromancer": 4
+}

@@ -1,0 +1,21 @@
+{
+  "druid": {
+    "label": "Druid Pack",
+    "armor": "leather",
+    "shield": "shield",
+    "weapons": [
+      "quarterstaff",
+      "sling",
+      "dagger"
+    ],
+    "gear": [
+      "backpack",
+      "sling_bullets_20",
+      "rations_dry",
+      "torches_6",
+      "waterskin",
+      "flint_steel",
+      "rope_50"
+    ]
+  }
+}

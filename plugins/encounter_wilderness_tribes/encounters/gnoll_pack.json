@@ -1,0 +1,68 @@
+{
+  "id": "gnoll_pack",
+  "name": "Gnoll Pack",
+  "category": "humanoid",
+  "weight": 9,
+  "terrains": ["clear", "hills", "desert", "borderlands", "dungeon"],
+  "summary": "Hyena-headed marauders who roam open wastes and hills seeking slaves, carrion, and easy plunder.",
+  "alignment_weights": {"Lawful": 0, "Neutral": 15, "Chaotic": 85},
+  "reaction_mod": -2,
+  "scale_tiers": {
+    "small": {"group_dice": "1d6", "label": "Hunting Pack"},
+    "standard": {"group_dice": "1d10+2", "label": "Raiding Pack"},
+    "large": {"group_dice": "3d6+4", "label": "Hyena War-Pack"}
+  },
+  "base_units": [
+    {
+      "role": "Gnoll Warrior",
+      "count_expr": "remaining",
+      "ac": 14,
+      "ac_desc": 5,
+      "hd": "2",
+      "hp_avg": 9,
+      "attack": "+2 (Battle Axe 1d8 or Spear 1d6)",
+      "move": "30' (10')",
+      "morale": 8,
+      "save_as": "F2",
+      "xp": 75,
+      "equipment": "Piecemeal scale/hide, iron-rimmed shield, polearm or axe"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Gnoll Pack-Leader",
+      "min_group_size": 1,
+      "ac": 15,
+      "ac_desc": 4,
+      "hd": "3",
+      "hp_avg": 14,
+      "attack": "+3 (Halberd 1d10+1)",
+      "move": "30' (10')",
+      "morale": 9,
+      "xp": 145,
+      "equipment": "Chain hauberk, trophy belt, rusted chains",
+      "role_note": "Cackles commands and trades captives rather than fighting to the death."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "1d2 hyenas prowling at the flanks on leather leashes"
+  ],
+  "activities": [
+    "Gnawing sun-bleached bones beside a rocky dry wash.",
+    "Tracking a wounded stag—or a straggling mule—across the scrubland.",
+    "Quarreling fiercely over a heap of stolen harness leather."
+  ],
+  "motives": [
+    "Taking ransomable captives to sell to a distant slave market.",
+    "Claiming the kill of a weaker predator or bandit gang.",
+    "Avoiding hard labor by bullying smaller humanoids."
+  ],
+  "hooks": [
+    "Wears iron manacles marked with the brand of a ruined desert trading post.",
+    "Fearless when outnumbering foes, yet breaks quickly once the pack-leader falls."
+  ],
+  "treasure_notes": [
+    "Pouches contain 2d8 sp, 1d6 gp, and bone dice; leader holds a silver arm-ring (40 gp)."
+  ],
+  "source": "Plugin: Wilderness Humanoid Tribes (B/X AC 5 [14], HD 2, ML 8)"
+}

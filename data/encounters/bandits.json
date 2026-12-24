@@ -1,0 +1,80 @@
+{
+  "id": "bandits",
+  "name": "Bandits & Brigands",
+  "category": "human",
+  "weight": 11,
+  "terrains": ["road", "clear", "forest", "hills", "borderlands"],
+  "summary": "Outlaws lurking behind hedgerows, fallen trunks, or ruined walls to ambush or extort travelers.",
+  "alignment_weights": {"Lawful": 5, "Neutral": 35, "Chaotic": 60},
+  "reaction_mod": -2,
+  "scale_tiers": {
+    "small": {"group_dice": "1d4+2", "label": "Cutpurse Ambush"},
+    "standard": {"group_dice": "2d6+4", "label": "Brigand Gang"},
+    "large": {"group_dice": "4d6+8", "label": "Outlaw Band"}
+  },
+  "base_units": [
+    {
+      "role": "Brigand / Cutthroat",
+      "count_expr": "remaining",
+      "ac": 13,
+      "ac_desc": 6,
+      "hd": "1",
+      "hp_avg": 4,
+      "attack": "+1 (Short Sword 1d6, Club 1d4, or Spear 1d6)",
+      "move": "30' (10')",
+      "morale": 7,
+      "save_as": "F1",
+      "xp": 25,
+      "equipment": "Leather armor, shield, short sword or spear, hood, mask"
+    },
+    {
+      "role": "Bushwhacker (Bow)",
+      "count_expr": "35%",
+      "ac": 12,
+      "ac_desc": 7,
+      "hd": "1-1",
+      "hp_avg": 3,
+      "attack": "+0 (Shortbow 1d6 or Dagger 1d4)",
+      "move": "30' (10')",
+      "morale": 6,
+      "save_as": "T1",
+      "xp": 13,
+      "equipment": "Leather armor, shortbow, 15 arrows, whistle"
+    }
+  ],
+  "leaders": [
+    {
+      "title": "Bandit Chief",
+      "class_id": "thief",
+      "min_group_size": 1,
+      "level_range": [2, 4],
+      "count_dice": "1",
+      "morale": 8,
+      "role_note": "Demands a 'road toll' first; negotiates or retreats quickly if losing."
+    }
+  ],
+  "mounts_and_vehicles": [
+    "2 stolen riding horses tethered behind the ridge"
+  ],
+  "activities": [
+    "Felling a sapling across the lane to force wagons to halt.",
+    "Posing as stranded pilgrims until the party closes within bowshot.",
+    "Dividing loot from a raided peddler's pack behind a stone wall.",
+    "Watching from a brushy overlook with arrows nocked."
+  ],
+  "motives": [
+    "Collecting an easy toll without losing too many men.",
+    "Holding out until the baron's bounty on their heads cools off.",
+    "Stealing horses, weapons, or boots rather than killing needlessly."
+  ],
+  "hooks": [
+    "Knows the hidden forest path to an old smuggler's cave or ruined keep.",
+    "A prisoner bound to a tree offers a reward from their wealthy family in town.",
+    "Fled from an even worse monster lair in the nearby hills."
+  ],
+  "treasure_notes": [
+    "Individual purses hold 2d6 sp and 1d4 gp; chief keeps a strongbox stash of 2d6×10 gp.",
+    "Stolen silver candlestick (30 gp), two fine wool cloaks, and a forged safe-conduct pass."
+  ],
+  "source": "Core: B/X & BFRPG SRD"
+}

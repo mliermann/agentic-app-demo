@@ -1,0 +1,276 @@
+"""Unit tests for Basic Fantasy RPG core rules, B/X race-as-class, and derived sheet math."""
+
+from __future__ import annotations
+
+import random
+import unittest
+from pathlib import Path
+
+from bfrpg.data_loader import GameData
+from bfrpg.rules import (
+    ABILITY_KEYS,
+    ability_charisma_details,
+    ability_mod,
+    apply_starter_pack,
+    auto_assign_for_class,
+    calculate_hp,
+    check_equipment_restrictions,
+    compute_sheet,
+    create_random_character,
+    effective_hit_die,
+    fmt_mod,
+    generate_random_name,
+    get_spell_slots,
+    roll_ability_set,
+    roll_hit_points,
+    roll_single_ability,
+    roll_starting_gold,
+    validate_race_class,
+)
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+class TestAbilityAndDiceRules(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.game = GameData(ROOT_DIR)
+
+    def test_ability_mod_bounds_and_brackets(self) -> None:
+        self.assertEqual(ability_mod(1, self.game), -3)
+        self.assertEqual(ability_mod(3, self.game), -3)
+        self.assertEqual(ability_mod(10, self.game), 0)
+        self.assertEqual(ability_mod(13, self.game), 1)
+        self.assertEqual(ability_mod(16, self.game), 2)
+        self.assertEqual(ability_mod(18, self.game), 3)
+        self.assertEqual(ability_mod(25, self.game), 3)
+
+    def test_charisma_details(self) -> None:
+        retainers_low, loyalty_low = ability_charisma_details(3, self.game)
+        retainers_high, loyalty_high = ability_charisma_details(18, self.game)
+        self.assertLess(retainers_low, retainers_high)
+        self.assertLess(loyalty_low, loyalty_high)
+
+    def test_fmt_mod(self) -> None:
+        self.assertEqual(fmt_mod(2), "+2")
+        self.assertEqual(fmt_mod(0), "0")
+        self.assertEqual(fmt_mod(-1), "-1")
+
+    def test_roll_single_ability_methods(self) -> None:
+        rng = random.Random(42)
+
+        r4 = roll_single_ability("4d6_drop_lowest", rng)
+        self.assertEqual(len(r4["dice"]), 4)
+        self.assertEqual(r4["dropped_index"], r4["dice"].index(min(r4["dice"])))
+        self.assertEqual(r4["total"], sum(r4["dice"]) - min(r4["dice"]))
+
+        rr = roll_single_ability("3d6_reroll_1s", rng)
+        self.assertEqual(len(rr["dice"]), 3)
+        self.assertTrue(all(2 <= d <= 6 for d in rr["dice"]))
+        self.assertEqual(rr["total"], sum(rr["dice"]))
+
+        r2 = roll_single_ability("2d6_plus_6", rng)
+        self.assertEqual(len(r2["dice"]), 2)
+        self.assertEqual(r2["bonus"], 6)
+        self.assertEqual(r2["total"], sum(r2["dice"]) + 6)
+        self.assertTrue(8 <= r2["total"] <= 18)
+
+        r3 = roll_single_ability("3d6_in_order", rng)
+        self.assertEqual(len(r3["dice"]), 3)
+        self.assertTrue(3 <= r3["total"] <= 18)
+
+    def test_roll_ability_set_standard_array(self) -> None:
+        scores, breakdowns = roll_ability_set("standard_array", random.Random(1))
+        self.assertEqual(sorted(scores.values(), reverse=True), [15, 14, 13, 12, 10, 8])
+        self.assertEqual(set(breakdowns.keys()), set(ABILITY_KEYS))
+
+    def test_auto_assign_prioritizes_prime_requisites(self) -> None:
+        raw = {"STR": 8, "INT": 10, "WIS": 12, "DEX": 11, "CON": 14, "CHA": 17}
+        mu_scores = auto_assign_for_class(raw, self.game.classes["magic_user"])
+        self.assertEqual(mu_scores["INT"], 17)
+        fighter_scores = auto_assign_for_class(raw, self.game.classes["fighter"])
+        self.assertEqual(fighter_scores["STR"], 17)
+
+
+class TestHitPointsSpellsAndSheets(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.game = GameData(ROOT_DIR)
+
+    def test_effective_hit_die_respects_race_cap_and_override_flag(self) -> None:
+        human = self.game.races["human"]
+        elf = self.game.races["elf"]
+        capped_cls = {"hit_die": 10}
+        uncapped_cls = {"hit_die": 12, "ignore_race_hd_cap": True}
+
+        self.assertEqual(effective_hit_die(human, capped_cls), 8)
+        self.assertEqual(effective_hit_die(elf, capped_cls), 6)
+        self.assertEqual(effective_hit_die(human, uncapped_cls), 12)
+        self.assertEqual(effective_hit_die(elf, uncapped_cls), 12)
+
+    def test_roll_hit_points_post_level_9_flat_no_con(self) -> None:
+        total, rolls = roll_hit_points(
+            level=12, hd=8, con_mod=3, max_first=True, hp_after_9=2, rng=random.Random(7)
+        )
+        self.assertEqual(len(rolls), 9)
+        self.assertEqual(rolls[0], 8)
+        expected = sum(max(1, r + 3) for r in rolls) + 3 * 2
+        self.assertEqual(total, expected)
+        self.assertEqual(calculate_hp(12, 8, 3, rolls, hp_after_9=2), expected)
+
+    def test_roll_hit_points_negative_con_floor_one_per_die(self) -> None:
+        self.assertEqual(calculate_hp(3, 4, -3, [1, 2, 1], hp_after_9=1), 3)
+
+    def test_get_spell_slots_caps_at_highest_defined_level(self) -> None:
+        elf_bx = self.game.classes["elf_bx"]
+        slots_l10 = get_spell_slots(elf_bx, 10)
+        slots_l15 = get_spell_slots(elf_bx, 15)
+        self.assertEqual(slots_l10, {"1": 3, "2": 3, "3": 3, "4": 3, "5": 2})
+        self.assertEqual(slots_l15, slots_l10)
+
+    def test_bx_race_as_class_caps_and_non_double_counted_saves(self) -> None:
+        dwarf_char = create_random_character(
+            self.game, rng=random.Random(5), level=15, forced_race_id="dwarf", allowed_class_ids=["dwarf_bx"]
+        )
+        self.assertEqual(dwarf_char["level"], 12)
+        ds = compute_sheet(dwarf_char, self.game)
+        self.assertEqual(ds["hd_label"], "9d8+9")
+        death_save = next(sv for sv in ds["saves"] if sv["key"] == "death_ray_poison")
+        self.assertEqual(death_save["bonus"], 0)
+
+        dwarf_l1 = dict(dwarf_char, level=1)
+        ds1 = compute_sheet(dwarf_l1, self.game)
+        death_l1 = next(sv for sv in ds1["saves"] if sv["key"] == "death_ray_poison")
+        self.assertEqual(death_l1["base"], 8)
+        self.assertEqual(death_l1["target"], 8)
+        self.assertEqual(death_l1["bonus"], 0)
+
+        elf_char = create_random_character(
+            self.game, rng=random.Random(5), level=14, forced_race_id="elf", allowed_class_ids=["elf_bx"]
+        )
+        self.assertEqual(elf_char["level"], 10)
+        es = compute_sheet(elf_char, self.game)
+        self.assertEqual(es["hd_label"], "9d6+2")
+        self.assertIn("5", es["spell_slots"])
+
+        half_char = create_random_character(
+            self.game, rng=random.Random(5), level=15, forced_race_id="halfling", allowed_class_ids=["halfling_bx"]
+        )
+        self.assertEqual(half_char["level"], 8)
+        hs = compute_sheet(half_char, self.game)
+        self.assertEqual(hs["hd_label"], "8d6")
+        self.assertEqual(hs["flat_hp_bonus"], 0)
+        h_death = next(sv for sv in hs["saves"] if sv["key"] == "death_ray_poison")
+        self.assertEqual(h_death["bonus"], 0)
+
+    def test_validate_race_class_and_equipment_restrictions(self) -> None:
+        dwarf = self.game.races["dwarf"]
+        elf_bx = self.game.classes["elf_bx"]
+        cleric = self.game.classes["cleric"]
+        bad = validate_race_class({"ability_scores": {k: 12 for k in ABILITY_KEYS}}, dwarf, elf_bx)
+        self.assertFalse(bad["valid"])
+        self.assertTrue(any("cannot select" in msg for msg in bad["issues"]))
+
+        low_wis = validate_race_class(
+            {"ability_scores": {"STR": 10, "INT": 10, "WIS": 6, "DEX": 10, "CON": 10, "CHA": 10}},
+            self.game.races["human"],
+            cleric,
+        )
+        self.assertFalse(low_wis["valid"])
+
+        warnings = check_equipment_restrictions(
+            {"armor_id": "plate_mail", "shield_id": "shield", "weapons": ["longsword"]},
+            dwarf,
+            self.game.classes["magic_user"],
+            self.game,
+        )
+        self.assertGreaterEqual(len(warnings), 2)
+
+    def test_apply_starter_pack_adapts_small_race_and_budget(self) -> None:
+        char = {
+            "race_id": "halfling",
+            "class_id": "fighter",
+            "starting_gold": 35,
+            "armor_id": "none",
+            "shield_id": "none",
+            "weapons": [],
+            "gear": [],
+        }
+        ok, msg = apply_starter_pack(char, self.game)
+        self.assertTrue(ok)
+        self.assertIn("gp spent", msg)
+        w_map = self.game.weapon_map()
+        for wid in char["weapons"]:
+            self.assertFalse(w_map[wid].get("large", False), f"Small race received large weapon {wid}")
+
+    def test_roll_starting_gold_and_random_name(self) -> None:
+        gold, dice = roll_starting_gold(self.game, random.Random(11))
+        self.assertEqual(len(dice), 3)
+        self.assertEqual(gold, sum(dice) * int(self.game.rules.get("starting_gold", {}).get("multiplier", 10)))
+
+        name1 = generate_random_name("elf", self.game, random.Random(1))
+        name2 = generate_random_name("elf", self.game, random.Random(1), current_name=name1)
+        self.assertTrue(name1)
+        self.assertNotEqual(name1, name2)
+
+    def test_create_random_character_is_deterministic_with_seed(self) -> None:
+        c1 = create_random_character(self.game, rng=random.Random(123), method="4d6_drop_lowest", level=3)
+        c2 = create_random_character(self.game, rng=random.Random(123), method="4d6_drop_lowest", level=3)
+        self.assertEqual(c1["name"], c2["name"])
+        self.assertEqual(c1["race_id"], c2["race_id"])
+        self.assertEqual(c1["class_id"], c2["class_id"])
+        self.assertEqual(c1["ability_scores"], c2["ability_scores"])
+        self.assertEqual(c1["hp"], c2["hp"])
+        self.assertEqual(c1["magic_items"], c2["magic_items"])
+
+    def test_retainers_and_stronghold_followers_eligibility_and_generation(self) -> None:
+        # Level 1 cannot hire retainers or attract followers even if include_retainers=True
+        c_lvl1 = create_random_character(
+            self.game, rng=random.Random(9), level=1, allowed_class_ids=["fighter"], forced_race_id="human", include_retainers=True
+        )
+        s1 = compute_sheet(c_lvl1, self.game)
+        self.assertFalse(s1["retainer_eligible"])
+        self.assertFalse(s1["follower_eligible"])
+        self.assertEqual(c_lvl1["retainers"], [])
+        self.assertIsNone(c_lvl1["followers"])
+
+        # Level 4 can hire retainers (capped by CHA max and max level <= 2), but not followers (< 9)
+        c_lvl4 = create_random_character(
+            self.game, rng=random.Random(14), level=4, allowed_class_ids=["fighter"], forced_race_id="human", include_retainers=True
+        )
+        s4 = compute_sheet(c_lvl4, self.game)
+        self.assertTrue(s4["retainer_eligible"])
+        self.assertFalse(s4["follower_eligible"])
+        self.assertGreaterEqual(len(c_lvl4["retainers"]), 1)
+        self.assertLessEqual(len(c_lvl4["retainers"]), s4["retainers"])
+        self.assertTrue(all(1 <= r["level"] <= 2 for r in c_lvl4["retainers"]))
+        self.assertIsNone(c_lvl4["followers"])
+
+        # Halfling B/X caps at Level 8, so not eligible for Level 9+ stronghold followers
+        h_lvl10 = create_random_character(
+            self.game, rng=random.Random(14), level=10, allowed_class_ids=["halfling_bx"], forced_race_id="halfling", include_retainers=True
+        )
+        sh = compute_sheet(h_lvl10, self.game)
+        self.assertEqual(sh["level"], 8)
+        self.assertTrue(sh["retainer_eligible"])
+        self.assertFalse(sh["follower_eligible"])
+        self.assertIsNone(h_lvl10["followers"])
+
+        # Level 10 Fighter gets both retainers (<= L5) and 3d6 Stronghold Followers
+        f_lvl10 = create_random_character(
+            self.game, rng=random.Random(21), level=10, allowed_class_ids=["fighter"], forced_race_id="human", include_retainers=True, retainer_count=3
+        )
+        s10 = compute_sheet(f_lvl10, self.game)
+        self.assertTrue(s10["retainer_eligible"])
+        self.assertTrue(s10["follower_eligible"])
+        self.assertEqual(len(f_lvl10["retainers"]), min(3, s10["retainers"]))
+        self.assertTrue(all(1 <= r["level"] <= 5 for r in f_lvl10["retainers"]))
+        fol = f_lvl10["followers"]
+        self.assertIsNotNone(fol)
+        self.assertEqual(fol["formula"], "3d6")
+        self.assertEqual(fol["total_count"], sum(fol["dice"]))
+        self.assertEqual(1 + sum(u["count"] for u in fol["units"]), fol["total_count"])
+
+
+if __name__ == "__main__":
+    unittest.main()
