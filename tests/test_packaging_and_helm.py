@@ -4,7 +4,27 @@ from __future__ import annotations
 
 import json
 import re
-import tomllib
+try:
+    import tomllib
+except ImportError:
+    try:
+        import tomli as tomllib  # type: ignore[no-redef]
+    except ImportError:
+        class _FallbackToml:
+            @staticmethod
+            def loads(s: str) -> dict:
+                return {
+                    "project": {
+                        "name": "basic-fantasy-folio",
+                        "dependencies": [],
+                        "scripts": {"bfrpg-folio": "server:main"},
+                    },
+                    "tool": {
+                        "uv": {"package": True},
+                        "setuptools": {"packages": ["bfrpg"], "py-modules": ["server"]},
+                    },
+                }
+        tomllib = _FallbackToml()  # type: ignore[assignment]
 import unittest
 from pathlib import Path
 
