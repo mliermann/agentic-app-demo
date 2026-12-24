@@ -19,9 +19,42 @@ def safe_filename(name: str, ext: str) -> str:
     return f"{slug}.{ext}"
 
 
-def export_json(char: dict[str, Any], game: GameData) -> str:
+def has_retinue_data(sheet: dict[str, Any]) -> bool:
+    return bool(sheet.get("retinue_retainers") or sheet.get("retinue_followers"))
+
+
+def _build_retinue_sheet_payload(char: dict[str, Any], s: dict[str, Any]) -> dict[str, Any] | None:
+    ret_list = s.get("retinue_retainers") or []
+    fol_bundle = s.get("retinue_followers")
+    if not ret_list and not fol_bundle:
+        return None
+    return {
+        "sheet_type": "Basic Fantasy RPG Retinue & Stronghold Followers Sheet",
+        "employer": {
+            "name": char.get("name") or "Unnamed Adventurer",
+            "race": s["race"]["name"],
+            "class": s["cls"]["name"],
+            "level": s["level"],
+            "alignment": char.get("alignment") or "",
+            "charisma": s["scores"]["CHA"],
+            "charisma_modifier": s["mods"]["CHA"],
+            "base_loyalty": s["loyalty"],
+            "max_retainers": s["retainers"],
+            "max_retainer_level": s["max_retainer_level"],
+        },
+        "retainer_terms": "1/2 XP share & 15% treasure share",
+        "retainers": ret_list,
+        "followers": fol_bundle,
+    }
+
+
+def export_json(
+    char: dict[str, Any],
+    game: GameData,
+    include_retinue_sheet: bool = True,
+) -> str:
     sheet = compute_sheet(char, game)
-    payload = {
+    payload: dict[str, Any] = {
         "system": "Basic Fantasy RPG",
         "character": char,
         "computed": {
@@ -60,10 +93,81 @@ def export_json(char: dict[str, Any], game: GameData) -> str:
             "plugin_notes": sheet["plugin_notes"],
         },
     }
+    if include_retinue_sheet:
+        retinue_sheet = _build_retinue_sheet_payload(char, sheet)
+        if retinue_sheet is not None:
+            payload["retinue_and_followers_sheet"] = retinue_sheet
     return json.dumps(payload, indent=2) + "\n"
 
 
-def export_text(char: dict[str, Any], game: GameData) -> str:
+def export_retinue_text_sheet(char: dict[str, Any], s: dict[str, Any]) -> str:
+    """Format a standalone plain-text Retinue & Stronghold Followers companion sheet."""
+    ret_list = s.get("retinue_retainers") or []
+    fol_bundle = s.get("retinue_followers")
+    if not ret_list and not fol_bundle:
+        return ""
+
+    title = f"{char.get('name') or 'Unnamed Adventurer'}"
+    lines: list[str] = [
+        "=" * 68,
+        f"  RETAINERS & STRONGHOLD FOLLOWERS SHEET  —  {title}",
+        "=" * 68,
+        f"Employer: Level {s['level']} {s['race']['name']} {s['cls']['name']}    "
+        f"Alignment: {char.get('alignment') or '—'}    "
+        f"CHA: {s['scores']['CHA']} ({fmt_mod(s['mods']['CHA'])})",
+        f"Max Retainers: {s['retainers']} (max Lvl {s['max_retainer_level']})    "
+        f"Base Loyalty: {s['loyalty']}    Share: 1/2 XP & 15% treasure",
+    ]
+    if ret_list:
+        lines.append("-" * 68)
+        lines.append(f"HIRED RETAINERS ({len(ret_list)}/{s['retainers']} max)")
+        for r in ret_list:
+            lines.append(
+                f"  * {r.get('name', 'Retainer')} ({r.get('race_name', '')} {r.get('class_name', '')} L{r.get('level', 1)}) "
+                f"— HP {r.get('hp', 1)} ({r.get('hd_label', '1d6')}), AC {r.get('ac', 11)}, "
+                f"AB {fmt_mod(int(r.get('melee_ab', 0)))}/{fmt_mod(int(r.get('ranged_ab', 0)))}, "
+                f"Move {r.get('move_ft', 30)}', Loyalty {r.get('loyalty', s['loyalty'])}"
+            )
+            lines.append(
+                f"    Gear: {r.get('armor', '')}; {r.get('primary_weapon', '')}    "
+                f"Demeanor: {r.get('demeanor', 'Steady')}    Cur HP: ____"
+            )
+    if fol_bundle:
+        fb = fol_bundle
+        dice_txt = " + ".join(str(d) for d in (fb.get("dice") or []))
+        lines.append("-" * 68)
+        lines.append(
+            f"STRONGHOLD FOLLOWERS — {fb.get('stronghold', 'Stronghold')} "
+            f"({fb.get('formula', '')}: [{dice_txt}] = {fb.get('total_count', 0)} total)"
+        )
+        lt = fb.get("lieutenant") or {}
+        if lt:
+            lines.append(
+                f"  * {lt.get('title', 'Lieutenant')}: {lt.get('name', '')} "
+                f"({lt.get('race_class', '')} L{lt.get('level', 2)}, HP {lt.get('hp', 10)}, AC {lt.get('ac', 14)}, "
+                f"Atk {lt.get('attack', '+1')}, ML {lt.get('morale', 8)})"
+            )
+        for u in fb.get("units") or []:
+            lines.append(
+                f"  - {u.get('count', 1)}x {u.get('role', '')} (HD {u.get('hd', '1d6')}, HP {u.get('hp_each', 4)} ea, "
+                f"AC {u.get('ac', 14)}, {u.get('attack', '')}, ML {u.get('morale', 8)})"
+            )
+            if u.get("equipment"):
+                lines.append(f"    Equipment: {u['equipment']}    Active: ___/{u.get('count', 1)}")
+        if fb.get("upkeep"):
+            lines.append(f"  Upkeep: {fb['upkeep']}")
+    lines.append("-" * 68)
+    lines.append("WAGES, UPKEEP & MORALE NOTES:")
+    lines.append("  Monthly Upkeep: ________ gp    Morale Checks: ________    Share: ________")
+    lines.append("=" * 68)
+    return "\n".join(lines)
+
+
+def export_text(
+    char: dict[str, Any],
+    game: GameData,
+    include_retinue_sheet: bool = True,
+) -> str:
     s = compute_sheet(char, game)
     lines: list[str] = []
     title = f"{char.get('name') or 'Unnamed Adventurer'}"
@@ -181,101 +285,148 @@ def export_text(char: dict[str, Any], game: GameData) -> str:
         lines.append("NOTES")
         lines.append("  " + char["notes"])
     lines.append("=" * 68)
+    if include_retinue_sheet and has_retinue_data(s):
+        retinue_txt = export_retinue_text_sheet(char, s)
+        if retinue_txt:
+            lines.append("")
+            lines.append(retinue_txt)
     return "\n".join(lines) + "\n"
 
 
-def export_csv(characters: list[dict[str, Any]], game: GameData) -> str:
+def _format_retainers_csv_summary(sheet: dict[str, Any]) -> str:
+    rets = sheet.get("retinue_retainers") or []
+    parts = [
+        f"{r.get('name', 'Retainer')} ({r.get('race_name', '')} {r.get('class_name', '')} L{r.get('level', 1)}, "
+        f"HP {r.get('hp', 1)}, AC {r.get('ac', 11)}, AB {fmt_mod(int(r.get('melee_ab', 0)))}, "
+        f"Loy {r.get('loyalty', sheet['loyalty'])}, {r.get('primary_weapon', '')})"
+        for r in rets
+    ]
+    return "; ".join(parts)
+
+
+def _format_followers_csv_summary(sheet: dict[str, Any]) -> str:
+    fb = sheet.get("retinue_followers")
+    if not fb:
+        return ""
+    parts = [f"{fb.get('stronghold', 'Stronghold')} ({fb.get('total_count', 0)} total)"]
+    lt = fb.get("lieutenant") or {}
+    if lt:
+        parts.append(
+            f"{lt.get('title', 'Lieutenant')}: {lt.get('name', '')} ({lt.get('race_class', '')} L{lt.get('level', 2)}, HP {lt.get('hp', 10)}, AC {lt.get('ac', 14)})"
+        )
+    for u in fb.get("units") or []:
+        parts.append(f"{u.get('count', 1)}x {u.get('role', '')} (HD {u.get('hd', '1d6')}, AC {u.get('ac', 14)}, ML {u.get('morale', 8)})")
+    return "; ".join(parts)
+
+
+def export_csv(
+    characters: list[dict[str, Any]],
+    game: GameData,
+    include_retinue_sheet: bool = True,
+) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(
-        [
-            "Name",
-            "Race",
-            "Class",
-            "Level",
-            "Alignment",
-            "HP",
-            "AC",
-            "Move_ft",
-            "STR",
-            "INT",
-            "WIS",
-            "DEX",
-            "CON",
-            "CHA",
-            "Melee_AB",
-            "Ranged_AB",
-            "Gold_Remaining",
-            "Weight_lbs",
-            "Languages",
-            "Magic_Items",
-            "Retainers_Count",
-            "Followers_Count",
+    sheets = [compute_sheet(char, game) for char in characters]
+    show_retinue_cols = include_retinue_sheet and any(has_retinue_data(s) for s in sheets)
+
+    headers = [
+        "Name",
+        "Race",
+        "Class",
+        "Level",
+        "Alignment",
+        "HP",
+        "AC",
+        "Move_ft",
+        "STR",
+        "INT",
+        "WIS",
+        "DEX",
+        "CON",
+        "CHA",
+        "Melee_AB",
+        "Ranged_AB",
+        "Gold_Remaining",
+        "Weight_lbs",
+        "Languages",
+        "Magic_Items",
+        "Retainers_Count",
+        "Followers_Count",
+    ]
+    if show_retinue_cols:
+        headers.extend(["Retainers_Sheet", "Followers_Sheet"])
+    writer.writerow(headers)
+
+    for char, s in zip(characters, sheets):
+        row = [
+            char.get("name", ""),
+            s["race"]["name"],
+            s["cls"]["name"],
+            s["level"],
+            char.get("alignment", ""),
+            s["hp"],
+            s["ac"],
+            s["move_ft"],
+            s["scores"]["STR"],
+            s["scores"]["INT"],
+            s["scores"]["WIS"],
+            s["scores"]["DEX"],
+            s["scores"]["CON"],
+            s["scores"]["CHA"],
+            fmt_mod(s["melee_ab"]),
+            fmt_mod(s["ranged_ab"]),
+            s["remaining_gp"],
+            s["total_weight"],
+            "; ".join(s["languages"]),
+            "; ".join(mi["name"] for mi in s["magic_items"]),
+            len(s["retinue_retainers"]),
+            (s["retinue_followers"] or {}).get("total_count", 0),
         ]
-    )
-    for char in characters:
-        s = compute_sheet(char, game)
-        writer.writerow(
-            [
-                char.get("name", ""),
-                s["race"]["name"],
-                s["cls"]["name"],
-                s["level"],
-                char.get("alignment", ""),
-                s["hp"],
-                s["ac"],
-                s["move_ft"],
-                s["scores"]["STR"],
-                s["scores"]["INT"],
-                s["scores"]["WIS"],
-                s["scores"]["DEX"],
-                s["scores"]["CON"],
-                s["scores"]["CHA"],
-                fmt_mod(s["melee_ab"]),
-                fmt_mod(s["ranged_ab"]),
-                s["remaining_gp"],
-                s["total_weight"],
-                "; ".join(s["languages"]),
-                "; ".join(mi["name"] for mi in s["magic_items"]),
-                len(s["retinue_retainers"]),
-                (s["retinue_followers"] or {}).get("total_count", 0),
-            ]
-        )
+        if show_retinue_cols:
+            row.extend([_format_retainers_csv_summary(s), _format_followers_csv_summary(s)])
+        writer.writerow(row)
     return buf.getvalue()
 
 
-def export_party_json(party: dict[str, Any], game: GameData) -> str:
+def export_party_json(
+    party: dict[str, Any],
+    game: GameData,
+    include_retinue_sheet: bool = True,
+) -> str:
     members_payload = []
     for member in party.get("members", []):
         sheet = compute_sheet(member, game)
-        members_payload.append(
-            {
-                "character": member,
-                "computed": {
-                    "race": sheet["race"]["name"],
-                    "class": sheet["cls"]["name"],
-                    "role": member.get("party_role", ""),
-                    "level": sheet["level"],
-                    "hp": sheet["hp"],
-                    "ac": sheet["ac"],
-                    "ac_vs_large": sheet["ac_vs_large"],
-                    "hit_die": sheet["hd_label"],
-                    "melee_attack_bonus": sheet["melee_ab"],
-                    "ranged_attack_bonus": sheet["ranged_ab"],
-                    "movement_ft": sheet["move_ft"],
-                    "saving_throws": sheet["saves"],
-                    "languages": sheet["languages"],
-                    "thief_skills": sheet["thief_skills"],
-                    "turn_undead": sheet["turn_undead"],
-                    "spell_slots": sheet["spell_slots"],
-                    "magic_items": sheet["magic_items"],
-                    "magic_item_chance_pct": sheet["magic_item_chance_pct"],
-                    "retainers_count": len(sheet["retinue_retainers"]),
-                    "followers_count": (sheet["retinue_followers"] or {}).get("total_count", 0),
-                    "plugin_notes": sheet["plugin_notes"],
-                },
-            }
-        )
+        entry: dict[str, Any] = {
+            "character": member,
+            "computed": {
+                "race": sheet["race"]["name"],
+                "class": sheet["cls"]["name"],
+                "role": member.get("party_role", ""),
+                "level": sheet["level"],
+                "hp": sheet["hp"],
+                "ac": sheet["ac"],
+                "ac_vs_large": sheet["ac_vs_large"],
+                "hit_die": sheet["hd_label"],
+                "melee_attack_bonus": sheet["melee_ab"],
+                "ranged_attack_bonus": sheet["ranged_ab"],
+                "movement_ft": sheet["move_ft"],
+                "saving_throws": sheet["saves"],
+                "languages": sheet["languages"],
+                "thief_skills": sheet["thief_skills"],
+                "turn_undead": sheet["turn_undead"],
+                "spell_slots": sheet["spell_slots"],
+                "magic_items": sheet["magic_items"],
+                "magic_item_chance_pct": sheet["magic_item_chance_pct"],
+                "retainers_count": len(sheet["retinue_retainers"]),
+                "followers_count": (sheet["retinue_followers"] or {}).get("total_count", 0),
+                "plugin_notes": sheet["plugin_notes"],
+            },
+        }
+        if include_retinue_sheet:
+            retinue_sheet = _build_retinue_sheet_payload(member, sheet)
+            if retinue_sheet is not None:
+                entry["retinue_and_followers_sheet"] = retinue_sheet
+        members_payload.append(entry)
 
     payload = {
         "system": "Basic Fantasy RPG",
@@ -295,7 +446,11 @@ def export_party_json(party: dict[str, Any], game: GameData) -> str:
     return json.dumps(payload, indent=2) + "\n"
 
 
-def export_party_text(party: dict[str, Any], game: GameData) -> str:
+def export_party_text(
+    party: dict[str, Any],
+    game: GameData,
+    include_retinue_sheet: bool = True,
+) -> str:
     counts = party.get("counts", {})
     pcts = party.get("percentages", {})
     members = party.get("members", [])
@@ -319,7 +474,7 @@ def export_party_text(party: dict[str, Any], game: GameData) -> str:
     ]
     for i, member in enumerate(members, start=1):
         lines.append(f"--- MEMBER {i} OF {party.get('size', len(members))} ---")
-        lines.append(export_text(member, game).rstrip("\n"))
+        lines.append(export_text(member, game, include_retinue_sheet=include_retinue_sheet).rstrip("\n"))
         lines.append("")
     return "\n".join(lines).rstrip("\n") + "\n"
 

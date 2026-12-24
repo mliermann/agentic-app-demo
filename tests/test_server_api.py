@@ -300,10 +300,57 @@ class TestServerHttpAndApi(unittest.TestCase):
         _, _, txt = self._get(f"/export/text?sid={real_sid}")
         self.assertIn("RETAINERS (", txt)
         self.assertIn("STRONGHOLD FOLLOWERS", txt)
-        with urllib.request.urlopen(self.base_url + f"/export/pdf?sid={real_sid}", timeout=10) as resp:
-            pdf_bytes = resp.read()
-            self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4\n"))
-            self.assertTrue(pdf_bytes.rstrip().endswith(b"%%EOF"))
+        self.assertIn("RETAINERS & STRONGHOLD FOLLOWERS SHEET", txt)
+
+        _, _, txt_off = self._get(f"/export/text?sid={real_sid}&retinue_option=1")
+        self.assertNotIn("RETAINERS & STRONGHOLD FOLLOWERS SHEET", txt_off)
+
+        # JSON, Printable HTML, /sheet, CSV, and PDF all obey retinue_sheet toggle
+        _, _, js_on = self._get(f"/export/json?sid={real_sid}&retinue_option=1&retinue_sheet=1")
+        self.assertIn("retinue_and_followers_sheet", json.loads(js_on))
+        _, _, js_off = self._get(f"/export/json?sid={real_sid}&retinue_option=1")
+        self.assertNotIn("retinue_and_followers_sheet", json.loads(js_off))
+
+        _, _, csv_on = self._get(f"/export/csv?sid={real_sid}&scope=character&retinue_option=1&retinue_sheet=1")
+        self.assertIn("Retainers_Sheet", csv_on)
+        _, _, csv_off = self._get(f"/export/csv?sid={real_sid}&scope=character&retinue_option=1")
+        self.assertNotIn("Retainers_Sheet", csv_off)
+
+        _, _, sheet_on = self._get(f"/sheet?sid={real_sid}&retinue_option=1&retinue_sheet=1")
+        self.assertIn('<div class="retinue-sheet-page">', sheet_on)
+        self.assertNotIn("<script", sheet_on.lower())
+        _, _, sheet_off = self._get(f"/sheet?sid={real_sid}&retinue_option=1")
+        self.assertNotIn('<div class="retinue-sheet-page">', sheet_off)
+
+        _, _, html_on = self._get(f"/export/html?sid={real_sid}&retinue_sheet=1")
+        self.assertIn('<div class="retinue-sheet-page">', html_on)
+        _, _, html_off = self._get(f"/export/html?sid={real_sid}&retinue_sheet=0")
+        self.assertNotIn('<div class="retinue-sheet-page">', html_off)
+
+        with urllib.request.urlopen(self.base_url + f"/export/pdf?sid={real_sid}&retinue_sheet=1", timeout=10) as resp:
+            pdf_on = resp.read()
+            self.assertTrue(pdf_on.startswith(b"%PDF-1.4\n"))
+            self.assertTrue(pdf_on.rstrip().endswith(b"%%EOF"))
+        with urllib.request.urlopen(self.base_url + f"/export/pdf?sid={real_sid}&retinue_option=1", timeout=10) as resp:
+            pdf_off = resp.read()
+            self.assertTrue(pdf_off.startswith(b"%PDF-1.4\n"))
+            self.assertLess(len(pdf_off), len(pdf_on))
+
+        # Saved roster packet exports also support optional retinue_sheet toggle
+        st_r, created_r = self._post_json(
+            "/api/rosters",
+            {"name": "Highlord Retinue", "members": [data10["character"]]},
+        )
+        self.assertEqual(st_r, 201)
+        rid_r = created_r["roster"]["id"]
+        _, _, r_html_on = self._get(f"/export/saved_roster/html?rid={rid_r}&retinue_sheet=1")
+        self.assertIn('<article class="char-sheet retinue-sheet">', r_html_on)
+        _, _, r_html_off = self._get(f"/export/saved_roster/html?rid={rid_r}&retinue_option=1")
+        self.assertNotIn('<article class="char-sheet retinue-sheet">', r_html_off)
+        _, _, r_csv_on = self._get(f"/export/saved_roster/csv?rid={rid_r}&retinue_sheet=1")
+        self.assertIn("Retainers_Sheet", r_csv_on)
+        _, _, r_csv_off = self._get(f"/export/saved_roster/csv?rid={rid_r}&retinue_sheet=0")
+        self.assertNotIn("Retainers_Sheet", r_csv_off)
 
 
 if __name__ == "__main__":

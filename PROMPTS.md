@@ -57,6 +57,9 @@ This document records the chronological prompts used to build **Basic Fantasy Fo
 ### 17. Level-Eligible Retainers & Stronghold Followers
 > Add the option to generate retainers and followers for characters of eligible level during character generation.
 
+### 18. Optional Retinue & Stronghold Followers Export Sheet
+> If a generated character has followers and a retinue, add an optional retinue and followers sheet to all character sheet export options.
+
 ---
 
 ## Key Decisions Taken
@@ -168,11 +171,15 @@ This document records the chronological prompts used to build **Basic Fantasy Fo
 - **Authoritative BFRPG Rules (`data/rules.json`):** Added `retinue_rules` specifying Level 2+ eligibility for adventuring retainers (capped by Charisma max retainers `1..7` and half-employer max level `floor(level / 2)`, with Loyalty `7 + CHA mod`, `1/2 XP share`, and `15% treasure share`) and Level 9+ ("name level") Stronghold Followers by class (`3d6` Fighter/Barbarian/Ranger/Paladin/Dwarf B/X, `2d8` Cleric/Druid, `2d6` Thief/Assassin/combination classes, `1d8` Magic-User/Necromancer), plus a named lieutenant and upkeep notes.
 - **Generator UI, API & Exports:** Added a `Retainers & Followers (Lvl 2+/9+)` option to the random character generator (`include_retainers`), a dedicated **Section 5: Retainers & Stronghold Followers** panel with per-count retainer rolling, follower rolling, individual dismissal, and clearing, plus full propagation across the printable character sheet, JSON/Text/CSV exports, US Letter PDF sheets, and `/api/character`.
 
+### 18. Optional Retinue & Followers Companion Sheet Across All Exports (`bfrpg/exporters.py`, `bfrpg/pdf.py`, `bfrpg/templates.py`, `bfrpg/styles.py`, `server.py`)
+- **Conditional Companion Sheet:** Whenever a character has hired retainers and/or stronghold followers (`has_retinue_data`), all character sheet export formats—PDF, Printable HTML (`/sheet` & `/export/html`), JSON (`/export/json`), Plain Text (`/export/text`), and single-character or roster CSV (`/export/csv`)—as well as multi-character Party & Saved Roster packets support an optional **Retinue & Stronghold Followers Companion Sheet** (appended as a dedicated second page/section, `"retinue_and_followers_sheet"` JSON block, standalone plain-text table, and `Retainers_Sheet`/`Followers_Sheet` CSV columns). Characters without retainers or followers omit both the companion sheet and extra UI clutter.
+- **Zero-JS Toggle Controls:** Implemented a pure-HTML `<form>` checkbox (`retinue_option=1` + `retinue_sheet=1`, checked by default when eligible) resolved server-side in `_resolve_retinue_sheet()` across `/sheet`, the generator preview rail, `/party`, and `/roster`, so users can include or exclude the companion sheet across every export format without JavaScript.
+
 ---
 
 ## Optimal Single-Shot Agentic Prompt (Retrospective Blueprint)
 
-If starting from scratch with an AI coding agent and wanting to arrive at the current **Basic Fantasy Folio** architecture cleanly—without mid-project refactors—the following consolidated prompt captures the authoritative domain references, functional requirements, rules invariants, operational constraints, and verification expectations learned across Prompts 1–16:
+If starting from scratch with an AI coding agent and wanting to arrive at the current **Basic Fantasy Folio** architecture cleanly—without mid-project refactors—the following consolidated prompt captures the authoritative domain references, functional requirements, rules invariants, operational constraints, and verification expectations learned across Prompts 1–18:
 
 ```text
 Build "Basic Fantasy Folio", a production-grade Basic Fantasy RPG (BFRPG) character, party, and human/humanoid encounter generator web application, JSON REST API, and Kubernetes-ready service.
@@ -196,7 +203,7 @@ Build "Basic Fantasy Folio", a production-grade Basic Fantasy RPG (BFRPG) charac
 3. Core Rules Engine & Generators (`bfrpg/rules.py`, `bfrpg/magic_items.py`, `bfrpg/party.py`, `bfrpg/encounters.py`)
 - Character Generator: Support ability rolling (`3d6 in order`, `3d6 assign`, `4d6 drop lowest` assign/in-order, `3d6 reroll 1s`, `2d6 + 6`, Standard Array `15/14/13/12/10/8`, and manual entry) with die-by-die breakdowns, score swapping, class auto-assignment, random race-appropriate naming, and one-click random generation across Levels 1–20. Apply flat `hp_after_9` HP gains above Level 9 with no CON modifier.
 - Level-Scaled Magic Items: Roll an independent `(level - 1) * 10%` chance per class-appropriate item slot (e.g., L3 Fighter has 20% per slot for magic weapon, armor, 1–2 potions, misc; L4 Magic-User has 30% per slot for wand, 2–4 scrolls, ring, misc).
-- Retainers & Stronghold Followers: Offer optional generation during character creation for eligible levels—Level 2+ retainers capped by CHA (`1..7`) at `<= floor(level / 2)` with BFRPG Loyalty (`7 + CHA mod`), and Level 9+ class-specific stronghold followers (`3d6` Fighter, `2d8` Cleric, `2d6` Thief, `1d8` Magic-User) led by a named lieutenant—included on character sheets, JSON/Text/CSV exports, and PDFs.
+- Retainers & Stronghold Followers: Offer optional generation during character creation for eligible levels—Level 2+ retainers capped by CHA (`1..7`) at `<= floor(level / 2)` with BFRPG Loyalty (`7 + CHA mod`), and Level 9+ class-specific stronghold followers (`3d6` Fighter, `2d8` Cleric, `2d6` Thief, `1d8` Magic-User) led by a named lieutenant—and when present, provide a zero-JS toggleable Retinue & Stronghold Followers companion sheet across all export formats (PDF, Printable HTML, JSON, Plain Text, and CSV, as well as party and roster packets).
 - Balanced Party Generator: Generate parties of 3–10 characters across a selectable level range (1–6) maintaining ~40–60% martial fighters, ~20–30% spellcasters, and the remainder specialists; prepend a Party Overview & Summary Sheet cover page and also export printable packets from characters multi-selected in the Saved Roster.
 - Extensible Encounter Generator: Generate scaled encounters (small/standard/large) with terrain/category filters, surprise, morale, reaction rolls, leveled leaders built from active class/race data, hooks, and treasure notes.
 

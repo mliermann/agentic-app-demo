@@ -167,6 +167,90 @@ class TestExportersAndTemplates(unittest.TestCase):
         self.assertIn("Select All", pages["party_all"])
         self.assertIn("checked", pages["party_all"])
         self.assertNotIn('name="member_idx" value="0" checked', pages["party_none"])
+        # Level 4 character without retainers/followers should not render the retinue toggle or companion sheet
+        self.assertNotIn("Include Retinue &amp; Followers Sheet", pages["generator"])
+        self.assertNotIn("Include Retinue &amp; Followers Sheet", pages["sheet"])
+        self.assertNotIn('<div class="retinue-sheet-page">', pages["sheet"])
+
+    def test_optional_retinue_companion_sheet_across_all_exporters(self) -> None:
+        high_char = create_random_character(
+            self.game,
+            rng=random.Random(21),
+            level=10,
+            allowed_class_ids=["fighter"],
+            forced_race_id="human",
+            include_retainers=True,
+        )
+        # Included by default
+        gen_html = render_generator_page(high_char, self.game, sid="ret12345")
+        self.assertIn("Include Retinue &amp; Followers Sheet", gen_html)
+        self.assertNotIn("<script", gen_html.lower())
+
+        sheet_on = render_sheet_page(high_char, self.game, sid="ret12345", include_retinue_sheet=True)
+        self.assertIn("Include Retinue &amp; Followers Sheet", sheet_on)
+        self.assertIn('<div class="retinue-sheet-page">', sheet_on)
+        self.assertIn('<article class="char-sheet retinue-sheet">', sheet_on)
+        self.assertNotIn("<script", sheet_on.lower())
+
+        sheet_off = render_sheet_page(high_char, self.game, sid="ret12345", include_retinue_sheet=False)
+        self.assertIn("Include Retinue &amp; Followers Sheet", sheet_off)
+        self.assertNotIn('<div class="retinue-sheet-page">', sheet_off)
+        self.assertNotIn('<article class="char-sheet retinue-sheet">', sheet_off)
+        self.assertNotIn("<script", sheet_off.lower())
+
+        j_on = json.loads(export_json(high_char, self.game, include_retinue_sheet=True))
+        self.assertIn("retinue_and_followers_sheet", j_on)
+        self.assertEqual(j_on["retinue_and_followers_sheet"]["employer"]["name"], high_char["name"])
+        j_off = json.loads(export_json(high_char, self.game, include_retinue_sheet=False))
+        self.assertNotIn("retinue_and_followers_sheet", j_off)
+
+        t_on = export_text(high_char, self.game, include_retinue_sheet=True)
+        self.assertIn("RETAINERS & STRONGHOLD FOLLOWERS SHEET", t_on)
+        t_off = export_text(high_char, self.game, include_retinue_sheet=False)
+        self.assertNotIn("RETAINERS & STRONGHOLD FOLLOWERS SHEET", t_off)
+
+        c_on = list(csv.reader(io.StringIO(export_csv([high_char], self.game, include_retinue_sheet=True))))
+        self.assertIn("Retainers_Sheet", c_on[0])
+        self.assertIn("Followers_Sheet", c_on[0])
+        c_off = list(csv.reader(io.StringIO(export_csv([high_char], self.game, include_retinue_sheet=False))))
+        self.assertNotIn("Retainers_Sheet", c_off[0])
+        self.assertNotIn("Followers_Sheet", c_off[0])
+
+        pdf_on = export_character_pdf(high_char, self.game, include_retinue_sheet=True)
+        streams_on = re.findall(rb"stream\n(.*?)\nendstream", pdf_on, flags=re.DOTALL)
+        self.assertGreaterEqual(len(streams_on), 2)
+        text_on = b"\n".join(zlib.decompress(s) for s in streams_on).decode("cp1252", errors="replace")
+        self.assertIn("Retinue & Followers Companion Sheet", text_on)
+
+        pdf_off = export_character_pdf(high_char, self.game, include_retinue_sheet=False)
+        streams_off = re.findall(rb"stream\n(.*?)\nendstream", pdf_off, flags=re.DOTALL)
+        self.assertEqual(len(streams_off), 1)
+        text_off = b"\n".join(zlib.decompress(s) for s in streams_off).decode("cp1252", errors="replace")
+        self.assertNotIn("Retinue & Followers Companion Sheet", text_off)
+
+        # Party packet also honors include_retinue_sheet toggle
+        mixed_party = build_party_from_members([high_char, self.char], self.game, name="Lord's Vanguard")
+        pp_on = render_party_print_html(mixed_party, self.game, include_retinue_sheet=True)
+        self.assertIn('<article class="char-sheet retinue-sheet">', pp_on)
+        self.assertNotIn("<script", pp_on.lower())
+        pp_off = render_party_print_html(mixed_party, self.game, include_retinue_sheet=False)
+        self.assertNotIn('<article class="char-sheet retinue-sheet">', pp_off)
+
+        pj_on = json.loads(export_party_json(mixed_party, self.game, include_retinue_sheet=True))
+        self.assertIn("retinue_and_followers_sheet", pj_on["members"][0])
+        pj_off = json.loads(export_party_json(mixed_party, self.game, include_retinue_sheet=False))
+        self.assertNotIn("retinue_and_followers_sheet", pj_off["members"][0])
+
+        pt_on = export_party_text(mixed_party, self.game, include_retinue_sheet=True)
+        self.assertIn("RETAINERS & STRONGHOLD FOLLOWERS SHEET", pt_on)
+        pt_off = export_party_text(mixed_party, self.game, include_retinue_sheet=False)
+        self.assertNotIn("RETAINERS & STRONGHOLD FOLLOWERS SHEET", pt_off)
+
+        ppdf_on = export_party_pdf(mixed_party, self.game, include_retinue_sheet=True)
+        ppdf_off = export_party_pdf(mixed_party, self.game, include_retinue_sheet=False)
+        streams_pp_on = re.findall(rb"stream\n(.*?)\nendstream", ppdf_on, flags=re.DOTALL)
+        streams_pp_off = re.findall(rb"stream\n(.*?)\nendstream", ppdf_off, flags=re.DOTALL)
+        self.assertGreater(len(streams_pp_on), len(streams_pp_off))
 
 
 class TestStorage(unittest.TestCase):

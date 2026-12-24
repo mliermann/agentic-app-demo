@@ -305,6 +305,17 @@ class FolioHandler(BaseHTTPRequestHandler):
             return False
         return default
 
+    def _resolve_retinue_sheet(self, qs: dict[str, list[str]], char: dict[str, Any] | None = None) -> bool:
+        if "retinue_sheet" in qs:
+            return self._parse_bool(self._first(qs, "retinue_sheet", ""), default=True)
+        if "include_retinue_sheet" in qs:
+            return self._parse_bool(self._first(qs, "include_retinue_sheet", ""), default=True)
+        if self._first(qs, "retinue_option", "") == "1":
+            return False
+        if char is not None and "include_retinue_sheet" in char:
+            return bool(char["include_retinue_sheet"])
+        return True
+
     def _build_api_character_response(self, params: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         valid_methods = {m["id"] for m in GAME.rules.get("roll_methods", []) if m["id"] != "manual"}
         raw_method = str(params.get("roll_method") or params.get("method") or "4d6_drop_lowest").strip()
@@ -724,8 +735,35 @@ class FolioHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/export/csv":
+            cid = self._first(qs, "id", "")
+            party_idx_raw = self._first(qs, "party_idx", "")
+            sid = self._first(qs, "sid", "")
+            scope = self._first(qs, "scope", "")
+            if cid or party_idx_raw != "" or scope == "character":
+                char = STORAGE.get_saved_character(cid) if cid else None
+                if char is None and party_idx_raw != "" and sid:
+                    party = self._get_or_create_party(sid)
+                    p_idx = clamp_int(party_idx_raw, -1, 99, -1)
+                    members = party.get("members", [])
+                    if 0 <= p_idx < len(members):
+                        char = members[p_idx]
+                if char is None:
+                    char = STORAGE.get_session(sid) if sid else None
+                if char is None:
+                    char = create_default_character(GAME)
+                include_retinue = self._resolve_retinue_sheet(qs, char)
+                name = char.get("name") or "character"
+                content = export_csv([char], GAME, include_retinue_sheet=include_retinue)
+                METRICS.inc_export("character", "csv")
+                self._send(
+                    content,
+                    "text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "csv")}"'},
+                )
+                return
+            include_retinue = self._resolve_retinue_sheet(qs)
             saved = STORAGE.list_saved_characters()
-            content = export_csv(saved, GAME)
+            content = export_csv(saved, GAME, include_retinue_sheet=include_retinue)
             METRICS.inc_export("roster", "csv")
             self._send(
                 content,
@@ -749,32 +787,33 @@ class FolioHandler(BaseHTTPRequestHandler):
                 char = STORAGE.get_session(sid) if sid else None
             if char is None:
                 char = create_default_character(GAME)
+            include_retinue = self._resolve_retinue_sheet(qs, char)
             name = char.get("name") or "character"
             if path == "/export/pdf":
                 METRICS.inc_export("character", "pdf")
                 self._send(
-                    export_character_pdf(char, GAME),
+                    export_character_pdf(char, GAME, include_retinue_sheet=include_retinue),
                     "application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "pdf")}"'},
                 )
             elif path == "/export/json":
                 METRICS.inc_export("character", "json")
                 self._send(
-                    export_json(char, GAME),
+                    export_json(char, GAME, include_retinue_sheet=include_retinue),
                     "application/json; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "json")}"'},
                 )
             elif path == "/export/text":
                 METRICS.inc_export("character", "text")
                 self._send(
-                    export_text(char, GAME),
+                    export_text(char, GAME, include_retinue_sheet=include_retinue),
                     "text/plain; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "txt")}"'},
                 )
             else:
                 METRICS.inc_export("character", "html")
                 self._send(
-                    render_sheet_page(char, GAME, "", standalone=True),
+                    render_sheet_page(char, GAME, "", standalone=True, include_retinue_sheet=include_retinue),
                     "text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "html")}"'},
                 )
@@ -803,41 +842,42 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "warn",
                 )
                 return
+            include_retinue = self._resolve_retinue_sheet(qs)
             custom_name = self._first(qs, "name", "")[:80].strip()
             party = build_party_from_members(selected, GAME, name=custom_name)
             base_name = safe_filename(party.get("name") or f"bfrpg_roster_party_{len(selected)}", "x")[:-2]
             if path == "/export/roster/party/pdf":
                 METRICS.inc_export("roster_party", "pdf")
                 self._send(
-                    export_party_pdf(party, GAME),
+                    export_party_pdf(party, GAME, include_retinue_sheet=include_retinue),
                     "application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
                 )
             elif path == "/export/roster/party/json":
                 METRICS.inc_export("roster_party", "json")
                 self._send(
-                    export_party_json(party, GAME),
+                    export_party_json(party, GAME, include_retinue_sheet=include_retinue),
                     "application/json; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.json"'},
                 )
             elif path == "/export/roster/party/text":
                 METRICS.inc_export("roster_party", "text")
                 self._send(
-                    export_party_text(party, GAME),
+                    export_party_text(party, GAME, include_retinue_sheet=include_retinue),
                     "text/plain; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.txt"'},
                 )
             elif path == "/export/roster/party/csv":
                 METRICS.inc_export("roster_party", "csv")
                 self._send(
-                    export_csv(party.get("members", []), GAME),
+                    export_csv(party.get("members", []), GAME, include_retinue_sheet=include_retinue),
                     "text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.csv"'},
                 )
             else:
                 METRICS.inc_export("roster_party", "html")
                 self._send(
-                    render_party_print_html(party, GAME),
+                    render_party_print_html(party, GAME, include_retinue_sheet=include_retinue),
                     "text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.html"'},
                 )
@@ -856,39 +896,40 @@ class FolioHandler(BaseHTTPRequestHandler):
             if not roster:
                 self._redir_with_notice("/roster", sid, "Saved roster not found.", "warn")
                 return
+            include_retinue = self._resolve_retinue_sheet(qs)
             base_name = safe_filename(roster.get("name") or f"bfrpg_saved_roster_{rid}", "x")[:-2]
             if path == "/export/saved_roster/pdf":
                 METRICS.inc_export("saved_roster", "pdf")
                 self._send(
-                    export_party_pdf(roster, GAME),
+                    export_party_pdf(roster, GAME, include_retinue_sheet=include_retinue),
                     "application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
                 )
             elif path == "/export/saved_roster/json":
                 METRICS.inc_export("saved_roster", "json")
                 self._send(
-                    export_party_json(roster, GAME),
+                    export_party_json(roster, GAME, include_retinue_sheet=include_retinue),
                     "application/json; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.json"'},
                 )
             elif path == "/export/saved_roster/text":
                 METRICS.inc_export("saved_roster", "text")
                 self._send(
-                    export_party_text(roster, GAME),
+                    export_party_text(roster, GAME, include_retinue_sheet=include_retinue),
                     "text/plain; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.txt"'},
                 )
             elif path == "/export/saved_roster/csv":
                 METRICS.inc_export("saved_roster", "csv")
                 self._send(
-                    export_csv(roster.get("members", []), GAME),
+                    export_csv(roster.get("members", []), GAME, include_retinue_sheet=include_retinue),
                     "text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.csv"'},
                 )
             else:
                 METRICS.inc_export("saved_roster", "html")
                 self._send(
-                    render_party_print_html(roster, GAME),
+                    render_party_print_html(roster, GAME, include_retinue_sheet=include_retinue),
                     "text/html; charset=utf-8",
                 )
             return
@@ -896,6 +937,7 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path in ("/export/party/json", "/export/party/text", "/export/party/csv", "/export/party/html", "/export/party/pdf"):
             sid, _, _ = self._get_or_create_session(qs)
             party = self._get_or_create_party(sid)
+            include_retinue = self._resolve_retinue_sheet(qs)
             if self._first(qs, "filter_selected", "") == "1":
                 members = party.get("members", [])
                 picked_indices = []
@@ -913,35 +955,35 @@ class FolioHandler(BaseHTTPRequestHandler):
             if path == "/export/party/pdf":
                 METRICS.inc_export("party", "pdf")
                 self._send(
-                    export_party_pdf(party, GAME),
+                    export_party_pdf(party, GAME, include_retinue_sheet=include_retinue),
                     "application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
                 )
             elif path == "/export/party/json":
                 METRICS.inc_export("party", "json")
                 self._send(
-                    export_party_json(party, GAME),
+                    export_party_json(party, GAME, include_retinue_sheet=include_retinue),
                     "application/json; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.json"'},
                 )
             elif path == "/export/party/text":
                 METRICS.inc_export("party", "text")
                 self._send(
-                    export_party_text(party, GAME),
+                    export_party_text(party, GAME, include_retinue_sheet=include_retinue),
                     "text/plain; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.txt"'},
                 )
             elif path == "/export/party/csv":
                 METRICS.inc_export("party", "csv")
                 self._send(
-                    export_csv(party.get("members", []), GAME),
+                    export_csv(party.get("members", []), GAME, include_retinue_sheet=include_retinue),
                     "text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.csv"'},
                 )
             else:
                 METRICS.inc_export("party", "html")
                 self._send(
-                    render_party_print_html(party, GAME),
+                    render_party_print_html(party, GAME, include_retinue_sheet=include_retinue),
                     "text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.html"'},
                 )
@@ -1014,7 +1056,18 @@ class FolioHandler(BaseHTTPRequestHandler):
             if char is None:
                 char = draft_char
             notice = self._extract_notice(qs)
-            self._send(render_sheet_page(char, GAME, sid, standalone=False, notice=notice, export_query=export_query))
+            include_retinue = self._resolve_retinue_sheet(qs, char)
+            self._send(
+                render_sheet_page(
+                    char,
+                    GAME,
+                    sid,
+                    standalone=False,
+                    notice=notice,
+                    export_query=export_query,
+                    include_retinue_sheet=include_retinue,
+                )
+            )
             return
 
         if path == "/roster":

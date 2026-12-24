@@ -695,20 +695,240 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
     c.text(x0 + CONTENT_WIDTH, footer_y, "Light: ______   Rations: ______   Treasure Share: ______", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
 
 
-def export_character_pdf(char: dict[str, Any], game: GameData) -> bytes:
-    """Render a standalone printable US Letter PDF character sheet."""
+def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: GameData) -> None:
+    """Render a dedicated US Letter Retinue & Stronghold Followers companion sheet."""
+    s = compute_sheet(char, game)
+    ret_list = s.get("retinue_retainers") or []
+    fol_bundle = s.get("retinue_followers")
+    if not ret_list and not fol_bundle:
+        return
+
+    x0 = MARGIN_X
+    y = MARGIN_TOP
+    footer_y = PAGE_HEIGHT - MARGIN_BOTTOM - 12.0
+    name = char.get("name") or "Unnamed Adventurer"
+
+    # ── Header Band ──
+    box_w = 166.0
+    title_w = CONTENT_WIDTH - box_w - 12.0
+    c.text(
+        x0,
+        y,
+        _truncate_text(f"{name} - Retinue & Followers", title_w, "serif_bold", 17.5),
+        font_key="serif_bold",
+        size=17.5,
+        color=CLR_INK,
+    )
+    meta1 = f"Employer: Level {s['level']} {s['race']['name']} {s['cls']['name']}  |  {char.get('alignment') or 'Neutral'}"
+    meta2 = f"CHA: {s['scores']['CHA']} ({fmt_mod(s['mods']['CHA'])})  |  Retainer Share: 1/2 XP & 15% Treasure"
+    c.text(x0, y + 23.0, _truncate_text(meta1, title_w, "sans_bold", 9.0), font_key="sans_bold", size=9.0, color=CLR_INK_2)
+    c.text(x0, y + 36.0, _truncate_text(meta2, title_w, "sans", 8.2), font_key="sans", size=8.2, color=CLR_MUTED)
+
+    rx = x0 + CONTENT_WIDTH - box_w
+    c.rect(rx, y, box_w, 48.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.7)
+    c.text(rx + 8, y + 5, f"Max Retainers: {s['retainers']} (Lvl <= {s['max_retainer_level']})", font_key="mono", size=7.6, color=CLR_INK)
+    c.text(rx + 8, y + 16, f"Hired:         {len(ret_list)}", font_key="mono", size=7.6, color=CLR_INK)
+    c.text(rx + 8, y + 27, f"Base Loyalty:  {s['loyalty']} (2d6 <=)", font_key="mono", size=7.6, color=CLR_INK)
+    fol_tot = (fol_bundle or {}).get("total_count", 0)
+    c.text(rx + 8, y + 38, f"Followers:     {fol_tot}", font_key="mono_bold", size=7.6, color=CLR_ACCENT)
+
+    y += 54.0
+    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=CLR_ACCENT, width=1.4)
+    y += 10.0
+
+    # ── Vital Summary Strip (5 boxes) ──
+    vitals = [
+        ("HIRED RETAINERS", f"{len(ret_list)} / {s['retainers']}"),
+        ("MAX RET. LVL", f"Lvl {s['max_retainer_level']}" if s["max_retainer_level"] else "-"),
+        ("BASE LOYALTY", str(s["loyalty"])),
+        ("XP / SHARE", "1/2 & 15%"),
+        ("FOLLOWERS", str(fol_tot)),
+    ]
+    gap = 6.0
+    bw = (CONTENT_WIDTH - gap * 4) / 5.0
+    for idx, (lbl, val) in enumerate(vitals):
+        bx = x0 + idx * (bw + gap)
+        c.rect(bx, y, bw, 34.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+        c.text(bx + bw / 2.0, y + 5.5, val, font_key="serif_bold", size=12.5, color=CLR_INK, align="center")
+        c.text(bx + bw / 2.0, y + 22.0, lbl, font_key="mono", size=6.6, color=CLR_MUTED, align="center")
+    y += 44.0
+
+    def ensure_space(needed_h: float) -> None:
+        nonlocal y
+        if y + needed_h > footer_y - 8.0 and y > MARGIN_TOP + 60.0:
+            c.text(x0, footer_y, "Basic Fantasy RPG · Retinue & Followers Sheet (continued)", font_key="mono", size=7.2, color=CLR_MUTED)
+            c.new_page()
+            y = MARGIN_TOP
+            c.text(x0, y, f"{name} - Retinue & Followers (continued)", font_key="serif_bold", size=12.0, color=CLR_INK)
+            y += 20.0
+
+    # ── Hired Retainers Roster ──
+    if ret_list:
+        y = c.section_title(x0, y, CONTENT_WIDTH, f"Hired Retainers ({len(ret_list)}/{s['retainers']} Max -- Loyalty {s['loyalty']})")
+        ret_cols = [
+            ("Name & Demeanor", 118.0, "left"),
+            ("Race & Class", 104.0, "left"),
+            ("Lvl", 22.0, "right"),
+            ("HP (HD)", 48.0, "right"),
+            ("AC", 24.0, "right"),
+            ("M/R AB", 40.0, "right"),
+            ("Weapon & Armor", 114.0, "left"),
+            ("Loy", 24.0, "right"),
+            ("Cur HP", 46.0, "right"),
+        ]
+        c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+        cx = x0
+        for label, cw, align in ret_cols:
+            tx = (cx + cw - 4) if align == "right" else (cx + 4)
+            c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.3, color=CLR_INK, align=align)
+            cx += cw
+        y += 15.0
+
+        for idx, r in enumerate(ret_list):
+            ensure_space(26.0)
+            row_h = 24.0
+            bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
+            c.rect(x0, y, CONTENT_WIDTH, row_h, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+            nm = _truncate_text(str(r.get("name", "Retainer")), 110.0, "sans_bold", 7.8)
+            dem = _truncate_text(str(r.get("demeanor", "")), 110.0, "sans", 6.8)
+            rc = _truncate_text(f"{r.get('race_name', '')} {r.get('class_name', '')}", 96.0, "sans", 7.6)
+            mv_txt = f"Move {r.get('move_ft', 30)}'"
+            wpn = _truncate_text(str(r.get("primary_weapon", "")), 106.0, "sans", 7.4)
+            arm = _truncate_text(str(r.get("armor", "")), 106.0, "sans", 6.7)
+            ab_txt = f"{fmt_mod(int(r.get('melee_ab', 0)))}/{fmt_mod(int(r.get('ranged_ab', 0)))}"
+            hp_txt = f"{r.get('hp', 1)} ({r.get('hd_label', '1d6')})"
+
+            c.text(x0 + 4, y + 3.2, nm, font_key="sans_bold", size=7.8, color=CLR_INK)
+            if dem:
+                c.text(x0 + 4, y + 13.5, dem, font_key="sans", size=6.7, color=CLR_MUTED)
+            c.text(x0 + 122, y + 3.2, rc, font_key="sans", size=7.6, color=CLR_INK)
+            c.text(x0 + 122, y + 13.5, mv_txt, font_key="mono", size=6.6, color=CLR_MUTED)
+            c.text(x0 + 240, y + 5.0, str(r.get("level", 1)), font_key="mono", size=7.6, color=CLR_INK, align="right")
+            c.text(x0 + 288, y + 5.0, _truncate_text(hp_txt, 44.0, "mono", 7.2), font_key="mono", size=7.2, color=CLR_INK, align="right")
+            c.text(x0 + 312, y + 5.0, str(r.get("ac", 11)), font_key="mono_bold", size=7.8, color=CLR_INK, align="right")
+            c.text(x0 + 352, y + 5.0, ab_txt, font_key="mono", size=7.4, color=CLR_INK, align="right")
+            c.text(x0 + 360, y + 3.2, wpn, font_key="sans", size=7.4, color=CLR_INK)
+            if arm:
+                c.text(x0 + 360, y + 13.5, arm, font_key="sans", size=6.7, color=CLR_MUTED)
+            c.text(x0 + 490, y + 5.0, str(r.get("loyalty", s["loyalty"])), font_key="mono_bold", size=7.8, color=CLR_ACCENT, align="right")
+            c.text(x0 + CONTENT_WIDTH - 4, y + 5.5, "____", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
+            y += row_h
+        y += 12.0
+
+    # ── Stronghold Followers & Garrison Roster ──
+    if fol_bundle:
+        fb = fol_bundle
+        units = fb.get("units") or []
+        ensure_space(68.0 + len(units) * 18.0)
+        dice_txt = " + ".join(str(d) for d in (fb.get("dice") or []))
+        y = c.section_title(
+            x0,
+            y,
+            CONTENT_WIDTH,
+            f"Stronghold Followers -- {fb.get('stronghold', 'Stronghold')} ({fb.get('formula', '')}: [{dice_txt}] = {fb.get('total_count', 0)} Total)",
+        )
+        lt = fb.get("lieutenant") or {}
+        if lt:
+            c.rect(x0, y, CONTENT_WIDTH, 26.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+            lt_line = (
+                f"{lt.get('title', 'Lieutenant')}: {lt.get('name', '')} "
+                f"({lt.get('race_class', '')} Lvl {lt.get('level', 2)}) -- "
+                f"HP {lt.get('hp', 10)}, AC {lt.get('ac', 14)}, Attack {lt.get('attack', '+1')}, ML {lt.get('morale', 8)}"
+            )
+            c.text(x0 + 6, y + 4.0, _truncate_text(lt_line, CONTENT_WIDTH - 12, "sans_bold", 8.2), font_key="sans_bold", size=8.2, color=CLR_INK)
+            c.text(x0 + 6, y + 15.0, f"Stronghold Garrison Commander  |  Roll {fb.get('formula', '')} = {fb.get('total_count', 0)} followers", font_key="sans", size=7.2, color=CLR_MUTED)
+            y += 30.0
+
+        if units:
+            fol_cols = [
+                ("Squad / Unit", 122.0, "left"),
+                ("HD / HP", 58.0, "right"),
+                ("AC", 26.0, "right"),
+                ("Attack", 112.0, "left"),
+                ("ML", 24.0, "right"),
+                ("Equipment", 142.0, "left"),
+                ("Active", 56.0, "right"),
+            ]
+            c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+            cx = x0
+            for label, cw, align in fol_cols:
+                tx = (cx + cw - 4) if align == "right" else (cx + 4)
+                c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.3, color=CLR_INK, align=align)
+                cx += cw
+            y += 15.0
+
+            for idx, u in enumerate(units):
+                ensure_space(20.0)
+                row_h = 17.0
+                bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
+                c.rect(x0, y, CONTENT_WIDTH, row_h, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+                vals = [
+                    _truncate_text(f"{u.get('count', 1)}x {u.get('role', 'Follower')}", 114.0, "sans_bold", 7.6),
+                    f"{u.get('hd', '1d6')} ({u.get('hp_each', 4)})",
+                    str(u.get("ac", 14)),
+                    _truncate_text(str(u.get("attack", "+0")), 104.0, "sans", 7.4),
+                    str(u.get("morale", 8)),
+                    _truncate_text(str(u.get("equipment", "")), 134.0, "sans", 7.2),
+                    f"___/{u.get('count', 1)}",
+                ]
+                cx = x0
+                for c_i, (val, (_, cw, align)) in enumerate(zip(vals, fol_cols)):
+                    fk = "sans_bold" if c_i == 0 else ("mono" if c_i in (1, 2, 4, 6) else "sans")
+                    tx = (cx + cw - 4) if align == "right" else (cx + 4)
+                    c.text(tx, y + 4.2, val, font_key=fk, size=7.4, color=CLR_INK, align=align)
+                    cx += cw
+                y += row_h
+
+        if fb.get("upkeep"):
+            y += 5.0
+            y = c.wrapped_block(x0, y, CONTENT_WIDTH, f"Upkeep: {fb['upkeep']}", font_key="sans", size=7.6, leading=10.0, color=CLR_MUTED)
+        y += 8.0
+
+    # ── Wages, Morale & Stronghold Ledger Lines ──
+    if y + 44.0 < footer_y - 10.0:
+        y = c.section_title(x0, y, CONTENT_WIDTH, "Wages, Loyalty Checks & Stronghold Ledger")
+        while y + 16.0 < footer_y - 10.0:
+            y += 15.0
+            c.line(x0, y, x0 + CONTENT_WIDTH, y, color=CLR_RULE_LIGHT, width=0.5)
+
+    # Footer
+    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=CLR_RULE, width=0.5)
+    c.text(x0, footer_y, "Basic Fantasy RPG · Retinue & Followers Companion Sheet", font_key="mono", size=7.5, color=CLR_MUTED)
+    c.text(x0 + CONTENT_WIDTH, footer_y, "Monthly Upkeep: ______ gp   Morale Checks: ______   Share: ______", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
+
+
+def export_character_pdf(
+    char: dict[str, Any],
+    game: GameData,
+    include_retinue_sheet: bool = True,
+) -> bytes:
+    """Render a standalone printable US Letter PDF character sheet (plus optional Retinue & Followers sheet)."""
     name = char.get("name") or "Character Sheet"
     canvas = _PdfCanvas(title=f"{name} - Basic Fantasy Character Sheet")
     _draw_character_sheet_on_canvas(canvas, char, game)
+    if include_retinue_sheet:
+        s = compute_sheet(char, game)
+        if s.get("retinue_retainers") or s.get("retinue_followers"):
+            canvas.new_page()
+            _draw_retinue_sheet_on_canvas(canvas, char, game)
     return canvas.to_bytes()
 
 
-def export_party_pdf(party: dict[str, Any], game: GameData) -> bytes:
-    """Render a multi-page US Letter PDF party packet (Overview + 1+ pages per member)."""
+def export_party_pdf(
+    party: dict[str, Any],
+    game: GameData,
+    include_retinue_sheet: bool = True,
+) -> bytes:
+    """Render a multi-page US Letter PDF party packet (Overview + 1+ pages per member, plus optional retinue sheets)."""
     title = party.get("name") or "Basic Fantasy RPG Party Packet"
     canvas = _PdfCanvas(title=title)
     _draw_party_overview_on_canvas(canvas, party, game)
     for member in party.get("members", []):
         canvas.new_page()
         _draw_character_sheet_on_canvas(canvas, member, game)
+        if include_retinue_sheet:
+            ms = compute_sheet(member, game)
+            if ms.get("retinue_retainers") or ms.get("retinue_followers"):
+                canvas.new_page()
+                _draw_retinue_sheet_on_canvas(canvas, member, game)
     return canvas.to_bytes()

@@ -5,7 +5,7 @@ from __future__ import annotations
 import html
 import json
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote
 
 from .data_loader import GameData
 from .encounters import CATEGORY_LABELS, SCALE_LABELS, TERRAIN_LABELS
@@ -162,6 +162,40 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
 
     include_ret_hidden = '<input type="hidden" name="include_retainers" value="1">' if char.get("include_retainers") else ""
 
+    has_retinue = bool(ret_list or fol_bundle)
+    include_retinue_checked = " checked" if char.get("include_retinue_sheet", True) else ""
+    if has_retinue:
+        export_controls_html = f"""
+        <form method="get" action="/export/pdf" style="display:flex;flex-direction:column;gap:8px;">
+          <input type="hidden" name="sid" value="{e(sid)}">
+          <input type="hidden" name="scope" value="character">
+          <input type="hidden" name="retinue_option" value="1">
+          <label class="checkbox-row" style="font-size:0.82rem;padding:2px 0;" title="Include a separate companion sheet for retainers & stronghold followers in all exports">
+            <input type="checkbox" name="retinue_sheet" value="1"{include_retinue_checked}>
+            <span>Include Retinue &amp; Followers Sheet</span>
+          </label>
+          <button type="submit" formaction="/sheet" class="btn btn-block">Open Printable Sheet</button>
+          <div class="export-links">
+            <button type="submit" formaction="/export/pdf" class="btn btn-subtle btn-sm">PDF</button>
+            <button type="submit" formaction="/export/html" class="btn btn-subtle btn-sm">HTML</button>
+            <button type="submit" formaction="/export/json" class="btn btn-subtle btn-sm">JSON</button>
+            <button type="submit" formaction="/export/text" class="btn btn-subtle btn-sm">Text</button>
+            <button type="submit" formaction="/export/csv" class="btn btn-subtle btn-sm" style="grid-column:1 / -1;">CSV</button>
+          </div>
+        </form>
+        """
+    else:
+        export_controls_html = f"""
+        <a href="/sheet?sid={sid_q}" class="btn btn-block">Open Printable Sheet</a>
+        <div class="export-links">
+          <a href="/export/pdf?sid={sid_q}" class="btn btn-subtle btn-sm">PDF</a>
+          <a href="/export/html?sid={sid_q}" class="btn btn-subtle btn-sm">HTML</a>
+          <a href="/export/json?sid={sid_q}" class="btn btn-subtle btn-sm">JSON</a>
+          <a href="/export/text?sid={sid_q}" class="btn btn-subtle btn-sm">Text</a>
+          <a href="/export/csv?scope=character&sid={sid_q}" class="btn btn-subtle btn-sm" style="grid-column:1 / -1;">CSV</a>
+        </div>
+        """
+
     return f"""
     <aside class="preview-rail" aria-label="Live character summary">
       <div class="preview-title">{e(char.get('name') or 'Unnamed Adventurer')}</div>
@@ -201,13 +235,7 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
           <input type="hidden" name="sid" value="{e(sid)}">
           <button type="submit" class="btn btn-primary btn-block">Save to Roster</button>
         </form>
-        <a href="/sheet?sid={sid_q}" class="btn btn-block">Open Printable Sheet</a>
-        <div class="export-links">
-          <a href="/export/pdf?sid={sid_q}" class="btn btn-subtle btn-sm">PDF</a>
-          <a href="/export/html?sid={sid_q}" class="btn btn-subtle btn-sm">HTML</a>
-          <a href="/export/json?sid={sid_q}" class="btn btn-subtle btn-sm">JSON</a>
-          <a href="/export/text?sid={sid_q}" class="btn btn-subtle btn-sm">Text</a>
-        </div>
+        {export_controls_html}
         <form method="post" action="/action/randomize_character">
           <input type="hidden" name="sid" value="{e(sid)}">
           <input type="hidden" name="level" value="{s['level']}">
@@ -363,6 +391,13 @@ def _render_retinue_section(s: dict[str, Any], sid: str) -> str:
         </div>
         """
 
+    export_hint = (
+        '<p class="section-meta" style="margin-top:12px;margin-bottom:0;">'
+        'Companion sheet ready: toggle <strong>Include Retinue &amp; Followers Sheet</strong> in the preview rail or printable sheet toolbar across PDF, HTML, JSON, Text, and CSV exports.</p>'
+        if (ret_list or fol_bundle)
+        else ""
+    )
+
     return f"""
     <div class="section-header">
       <h2>5. Retainers &amp; Stronghold Followers</h2>
@@ -371,6 +406,7 @@ def _render_retinue_section(s: dict[str, Any], sid: str) -> str:
     {controls_html}
     {retainers_html}
     {followers_html}
+    {export_hint}
     """
 
 
@@ -410,6 +446,153 @@ def _render_retinue_sheet_blocks(s: dict[str, Any]) -> str:
         )
 
     return "".join(blocks)
+
+
+def _render_retinue_sheet_article(
+    char: dict[str, Any],
+    game: GameData,
+    sheet: dict[str, Any] | None = None,
+) -> str:
+    """Render a standalone printable US Letter companion sheet for a character's retainers and stronghold followers."""
+    s = sheet or compute_sheet(char, game)
+    ret_list = s.get("retinue_retainers") or []
+    fol_bundle = s.get("retinue_followers")
+    if not ret_list and not fol_bundle:
+        return ""
+
+    name = char.get("name") or "Unnamed Adventurer"
+    fol_total = int((fol_bundle or {}).get("total_count", 0))
+
+    ret_block = ""
+    if ret_list:
+        ret_rows = []
+        for r in ret_list:
+            ret_rows.append(
+                f"<tr>"
+                f"<td><strong>{e(r.get('name', 'Retainer'))}</strong><br>"
+                f"<span style=\"color:#6B655B;font-size:0.7rem;\">{e(r.get('demeanor', ''))}</span></td>"
+                f"<td>{e(r.get('race_name', ''))} {e(r.get('class_name', ''))}<br>"
+                f"<span style=\"color:#6B655B;font-size:0.7rem;\">Move {r.get('move_ft', 30)}'</span></td>"
+                f"<td class=\"num-col\">{r.get('level', 1)}</td>"
+                f"<td class=\"num-col\">{r.get('hp', 1)} <span style=\"color:#6B655B;font-size:0.68rem;\">({e(r.get('hd_label', '1d6'))})</span></td>"
+                f"<td class=\"num-col\"><strong>{r.get('ac', 11)}</strong></td>"
+                f"<td class=\"num-col\">{fmt_mod(int(r.get('melee_ab', 0)))}/{fmt_mod(int(r.get('ranged_ab', 0)))}</td>"
+                f"<td>{e(r.get('primary_weapon', ''))}<br>"
+                f"<span style=\"color:#6B655B;font-size:0.7rem;\">{e(r.get('armor', ''))}</span></td>"
+                f"<td class=\"num-col\"><strong>{r.get('loyalty', s['loyalty'])}</strong></td>"
+                f"<td class=\"num-col\">______</td>"
+                f"</tr>"
+            )
+        ret_block = f"""
+        <div class="cs-block">
+          <div class="cs-block-title">HIRED RETAINERS ({len(ret_list)} / {s['retainers']} MAX · LOYALTY {s['loyalty']} · 1/2 XP &amp; 15% TREASURE SHARE)</div>
+          <table class="po-table">
+            <thead>
+              <tr>
+                <th>Name &amp; Demeanor</th>
+                <th>Race &amp; Class</th>
+                <th class="num-col">Lvl</th>
+                <th class="num-col">HP (HD)</th>
+                <th class="num-col">AC</th>
+                <th class="num-col">M/R AB</th>
+                <th>Weapon &amp; Armor</th>
+                <th class="num-col">Loy</th>
+                <th class="num-col">Cur HP</th>
+              </tr>
+            </thead>
+            <tbody>{''.join(ret_rows)}</tbody>
+          </table>
+        </div>
+        """
+
+    fol_block = ""
+    if fol_bundle:
+        lt = fol_bundle.get("lieutenant") or {}
+        dice_txt = " + ".join(str(d) for d in (fol_bundle.get("dice") or []))
+        lt_html = ""
+        if lt:
+            lt_html = (
+                f'<div style="background:#F4F1EA;border:1px solid #D4CEC2;padding:7px 10px;margin-bottom:8px;font-size:0.82rem;">'
+                f'<strong>{e(lt.get("title", "Lieutenant"))}: {e(lt.get("name", ""))}</strong> '
+                f'({e(lt.get("race_class", ""))} Level {lt.get("level", 2)}) — '
+                f'HP <strong>{lt.get("hp", 10)}</strong> · AC <strong>{lt.get("ac", 14)}</strong> · '
+                f'Attack {e(lt.get("attack", "+1"))} · Morale {lt.get("morale", 8)}'
+                f'</div>'
+            )
+        unit_rows = "".join(
+            f"<tr>"
+            f"<td><strong>{u.get('count', 1)}&times; {e(u.get('role', 'Follower'))}</strong></td>"
+            f"<td class=\"num-col\">{e(u.get('hd', '1d6'))} ({u.get('hp_each', 4)} HP)</td>"
+            f"<td class=\"num-col\"><strong>{u.get('ac', 14)}</strong></td>"
+            f"<td>{e(u.get('attack', '+0'))}</td>"
+            f"<td class=\"num-col\">{u.get('morale', 8)}</td>"
+            f"<td>{e(u.get('equipment', ''))}</td>"
+            f"<td class=\"num-col\">___ / {u.get('count', 1)}</td>"
+            f"</tr>"
+            for u in (fol_bundle.get("units") or [])
+        )
+        fol_block = f"""
+        <div class="cs-block">
+          <div class="cs-block-title">STRONGHOLD FOLLOWERS — {e(fol_bundle.get('stronghold', 'Stronghold').upper())} ({e(fol_bundle.get('formula', ''))}: [{e(dice_txt)}] = {fol_total} TOTAL)</div>
+          {lt_html}
+          <table class="po-table">
+            <thead>
+              <tr>
+                <th>Squad / Unit</th>
+                <th class="num-col">HD (HP ea)</th>
+                <th class="num-col">AC</th>
+                <th>Attack</th>
+                <th class="num-col">ML</th>
+                <th>Equipment</th>
+                <th class="num-col">Active</th>
+              </tr>
+            </thead>
+            <tbody>{unit_rows}</tbody>
+          </table>
+          <div style="font-size:0.78rem;color:#4A453E;margin-top:6px;">{e(fol_bundle.get('upkeep', ''))}</div>
+        </div>
+        """
+
+    return f"""
+    <article class="char-sheet retinue-sheet">
+      <div class="cs-header" style="grid-template-columns:minmax(0,1fr) 178px;">
+        <div>
+          <div class="cs-name" style="font-size:1.75rem;">{e(name)} — Retinue &amp; Followers</div>
+          <div class="cs-meta">
+            <strong>Employer:</strong> Level {s['level']} {e(s['race']['name'])} {e(s['cls']['name'])} · {e(char.get('alignment') or 'Neutral')}<br>
+            Charisma {s['scores']['CHA']} ({fmt_mod(s['mods']['CHA'])}) · Retainer Share: 1/2 XP &amp; 15% Treasure
+          </div>
+        </div>
+        <div class="cs-xp-box">
+          Max Retainers: {s['retainers']} (Lvl &le; {s['max_retainer_level']})<br>
+          Hired Retainers: {len(ret_list)}<br>
+          Base Loyalty: {s['loyalty']} (2d6 &le;)<br>
+          Followers: {fol_total}
+        </div>
+      </div>
+
+      <div class="cs-vitals">
+        <div class="cs-vital-box"><div class="cs-vital-val">{len(ret_list)} / {s['retainers']}</div><div class="cs-vital-lbl">RETAINERS</div></div>
+        <div class="cs-vital-box"><div class="cs-vital-val">{f"Lvl {s['max_retainer_level']}" if s['max_retainer_level'] else '—'}</div><div class="cs-vital-lbl">MAX RET. LVL</div></div>
+        <div class="cs-vital-box"><div class="cs-vital-val">{s['loyalty']}</div><div class="cs-vital-lbl">LOYALTY (2d6)</div></div>
+        <div class="cs-vital-box"><div class="cs-vital-val">1/2 &amp; 15%</div><div class="cs-vital-lbl">XP / SHARE</div></div>
+        <div class="cs-vital-box"><div class="cs-vital-val">{fol_total}</div><div class="cs-vital-lbl">FOLLOWERS</div></div>
+      </div>
+
+      {ret_block}
+      {fol_block}
+
+      <div class="cs-block">
+        <div class="cs-block-title">WAGES, LOYALTY CHECKS &amp; STRONGHOLD LEDGER</div>
+        <div class="cs-notes-lines" style="min-height:96px;"></div>
+      </div>
+
+      <div class="cs-footer">
+        <span>Basic Fantasy RPG · Retinue &amp; Followers Companion Sheet</span>
+        <span>Monthly Upkeep: ________ gp · Morale Checks: ________ · Share: ________</span>
+      </div>
+    </article>
+    """
 
 
 def render_generator_page(
@@ -962,6 +1145,7 @@ def render_sheet_page(
     standalone: bool = False,
     notice: tuple[str, str] | None = None,
     export_query: str | None = None,
+    include_retinue_sheet: bool = True,
 ) -> str:
     s = compute_sheet(char, game)
     sid_q = quote(sid)
@@ -1031,6 +1215,7 @@ def render_sheet_page(
 
     ret_list = s.get("retinue_retainers") or []
     fol_bundle = s.get("retinue_followers")
+    has_retinue = bool(ret_list or fol_bundle)
     retinue_sheet_blocks = _render_retinue_sheet_blocks(s)
     retainers_detail_txt = (
         f"Retainers: {len(ret_list)}/{s['retainers']} (Loyalty {s['loyalty']})"
@@ -1041,12 +1226,45 @@ def render_sheet_page(
     toolbar = ""
     if not standalone:
         include_ret_hidden = '<input type="hidden" name="include_retainers" value="1">' if char.get("include_retainers") else ""
+        if has_retinue:
+            parsed_q = parse_qs(export_q, keep_blank_values=False)
+            hidden_export_inputs = "".join(
+                f'<input type="hidden" name="{e(k)}" value="{e(vals[0])}">'
+                for k, vals in parsed_q.items()
+                if vals and k not in ("retinue_sheet", "include_retinue_sheet", "retinue_option", "scope")
+            )
+            retinue_checked = " checked" if include_retinue_sheet else ""
+            export_toolbar_controls = f"""
+            <form method="get" action="/export/pdf" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              {hidden_export_inputs}
+              <input type="hidden" name="scope" value="character">
+              <input type="hidden" name="retinue_option" value="1">
+              <label class="checkbox-row" style="font-size:0.84rem;white-space:nowrap;" title="Include a dedicated Retinue & Stronghold Followers companion sheet in view and exports">
+                <input type="checkbox" name="retinue_sheet" value="1"{retinue_checked}>
+                <span>Include Retinue &amp; Followers Sheet</span>
+              </label>
+              <button type="submit" formaction="/sheet" class="btn btn-subtle btn-sm">Apply</button>
+              <button type="submit" formaction="/export/json" class="btn btn-subtle btn-sm">Download JSON</button>
+              <button type="submit" formaction="/export/text" class="btn btn-subtle btn-sm">Download Text</button>
+              <button type="submit" formaction="/export/csv" class="btn btn-subtle btn-sm">Download CSV</button>
+              <button type="submit" formaction="/export/html" class="btn btn-subtle btn-sm">Download Printable HTML</button>
+              <button type="submit" formaction="/export/pdf" class="btn btn-primary btn-sm">Download PDF</button>
+            </form>
+            """
+        else:
+            export_toolbar_controls = f"""
+            <a href="/export/json?{export_q}" class="btn btn-subtle btn-sm">Download JSON</a>
+            <a href="/export/text?{export_q}" class="btn btn-subtle btn-sm">Download Text</a>
+            <a href="/export/csv?{export_q}&scope=character" class="btn btn-subtle btn-sm">Download CSV</a>
+            <a href="/export/html?{export_q}" class="btn btn-subtle btn-sm">Download Printable HTML</a>
+            <a href="/export/pdf?{export_q}" class="btn btn-primary btn-sm">Download PDF</a>
+            """
         toolbar = f"""
         <div class="sheet-toolbar">
           <div style="font-size:0.9rem;color:var(--ink-2);">
             <strong>Print tip:</strong> Press <span class="mono">Ctrl+P</span> (or <span class="mono">Cmd+P</span>) to print or save as PDF.
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <form method="post" action="/action/random_name" style="display:inline;">
               <input type="hidden" name="sid" value="{e(sid)}">
               <input type="hidden" name="from" value="sheet">
@@ -1061,10 +1279,7 @@ def render_sheet_page(
               <button type="submit" class="btn btn-subtle btn-sm">Randomise (Lvl {s['level']})</button>
             </form>
             <a href="/?sid={sid_q}" class="btn btn-subtle btn-sm">Back to Editor</a>
-            <a href="/export/json?{export_q}" class="btn btn-subtle btn-sm">Download JSON</a>
-            <a href="/export/text?{export_q}" class="btn btn-subtle btn-sm">Download Text</a>
-            <a href="/export/html?{export_q}" class="btn btn-subtle btn-sm">Download Printable HTML</a>
-            <a href="/export/pdf?{export_q}" class="btn btn-primary btn-sm">Download PDF</a>
+            {export_toolbar_controls}
           </div>
         </div>
         """
@@ -1167,6 +1382,7 @@ def render_sheet_page(
         <span>Current HP: ________ · GP: ________ · SP: ________ · CP: ________</span>
       </div>
     </article>
+    {f'<div class="retinue-sheet-page">{_render_retinue_sheet_article(char, game, s)}</div>' if (has_retinue and include_retinue_sheet) else ''}
     """
 
     if standalone:
@@ -1197,16 +1413,28 @@ def render_roster_page(
     sid_q = quote(sid)
     checked_attr = " checked" if select_all else ""
     rows = []
+    any_retinue = False
     for c in saved:
         s = compute_sheet(c, game)
         cid = c.get("id", "")
+        r_cnt = len(s["retinue_retainers"])
+        f_cnt = int((s["retinue_followers"] or {}).get("total_count", 0))
+        retinue_sub = ""
+        if r_cnt or f_cnt:
+            any_retinue = True
+            parts = []
+            if r_cnt:
+                parts.append(f"{r_cnt} retainer{'s' if r_cnt != 1 else ''}")
+            if f_cnt:
+                parts.append(f"{f_cnt} followers")
+            retinue_sub = f'<br><span style="font-size:0.76rem;color:var(--ink-muted);">{" · ".join(parts)}</span>'
         rows.append(f"""
         <tr>
           <td class="roster-check-cell">
             <input type="checkbox" form="roster-party-form" name="id" value="{e(cid)}"{checked_attr} aria-label="Select {e(c.get('name') or 'character')} for party packet">
           </td>
           <td><strong>{e(c.get('name') or 'Unnamed')}</strong><br><span style="font-size:0.78rem;color:var(--ink-muted);">{e(c.get('saved_at', ''))}</span></td>
-          <td>{e(s['race']['name'])} {e(s['cls']['name'])}</td>
+          <td>{e(s['race']['name'])} {e(s['cls']['name'])}{retinue_sub}</td>
           <td class="num-col">{s['level']}</td>
           <td class="num-col">{s['hp']}</td>
           <td class="num-col">{s['ac']}</td>
@@ -1222,6 +1450,8 @@ def render_roster_page(
             <a href="/sheet?id={quote(cid)}&sid={sid_q}" class="btn btn-subtle btn-sm">Print</a>
             <a href="/export/pdf?id={quote(cid)}" class="btn btn-subtle btn-sm">PDF</a>
             <a href="/export/json?id={quote(cid)}" class="btn btn-subtle btn-sm">JSON</a>
+            <a href="/export/text?id={quote(cid)}" class="btn btn-subtle btn-sm">Text</a>
+            <a href="/export/csv?id={quote(cid)}" class="btn btn-subtle btn-sm">CSV</a>
             <form method="post" action="/action/delete_saved" style="display:inline;">
               <input type="hidden" name="sid" value="{e(sid)}">
               <input type="hidden" name="char_id" value="{e(cid)}">
@@ -1230,6 +1460,16 @@ def render_roster_page(
           </td>
         </tr>
         """)
+
+    roster_retinue_opt = (
+        '<input type="hidden" name="retinue_option" value="1">'
+        '<label class="checkbox-row" style="font-size:0.84rem;white-space:nowrap;">'
+        '<input type="checkbox" name="retinue_sheet" value="1" checked>'
+        '<span>Include Retinue &amp; Followers Sheets</span>'
+        '</label>'
+        if any_retinue
+        else ""
+    )
 
     party_bar = ""
     if rows:
@@ -1241,6 +1481,7 @@ def render_roster_page(
             <input id="party_name" type="text" name="name" placeholder="Roster or party title (e.g. Company of the Red Lantern)" style="max-width:300px;min-height:34px;font-size:0.86rem;padding:5px 9px;">
             <a href="/roster?sid={sid_q}&select=all" class="btn btn-subtle btn-sm">Select All</a>
             <a href="/roster?sid={sid_q}" class="btn btn-subtle btn-sm">Clear</a>
+            {roster_retinue_opt}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <button type="submit" formmethod="post" formaction="/action/save_roster" class="btn btn-accent btn-sm">Save Roster</button>
@@ -1585,7 +1826,7 @@ def render_extensions_page(
 
 def _render_sheet_article(char: dict[str, Any], game: GameData, standalone: bool = True) -> str:
     """Reusable inner character-sheet article HTML used for single exports and party print packets."""
-    full = render_sheet_page(char, game, "", standalone=True)
+    full = render_sheet_page(char, game, "", standalone=True, include_retinue_sheet=False)
     start = full.find('<article class="char-sheet">')
     end = full.rfind("</article>")
     if start != -1 and end != -1:
@@ -1680,6 +1921,17 @@ def render_party_page(
 
     lvl_label = f"Level {min_level}" if min_level == max_level else f"Levels {min_level}–{max_level}"
 
+    any_party_retinue = any(bool(m.get("retainers") or m.get("followers")) for m in members)
+    party_retinue_opt = (
+        '<input type="hidden" name="retinue_option" value="1">'
+        '<label class="checkbox-row" style="font-size:0.84rem;white-space:nowrap;">'
+        '<input type="checkbox" name="retinue_sheet" value="1" checked>'
+        '<span>Include Retinue &amp; Followers Sheets</span>'
+        '</label>'
+        if any_party_retinue
+        else ""
+    )
+
     body = f"""
     <section class="masthead" style="grid-template-columns:minmax(0,1.45fr) minmax(0,0.85fr);">
       <div>
@@ -1760,6 +2012,7 @@ def render_party_page(
           <strong style="font-size:0.84rem;color:var(--ink-2);">Member Selection:</strong>
           <a href="/party?sid={sid_q}&select=all#manifest" class="btn btn-subtle btn-sm">Select All</a>
           <a href="/party?sid={sid_q}&select=none#manifest" class="btn btn-subtle btn-sm">Clear</a>
+          {party_retinue_opt}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
           <button type="submit" class="btn btn-primary btn-sm">Export Selected PDF</button>
@@ -1994,16 +2247,34 @@ def _render_party_overview_sheet(party: dict[str, Any], game: GameData) -> str:
     """
 
 
-def render_party_print_html(party: dict[str, Any], game: GameData) -> str:
-    """Standalone multi-page printable HTML packet (overview sheet + 1 character sheet per page)."""
+def render_party_print_html(
+    party: dict[str, Any],
+    game: GameData,
+    include_retinue_sheet: bool = True,
+) -> str:
+    """Standalone multi-page printable HTML packet (overview sheet + character sheets + optional retinue sheets)."""
     counts = party.get("counts", {})
     pcts = party.get("percentages", {})
     title = party.get("name", "Basic Fantasy RPG Party Packet")
     overview_html = f'<div class="party-sheet-page">{_render_party_overview_sheet(party, game)}</div>'
     pages = [overview_html]
+    retinue_sheets_count = 0
     for member in party.get("members", []):
         article = _render_sheet_article(member, game, standalone=True)
         pages.append(f'<div class="party-sheet-page">{article}</div>')
+        if include_retinue_sheet:
+            ms = compute_sheet(member, game)
+            if ms.get("retinue_retainers") or ms.get("retinue_followers"):
+                ret_article = _render_retinue_sheet_article(member, game, ms)
+                if ret_article:
+                    pages.append(f'<div class="party-sheet-page">{ret_article}</div>')
+                    retinue_sheets_count += 1
+
+    retinue_subtitle = (
+        f" + {retinue_sheets_count} Retinue &amp; Followers Sheet{'s' if retinue_sheets_count != 1 else ''}"
+        if retinue_sheets_count
+        else ""
+    )
 
     return f"""<!doctype html>
 <html lang="en">
@@ -2017,7 +2288,7 @@ def render_party_print_html(party: dict[str, Any], game: GameData) -> str:
     <div>
       <strong>{e(title)}</strong><br>
       <span style="font-size:0.84rem;color:var(--ink-2);">
-        Overview Sheet + {len(party.get('members', []))} Character Sheets ·
+        Overview Sheet + {len(party.get('members', []))} Character Sheets{retinue_subtitle} ·
         {counts.get('fighter', 0)} Fighters ({pcts.get('fighter', 0)}%) ·
         {counts.get('spellcaster', 0)} Spellcasters ({pcts.get('spellcaster', 0)}%) ·
         {counts.get('specialist', 0)} Thieves &amp; Specialists ({pcts.get('specialist', 0)}%)

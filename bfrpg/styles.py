@@ -1095,6 +1095,18 @@ input:focus, select:focus, textarea:focus {
   margin-bottom: 28px;
 }
 
+.retinue-sheet-page {
+  margin-top: 24px;
+}
+
+@media print {
+  .retinue-sheet-page {
+    page-break-before: always;
+    break-before: page;
+    margin-top: 0;
+  }
+}
+
 .masthead-rand-form {
   display: inline-flex;
   flex-wrap: wrap;
