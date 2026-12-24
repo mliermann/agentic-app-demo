@@ -3,7 +3,7 @@
 replicaCount: 3
 
 image:
-  repository: ghcr.io/basic-fantasy-folio/bfrpg-folio
+  repository: ghcr.io/mliermann/agentic-app-demo
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
   tag: ""
