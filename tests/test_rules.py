@@ -15,14 +15,17 @@ from bfrpg.rules import (
     apply_house_rules,
     apply_starter_pack,
     auto_assign_for_class,
+    build_funnel_bundle,
     calculate_hp,
     check_equipment_restrictions,
     compute_sheet,
     create_random_character,
     effective_hit_die,
     fmt_mod,
+    generate_funnel_squad,
     generate_random_name,
     get_spell_slots,
+    graduate_funnel_character,
     resolve_house_rules,
     revert_character_level,
     roll_ability_set,
@@ -408,6 +411,120 @@ class TestMilestone13HouseRulesAndAdvancement(unittest.TestCase):
         self.assertEqual(len(mu["hp_rolls"]), 2)
         self.assertEqual(mu["hp_rolls"][0], initial_roll_0)
         self.assertLess(len(mu["spells_known"]), len(spells_before_revert))
+
+
+class TestLevelZeroFunnel(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.game = GameData(ROOT_DIR)
+
+    def test_level_zero_peon_stats_and_table_isolation(self) -> None:
+        peon = create_random_character(
+            self.game,
+            rng=random.Random(42),
+            method="3d6_order",
+            level=0,
+            forced_race_id="human",
+            include_magic_items=True,
+            include_retainers=True,
+        )
+        self.assertEqual(peon["level"], 0)
+        self.assertEqual(peon["starting_gold"], 0)
+        self.assertEqual(peon["spells_known"], [])
+        self.assertEqual(peon.get("magic_items", []), [])
+        self.assertEqual(peon.get("retainers", []), [])
+        occ = (peon.get("plugin_data") or {}).get("funnel_occupations") or {}
+        self.assertTrue(occ.get("occupation_and_weapon"))
+        self.assertTrue(occ.get("trade_gear"))
+        self.assertTrue(occ.get("pocket_change"))
+
+        s = compute_sheet(peon, self.game)
+        self.assertTrue(s["is_peon"])
+        self.assertEqual(s["level"], 0)
+        self.assertEqual(s["base_ab"], 0)
+        self.assertEqual(s["hd"], 4)
+        self.assertEqual(s["hd_label"], "1d4 (Level-0 Peon)")
+        self.assertEqual(s["cls"]["name"], "Level-0 Peon")
+        self.assertIsNone(s["thief_skills"])
+        self.assertIsNone(s["turn_undead"])
+        self.assertEqual(s["spell_slots"], {})
+        self.assertFalse(s["retainer_eligible"])
+        self.assertFalse(s["follower_eligible"])
+        self.assertGreaterEqual(s["hp"], 1)
+        self.assertTrue(all(sv["target"] == 17 for sv in s["saves"]))
+        self.assertTrue(any("Occupation" in str(n) for n in s["plugin_notes"]))
+
+        # Ensure funnel_occupations does NOT leak onto normal Level-1+ characters
+        l1 = create_random_character(
+            self.game,
+            rng=random.Random(42),
+            method="3d6_order",
+            level=1,
+            forced_race_id="human",
+            allowed_class_ids=["fighter"],
+        )
+        self.assertNotIn("funnel_occupations", l1.get("plugin_data") or {})
+
+    def test_graduate_funnel_character_preserves_history_and_validates(self) -> None:
+        peon = create_random_character(
+            self.game,
+            rng=random.Random(7),
+            method="3d6_order",
+            level=0,
+            forced_race_id="dwarf",
+            house_rules={"max_hp_first": False, "reroll_hp_1s": True, "strict_rules": True},
+        )
+        orig_scores = dict(peon["ability_scores"])
+        orig_occ = (peon.get("plugin_data") or {}).get("funnel_occupations", {}).get("occupation_and_weapon", "")
+        self.assertTrue(orig_occ)
+
+        # Invalid class under strict rules (Dwarf cannot be Magic-User)
+        bad_ok, bad_msg, _ = graduate_funnel_character(peon, "magic_user", self.game, rng=random.Random(1))
+        self.assertFalse(bad_ok)
+        self.assertIn("Cannot graduate", bad_msg)
+        self.assertEqual(peon["level"], 0)
+
+        # Valid graduation (ensure STR/CON meet Dwarf Fighter reqs under strict rules)
+        peon["ability_scores"]["STR"] = max(9, peon["ability_scores"]["STR"])
+        peon["ability_scores"]["CON"] = max(9, peon["ability_scores"]["CON"])
+        orig_scores = dict(peon["ability_scores"])
+        ok, msg, grad = graduate_funnel_character(peon, "fighter", self.game, rng=random.Random(99))
+        self.assertTrue(ok, msg)
+        self.assertEqual(grad["level"], 1)
+        self.assertEqual(grad["class_id"], "fighter")
+        self.assertEqual(grad["ability_scores"], orig_scores)
+        self.assertGreaterEqual(grad["hp_rolls"][0], 2)  # reroll_hp_1s honored
+        self.assertEqual(grad["progression_log"][-1]["from_level"], 0)
+        self.assertEqual(grad["progression_log"][-1]["to_level"], 1)
+
+        s_grad = compute_sheet(grad, self.game)
+        self.assertFalse(s_grad["is_peon"])
+        self.assertEqual(s_grad["level"], 1)
+        self.assertEqual(s_grad["cls"]["name"], "Fighter")
+        self.assertTrue(any(orig_occ in str(n) for n in s_grad["plugin_notes"]))
+
+        # Spellcaster graduation assigns Level-1 spells
+        peon_mu = create_random_character(
+            self.game,
+            rng=random.Random(12),
+            method="3d6_order",
+            level=0,
+            forced_race_id="human",
+        )
+        peon_mu["ability_scores"]["INT"] = 12
+        ok_mu, msg_mu, grad_mu = graduate_funnel_character(peon_mu, "magic_user", self.game, rng=random.Random(13))
+        self.assertTrue(ok_mu, msg_mu)
+        self.assertIn("Read Magic", grad_mu["spells_known"])
+
+    def test_generate_funnel_squad_and_bundle(self) -> None:
+        squad = generate_funnel_squad(self.game, count=4, method="3d6_order", rng=random.Random(55))
+        self.assertEqual(len(squad), 4)
+        self.assertTrue(all(p["level"] == 0 for p in squad))
+
+        bundle = build_funnel_bundle(self.game, count=4, method="3d6_order", rng=random.Random(55))
+        self.assertEqual(bundle["mode"], "funnel")
+        self.assertEqual(bundle["count"], 4)
+        self.assertEqual(len(bundle["members"]), 4)
 
 
 if __name__ == "__main__":

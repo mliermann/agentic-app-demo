@@ -1,0 +1,50 @@
+{
+  "id": "half_ogre",
+  "name": "Half-Ogre",
+  "source": "Plugin: BF-Half-Humans-Supplement-r5",
+  "description": "Towering, powerfully built hybrids of human and ogre blood who roll Hit Dice one size larger than normal and excel at martial feats.",
+  "ability_min": {
+    "STR": 13,
+    "CON": 13
+  },
+  "ability_max": {
+    "INT": 15,
+    "WIS": 15
+  },
+  "max_hit_die": 10,
+  "hit_die_step": 1,
+  "allowed_classes": [
+    "cleric",
+    "fighter"
+  ],
+  "xp_bonus_pct": 5,
+  "base_languages": [
+    "Common",
+    "Ogre"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 0,
+    "paralysis_petrify": 0,
+    "dragon_breath": 0,
+    "spells": 0
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Darkvision: 30 feet range.",
+    "Larger Hit Dice: Roll Hit Dice one size larger than normal (e.g., Fighter d10, Cleric d8).",
+    "Great Strength: +1 bonus on rolls to open doors or perform similar feats of strength.",
+    "Restricted Classes: May become Fighters or Clerics only.",
+    "Adaptable Heritage: +5% bonus on all earned experience points.",
+    "Saving Throws: No special racial saving throw bonuses."
+  ],
+  "typical_height": "6'6\" – 7'6\"",
+  "typical_weight": "260 – 360 lbs",
+  "typical_age": "20 – 60 years"
+}

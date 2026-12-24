@@ -18,7 +18,7 @@ from bfrpg.plugins import (
     write_enabled_plugins,
 )
 from bfrpg.random_tables import RandomTableHandler
-from bfrpg.rules import compute_sheet, create_random_character
+from bfrpg.rules import compute_sheet, create_random_character, effective_hit_die, validate_race_class
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -605,6 +605,88 @@ class TestClassFamiliarsPythonHook(unittest.TestCase):
                 include_optional_plugins=True,
             )
             self.assertNotIn("class_familiars", mu_off["plugin_data"])
+
+
+class TestNewRaceSupplementPlugins(unittest.TestCase):
+    EXPECTED_BUNDLES = {
+        "supplement_dokkalfar": ["dokkalfar"],
+        "supplement_half_humans": ["half_elf", "half_ogre", "half_orc"],
+        "supplement_new_races": ["bisren", "canein", "chelonian", "faun", "phaerim"],
+    }
+
+    def test_bundles_discovered_without_errors_and_disabled_by_default(self) -> None:
+        game = GameData(ROOT_DIR)
+        by_id = {p["id"]: p for p in game.plugins_meta}
+        for pid in self.EXPECTED_BUNDLES:
+            self.assertIn(pid, by_id)
+            self.assertIsNone(by_id[pid].get("error"))
+            self.assertEqual(by_id[pid].get("kind"), "JSON Bundle")
+            self.assertFalse(by_id[pid].get("enabled"))
+
+    def test_enable_all_new_race_supplements_rules_and_hit_die_step(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copytree(
+                ROOT_DIR / "data",
+                work / "data",
+                ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+            )
+            shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+
+            cfg = work / "data" / "plugins_config.json"
+            enabled = read_enabled_plugins(cfg)
+            enabled.update(self.EXPECTED_BUNDLES.keys())
+            write_enabled_plugins(cfg, enabled)
+
+            game = GameData(work)
+            self.assertEqual(game.load_errors, [])
+            for race_ids in self.EXPECTED_BUNDLES.values():
+                for rid in race_ids:
+                    self.assertIn(rid, game.races)
+                    self.assertTrue(game.races[rid].get("traits"))
+
+            fighter = game.classes["fighter"]
+            cleric = game.classes["cleric"]
+            magic_user = game.classes["magic_user"]
+            druid = game.classes["druid"]
+
+            # Effective Hit Dice including hit_die_step (+1 / -1) and caps
+            self.assertEqual(effective_hit_die(game.races["dokkalfar"], fighter), 6)
+            self.assertEqual(effective_hit_die(game.races["half_elf"], fighter), 8)
+            self.assertEqual(effective_hit_die(game.races["half_orc"], fighter), 8)
+            self.assertEqual(effective_hit_die(game.races["half_ogre"], fighter), 10)
+            self.assertEqual(effective_hit_die(game.races["half_ogre"], cleric), 8)
+            self.assertEqual(effective_hit_die(game.races["bisren"], fighter), 10)
+            self.assertEqual(effective_hit_die(game.races["bisren"], druid), 8)
+            self.assertEqual(effective_hit_die(game.races["phaerim"], fighter), 6)
+            self.assertEqual(effective_hit_die(game.races["phaerim"], cleric), 4)
+            self.assertEqual(effective_hit_die(game.races["phaerim"], magic_user), 3)
+
+            # Saving throw bonuses
+            self.assertEqual(game.races["dokkalfar"]["saving_throw_bonuses"]["magic_wands"], 2)
+            self.assertEqual(game.races["dokkalfar"]["saving_throw_bonuses"]["spells"], 2)
+            self.assertEqual(game.races["dokkalfar"]["saving_throw_bonuses"]["paralysis_petrify"], 1)
+            self.assertEqual(game.races["half_elf"]["saving_throw_bonuses"]["magic_wands"], 1)
+            self.assertEqual(game.races["half_elf"]["saving_throw_bonuses"]["spells"], 1)
+            self.assertEqual(game.races["chelonian"]["saving_throw_bonuses"]["death_ray_poison"], 2)
+            self.assertEqual(game.races["faun"]["saving_throw_bonuses"]["death_ray_poison"], 4)
+            self.assertEqual(game.races["faun"]["saving_throw_bonuses"]["dragon_breath"], 3)
+            self.assertEqual(game.races["phaerim"]["saving_throw_bonuses"]["spells"], 2)
+
+            # XP bonus & class restrictions
+            for rid in ("half_elf", "half_ogre", "half_orc"):
+                self.assertEqual(game.races[rid]["xp_bonus_pct"], 5)
+
+            dummy = {"ability_scores": {"STR": 14, "INT": 12, "WIS": 12, "DEX": 12, "CON": 14, "CHA": 12}}
+            self.assertTrue(validate_race_class(dummy, game.races["half_ogre"], fighter, strict_rules=True)["valid"])
+            self.assertFalse(validate_race_class(dummy, game.races["half_ogre"], magic_user, strict_rules=True)["valid"])
+
+            # End-to-end random generation & sheet computation for each new race
+            for rid in [r for group in self.EXPECTED_BUNDLES.values() for r in group]:
+                char = create_random_character(game, rng=random.Random(21), forced_race_id=rid, level=1)
+                sheet = compute_sheet(char, game)
+                self.assertEqual(sheet["race"]["id"], rid)
+                self.assertGreaterEqual(sheet["hp"], 1)
 
 
 if __name__ == "__main__":

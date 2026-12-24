@@ -975,3 +975,139 @@ def export_party_pdf(
                 canvas.new_page()
                 _draw_retinue_sheet_on_canvas(canvas, member, game)
     return canvas.to_bytes()
+
+
+def _draw_peon_card_on_canvas(
+    canvas: _PdfCanvas,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    char: dict[str, Any],
+    game: GameData,
+    card_num: int = 1,
+) -> None:
+    """Draw a compact, table-ready Level-0 Peon quarter-page card (or graduated L1 survivor card)."""
+    s = compute_sheet(char, game)
+    c = canvas
+    is_peon = bool(s.get("is_peon"))
+
+    c.rect(x, y, w, h, fill=c.clr_white, stroke=c.clr_ink, line_width=0.9)
+    # Header bar
+    c.rect(x, y, w, 34.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
+    c.text(x + 8, y + 5.0, _truncate_text(str(char.get("name") or s["name"]), w - 46, "serif_bold", 11.5), font_key="serif_bold", size=11.5, color=c.clr_ink)
+    badge = f"#{card_num} · L{s['level']}"
+    c.text(x + w - 8, y + 6.5, badge, font_key="mono_bold", size=8.0, color=c.clr_accent, align="right")
+    sub = f"{s['race']['name']} · {s['cls']['name']} · {char.get('alignment') or 'Neutral'}"
+    c.text(x + 8, y + 20.5, _truncate_text(sub, w - 16, "sans", 7.6), font_key="sans", size=7.6, color=c.clr_ink_2)
+
+    cy = y + 40.0
+    # Vitals row: HP, AC, Init/AB, Move
+    vitals = [
+        ("HP", f"{s['hp']}", f"HD {s['hd_label']}" if is_peon else s["hd_label"]),
+        ("AC", f"{s['ac']}", f"[DAC {s['ac_desc']}]" if s["show_descending_ac"] else "Ascending"),
+        ("MELEE/RNG", f"{fmt_mod(s['melee_ab'])}/{fmt_mod(s['ranged_ab'])}", f"Init {fmt_mod(s['initiative_mod'])}"),
+        ("MOVE", f"{s['move_ft']}'", "Normal Man" if is_peon else s["enc_tier"]),
+    ]
+    vw = (w - 16.0 - 9.0) / 4.0
+    for i, (lbl, val, note) in enumerate(vitals):
+        vx = x + 8.0 + i * (vw + 3.0)
+        c.rect(vx, cy, vw, 34.0, fill=c.clr_bg_alt, stroke=c.clr_rule, line_width=0.5)
+        c.text(vx + vw / 2.0, cy + 3.0, lbl, font_key="mono", size=5.7, color=c.clr_muted, align="center")
+        c.text(vx + vw / 2.0, cy + 11.5, val, font_key="serif_bold", size=11.0, color=c.clr_ink, align="center")
+        c.text(vx + vw / 2.0, cy + 24.5, _truncate_text(note, vw - 4, "mono", 5.6), font_key="mono", size=5.6, color=c.clr_muted, align="center")
+    cy += 41.0
+
+    # 6 Ability scores strip
+    aw = (w - 16.0 - 10.0) / 6.0
+    for i, k in enumerate(ABILITY_KEYS):
+        ax = x + 8.0 + i * (aw + 2.0)
+        c.rect(ax, cy, aw, 29.0, fill=c.clr_white, stroke=c.clr_rule_light, line_width=0.5)
+        c.text(ax + aw / 2.0, cy + 2.5, k, font_key="mono_bold", size=6.0, color=c.clr_muted, align="center")
+        c.text(ax + aw / 2.0, cy + 10.0, str(s["scores"][k]), font_key="sans_bold", size=9.2, color=c.clr_ink, align="center")
+        c.text(ax + aw / 2.0, cy + 20.5, fmt_mod(s["mods"][k]), font_key="mono", size=6.2, color=c.clr_ink_2, align="center")
+    cy += 36.0
+
+    # Saving throws row
+    c.text(x + 8, cy, "SAVING THROWS" + (" (Normal Man)" if is_peon else ""), font_key="mono_bold", size=6.4, color=c.clr_ink)
+    cy += 9.5
+    saves = s.get("saves") or []
+    if saves:
+        sw = (w - 16.0 - (len(saves) - 1) * 2.0) / len(saves)
+        for i, sv in enumerate(saves):
+            sx = x + 8.0 + i * (sw + 2.0)
+            c.rect(sx, cy, sw, 23.0, fill=c.clr_bg_alt, stroke=c.clr_rule_light, line_width=0.4)
+            c.text(sx + sw / 2.0, cy + 2.5, _truncate_text(sv["short"], sw - 2, "mono", 5.5), font_key="mono", size=5.5, color=c.clr_muted, align="center")
+            c.text(sx + sw / 2.0, cy + 10.5, str(sv["target"]), font_key="sans_bold", size=9.0, color=c.clr_ink, align="center")
+        cy += 30.0
+
+    # Occupation & Gear block
+    pdata = (char.get("plugin_data") or {}).get("funnel_occupations") or {}
+    occ = pdata.get("occupation_and_weapon") or "Peasant Laborer (Club 1d4)"
+    gear = pdata.get("trade_gear") or "Simple trade tools"
+    coins = pdata.get("pocket_change") or "Few copper coins"
+
+    c.line(x + 8, cy, x + w - 8, cy, color=c.clr_rule, width=0.5)
+    cy += 5.0
+    c.text(x + 8, cy, "OCCUPATION & IMPROVISED WEAPON", font_key="mono_bold", size=6.4, color=c.clr_ink)
+    cy += 9.5
+    cy = c.wrapped_block(x + 8, cy, w - 16, occ, font_key="sans_bold", size=8.0, leading=10.2, color=c.clr_ink, max_lines=2)
+    cy += 4.0
+
+    c.text(x + 8, cy, "TRADE GEAR & POSSESSIONS", font_key="mono_bold", size=6.4, color=c.clr_ink)
+    cy += 9.5
+    cy = c.wrapped_block(x + 8, cy, w - 16, gear, font_key="sans", size=7.6, leading=9.8, color=c.clr_ink_2, max_lines=3)
+    cy += 3.0
+
+    c.text(x + 8, cy, "POCKET CHANGE", font_key="mono_bold", size=6.4, color=c.clr_ink)
+    cy += 9.5
+    cy = c.wrapped_block(x + 8, cy, w - 16, coins, font_key="sans", size=7.6, leading=9.8, color=c.clr_ink_2, max_lines=1)
+    cy += 4.0
+
+    # Languages & traits compact line
+    langs_str = ", ".join(s.get("languages") or ["Common"])
+    c.text(x + 8, cy, _truncate_text(f"Languages: {langs_str}", w - 16, "sans", 6.8), font_key="sans", size=6.8, color=c.clr_muted)
+    cy += 11.0
+
+    # Current HP / Notes scratch box above footer
+    bottom_bar_y = y + h - 22.0
+    if cy + 28.0 < bottom_bar_y:
+        box_h = bottom_bar_y - cy - 5.0
+        c.rect(x + 8, cy, w - 16, box_h, fill=c.clr_white, stroke=c.clr_rule_light, line_width=0.5)
+        c.text(x + 12, cy + 3.0, "CUR HP / LOOT / NOTES:", font_key="mono", size=5.8, color=c.clr_muted)
+        c.text(x + w - 12, cy + 3.0, f"Max {s['hp']} HP  |  XP: ____", font_key="mono", size=5.8, color=c.clr_muted, align="right")
+
+    # Footer graduation checklist (or survivor status)
+    c.rect(x, bottom_bar_y, w, 22.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
+    if is_peon:
+        c.text(x + 8, bottom_bar_y + 7.0, "Graduate: [ ] Ftr  [ ] Clr  [ ] Thf  [ ] MU  [ ] ____", font_key="mono", size=6.5, color=c.clr_accent)
+    else:
+        c.text(x + 8, bottom_bar_y + 7.0, f"SURVIVOR -> Level {s['level']} {s['cls']['name']} (HP {s['hp']})", font_key="mono_bold", size=6.6, color=c.clr_ink)
+
+
+def export_funnel_squad_pdf(
+    squad: list[dict[str, Any]],
+    game: GameData,
+    title: str = "Basic Fantasy Funnel Squad (4-Up Peon Grid)",
+    ink_saver: bool = False,
+) -> bytes:
+    """Render a 4-Up Compact Grid PDF for Level-0 Funnel Peons (2x2 quarter-page cards per US Letter page)."""
+    canvas = _PdfCanvas(title=title, ink_saver=ink_saver)
+    card_w = 264.0
+    card_h = 348.0
+    margin_left = 36.0
+    margin_top = 36.0
+    col_gap = 12.0
+    row_gap = 12.0
+
+    for idx, peon in enumerate(squad):
+        pos_in_page = idx % 4
+        if idx > 0 and pos_in_page == 0:
+            canvas.new_page()
+        col = pos_in_page % 2
+        row = pos_in_page // 2
+        x = margin_left + col * (card_w + col_gap)
+        y = margin_top + row * (card_h + row_gap)
+        _draw_peon_card_on_canvas(canvas, x, y, card_w, card_h, peon, game, card_num=idx + 1)
+
+    return canvas.to_bytes()

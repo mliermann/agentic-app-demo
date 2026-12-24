@@ -1,0 +1,69 @@
+{
+  "id": "funnel_occupations",
+  "name": "Level-0 Funnel Occupations",
+  "purpose": "funnel_occupation",
+  "description": "Common peasant trades, tools, weapons, and trade goods for Level-0 dungeon crawling funnels.",
+  "button_label": "Roll Funnel Peon",
+  "include_in_notes": false,
+  "tables": [
+    {
+      "key": "occupation_and_weapon",
+      "label": "Occupation & Improvised Weapon",
+      "chance_pct": 100,
+      "entries": [
+        {"text": "Alchemist's Apprentice (Dagger 1d4)", "weight": 1},
+        {"text": "Baker (Rolling Pin 1d4+1)", "weight": 1},
+        {"text": "Blacksmith (Hammer 1d6)", "weight": 1},
+        {"text": "Brewer / Vintner (Heavy Mug 1d4)", "weight": 1},
+        {"text": "Butcher (Cleaver 1d4)", "weight": 1},
+        {"text": "Candlemaker (Shears 1d4)", "weight": 1},
+        {"text": "Carpenter (Hand Axe 1d6)", "weight": 1},
+        {"text": "Cobbler (Awl 1d4)", "weight": 1},
+        {"text": "Cooper (Mallet 1d4+1)", "weight": 1},
+        {"text": "Farmer / Peasant (Pitchfork 1d6)", "weight": 2},
+        {"text": "Fisherman (Gaff Hook 1d4)", "weight": 1},
+        {"text": "Fowler / Hunter (Sling + [[1d4]] stones)", "weight": 1},
+        {"text": "Grave Digger (Shovel 1d6)", "weight": 1},
+        {"text": "Herbalist (Sickle 1d4)", "weight": 1},
+        {"text": "Miner (Pick 1d6)", "weight": 1},
+        {"text": "Rat Catcher (Club 1d6 and Net)", "weight": 1},
+        {"text": "Stable Hand (Pitchfork 1d6)", "weight": 1},
+        {"text": "Tanner (Skinning Knife 1d4)", "weight": 1},
+        {"text": "Woodcutter (Hand Axe 1d6)", "weight": 1},
+        {"text": "Ditch Digger (Spade 1d6)", "weight": 1}
+      ]
+    },
+    {
+      "key": "trade_gear",
+      "label": "Trade Gear & Possessions",
+      "chance_pct": 100,
+      "entries": [
+        "A pouch of dried herbs and 50 feet of hemp rope",
+        "A heavy iron skillet and 3 days of moldy rations",
+        "A leather apron, whetstone, and a spare belt",
+        "A bundle of tallow candles and a flint and steel",
+        "A flask of cheap wine and a clay pipe",
+        "A sack of grain and a wooden measuring rod",
+        "A pair of shears and a bundle of rags",
+        "A skinning knife, salt, and animal sinew",
+        "A small iron pot and a wooden spoon",
+        "A set of dice, a carved wooden figurine, and a blanket"
+      ]
+    },
+    {
+      "key": "pocket_change",
+      "label": "Pocket Change",
+      "chance_pct": 100,
+      "entries": [
+        "[[1d6]] copper pieces",
+        "[[1d4]] copper pieces and a shiny pebble",
+        "[[2d4]] copper pieces",
+        "[[1d3]] silver pieces",
+        "[[1d4]] copper pieces and a copper ring",
+        "A bent copper coin and a rabbit's foot",
+        "[[1d6]] copper pieces and a tallow candle",
+        "No coins at all (broke)"
+      ]
+    }
+  ]
+}

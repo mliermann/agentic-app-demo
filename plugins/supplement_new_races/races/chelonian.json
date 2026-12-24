@@ -1,0 +1,48 @@
+{
+  "id": "chelonian",
+  "name": "Chelonian",
+  "source": "Plugin: BF-New-Races-Supplement-r3",
+  "description": "Sturdy reptilian folk resembling long-necked snapping turtles, native to rivers and swamps with exceptional stamina and aquatic senses.",
+  "ability_min": {
+    "CON": 11
+  },
+  "ability_max": {
+    "DEX": 17
+  },
+  "max_hit_die": 8,
+  "allowed_classes": [
+    "cleric",
+    "fighter",
+    "magic_user",
+    "thief"
+  ],
+  "xp_bonus_pct": 0,
+  "base_languages": [
+    "Common",
+    "Chelonian"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 2,
+    "magic_wands": 0,
+    "paralysis_petrify": 0,
+    "dragon_breath": 0,
+    "spells": 0
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Aquatic Adaptation: Hold breath twice as long as surface folk; underwater vision twice as effective as other races.",
+    "Hardy Constitution: +2 saving throw bonus vs. Death Ray / Poison (poison resilience).",
+    "Chelonian Tongue: Speak their native Chelonian language in addition to Common.",
+    "Darkvision: None.",
+    "Standard Hit Dice: Use normal class Hit Dice."
+  ],
+  "typical_height": "5'2\" – 6'0\"",
+  "typical_weight": "190 – 280 lbs",
+  "typical_age": "30 – 150 years"
+}

@@ -1,0 +1,52 @@
+{
+  "id": "dokkalfar",
+  "name": "Dokkalfar",
+  "source": "Plugin: BF-Dokkalfar-r1",
+  "description": "Haughty subterranean dark elves with acute magic resistance, stealth, and deep vulnerability to daylight and bright illumination.",
+  "ability_min": {
+    "INT": 9
+  },
+  "ability_max": {
+    "CON": 17
+  },
+  "max_hit_die": 6,
+  "allowed_classes": [
+    "cleric",
+    "fighter",
+    "magic_user",
+    "thief",
+    "fighter_magic_user",
+    "magic_user_thief"
+  ],
+  "xp_bonus_pct": 0,
+  "base_languages": [
+    "Common",
+    "Elvish (Dokkalfar)"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 2,
+    "paralysis_petrify": 1,
+    "dragon_breath": 0,
+    "spells": 2
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Darkvision: 60 feet range.",
+    "Light Sensitivity: Sudden exposure to daylight or bright illumination requires a Save vs. Death Ray or blindness for 2d4 rounds; -2 penalty to all attack rolls in bright light; bare skin suffers daylight hazards.",
+    "Stealthy Surprise: Reduce party chance of being surprised by 1 in 1d6.",
+    "Secret Doors: Find secret doors on 1–2 on d6 when actively searching (1 on d6 passively).",
+    "Elvish Dialect: Speak a unique subterranean dialect distinct from surface Elvish.",
+    "Hit Die Cap: Maximum Hit Die is d6 regardless of class.",
+    "Dokkalfar Saves: +2 vs Magic Wands and Spells; +1 vs Paralysis/Petrify."
+  ],
+  "typical_height": "4'9\" – 5'4\"",
+  "typical_weight": "90 – 135 lbs",
+  "typical_age": "100 – 250 years"
+}

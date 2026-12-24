@@ -1513,5 +1513,204 @@ body.ink-saver .cs-notes-lines {
     #888888 24px
   ) !important;
 }
+
+/* ── Level-0 Funnel Squad & 4-Up Compact Grid ── */
+.funnel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.peon-card {
+  background: #FFFFFF;
+  border: 1.25px solid #1B1917;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.peon-card-head {
+  background: var(--wash-subtle);
+  border-bottom: 1px solid #1B1917;
+  padding: 9px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.peon-card-name {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.peon-card-meta {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+
+.peon-card-body {
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.peon-vitals-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  text-align: center;
+}
+
+.peon-vital {
+  border: 1px solid var(--rule);
+  padding: 4px 3px;
+  background: var(--wash-subtle);
+}
+
+.peon-vital-v {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.peon-vital-l {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--ink-muted);
+}
+
+.peon-ab-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+.peon-ab-cell {
+  border: 1px solid var(--rule-light);
+  padding: 3px 2px;
+}
+
+.peon-saves-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+}
+
+.peon-save-cell {
+  border: 1px solid var(--rule-light);
+  padding: 3px 2px;
+  background: var(--wash-subtle);
+}
+
+.peon-kv {
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: var(--ink-2);
+}
+
+.peon-kv strong {
+  color: var(--ink);
+}
+
+.peon-notes-box {
+  border: 1px solid var(--rule-light);
+  min-height: 44px;
+  padding: 4px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--ink-muted);
+  display: flex;
+  justify-content: space-between;
+}
+
+.peon-card-foot {
+  border-top: 1px solid var(--rule);
+  background: var(--wash-subtle);
+  padding: 8px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.peon-grad-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.peon-grad-form select {
+  width: auto;
+  min-height: 30px;
+  padding: 3px 6px;
+  font-size: 0.78rem;
+}
+
+.peon-sheet-4up {
+  max-width: 820px;
+  margin: 0 auto 24px auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.peon-sheet-4up .peon-card {
+  min-height: 455px;
+}
+
+@media (max-width: 820px) {
+  .funnel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .peon-sheet-4up {
+    max-width: none !important;
+    margin: 0 !important;
+    gap: 8px !important;
+    page-break-after: always;
+    break-after: page;
+  }
+  .peon-sheet-4up:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  .peon-sheet-4up .peon-card {
+    min-height: 4.85in !important;
+    border: 1px solid #000000 !important;
+    break-inside: avoid;
+  }
+}
+
+body.ink-saver .peon-card,
+body.ink-saver .peon-card-head,
+body.ink-saver .peon-card-foot,
+body.ink-saver .peon-vital,
+body.ink-saver .peon-save-cell,
+body.ink-saver .peon-ab-cell,
+body.ink-saver .peon-notes-box {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border-color: #000000 !important;
+}
 """
 

@@ -1,0 +1,48 @@
+{
+  "id": "half_orc",
+  "name": "Half-Orc",
+  "source": "Plugin: BF-Half-Humans-Supplement-r5",
+  "description": "Hardy, resourceful hybrids combining human versatility with orcish toughness, keen darkvision, and an intimidating presence among smaller humanoids.",
+  "ability_min": {
+    "CON": 9
+  },
+  "ability_max": {
+    "INT": 17
+  },
+  "max_hit_die": 8,
+  "allowed_classes": [
+    "cleric",
+    "fighter",
+    "magic_user",
+    "thief"
+  ],
+  "xp_bonus_pct": 5,
+  "base_languages": [
+    "Common",
+    "Orcish"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 0,
+    "paralysis_petrify": 0,
+    "dragon_breath": 0,
+    "spells": 0
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Darkvision: 60 feet range.",
+    "Humanoid Presence: +1 bonus on reaction die rolls with humanoids of Human-size or smaller (stacks with CHA modifier).",
+    "Flexible Classes: May become members of any standard class.",
+    "Adaptable Heritage: +5% bonus on all earned experience points.",
+    "Saving Throws: Uses standard class saving throws."
+  ],
+  "typical_height": "5'6\" – 6'4\"",
+  "typical_weight": "160 – 230 lbs",
+  "typical_age": "18 – 55 years"
+}

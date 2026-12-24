@@ -1,0 +1,48 @@
+{
+  "id": "faun",
+  "name": "Faun",
+  "source": "Plugin: BF-New-Races-Supplement-r3",
+  "description": "Merry, fey-blooded agrarian folk with human torsos and goat legs, deeply attuned to music, wine, nature deities, and woodland paths.",
+  "ability_min": {
+    "CON": 9
+  },
+  "ability_max": {},
+  "max_hit_die": 8,
+  "allowed_classes": [
+    "cleric",
+    "fighter",
+    "magic_user",
+    "thief",
+    "druid"
+  ],
+  "xp_bonus_pct": 0,
+  "base_languages": [
+    "Common",
+    "Elvish",
+    "Halfling"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 4,
+    "magic_wands": 4,
+    "paralysis_petrify": 4,
+    "dragon_breath": 3,
+    "spells": 4
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Darkvision: 30 feet range.",
+    "Fey Resilience (Dwarf-like Saves): +4 vs Death Ray/Poison, Wands, Paralysis/Petrify, and Spells; +3 vs Dragon Breath.",
+    "Woodland Languages: Speak Elvish among themselves plus Halfling and Common; many know secret fey tongues (Dryad, Pixie).",
+    "Flexible Classes: May choose any class (nature Clerics and Druids are especially common).",
+    "Standard Hit Dice: Use normal class Hit Dice."
+  ],
+  "typical_height": "4'0\" – 5'0\"",
+  "typical_weight": "85 – 140 lbs",
+  "typical_age": "40 – 160 years"
+}

@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, quote
 from .data_loader import GameData
 from .encounters import CATEGORY_LABELS, SCALE_LABELS, TERRAIN_LABELS
 from .plugins import is_roller_eligible
-from .rules import ABILITY_KEYS, compute_sheet, fmt_mod
+from .rules import ABILITY_KEYS, compute_sheet, fmt_mod, validate_race_class
 from .styles import CSS
 
 BANNER_IMG = "/assets/bfrpg_banner_1798054798690.jpg"
@@ -718,9 +718,12 @@ def render_generator_page(
         f'<option value="{e(a)}"{" selected" if char.get("alignment") == a else ""}>{e(a)}</option>'
         for a in game.rules.get("alignments", ["Lawful", "Neutral", "Chaotic"])
     )
-    level_opts = "".join(
-        f'<option value="{lv}"{" selected" if s["level"] == lv else ""}>Level {lv}</option>'
-        for lv in range(1, 21)
+    level_opts = (
+        f'<option value="0"{" selected" if s["level"] == 0 else ""}>Level 0 (Peon)</option>'
+        + "".join(
+            f'<option value="{lv}"{" selected" if s["level"] == lv else ""}>Level {lv}</option>'
+            for lv in range(1, 21)
+        )
     )
     rand_method_opts = "".join(
         f'<option value="{e(m["id"])}"{" selected" if m["id"] == current_method else ""}>{e(m["label"])}</option>'
@@ -2194,6 +2197,7 @@ def render_party_page(
     sid: str,
     notice: tuple[str, str] | None = None,
     select_mode: str = "all",
+    funnel: dict[str, Any] | None = None,
 ) -> str:
     sid_q = quote(sid)
     size = int(party.get("size", 5))
@@ -2439,8 +2443,244 @@ def render_party_page(
         </table>
       </div>
     </section>
+
+    {_render_funnel_section(funnel, game, sid)}
     """
     return layout("Party Generator", "party", sid, body, notice)
+
+
+def _render_peon_card(
+    peon: dict[str, Any],
+    idx: int,
+    game: GameData,
+    sid: str,
+    interactive: bool = True,
+) -> str:
+    s = compute_sheet(peon, game)
+    is_peon = bool(s.get("is_peon"))
+    sid_q = quote(sid)
+    race = s["race"]
+
+    pdata = (peon.get("plugin_data") or {}).get("funnel_occupations") or {}
+    occ = pdata.get("occupation_and_weapon") or "Peasant Laborer (Club 1d4)"
+    gear = pdata.get("trade_gear") or "Simple trade tools"
+    coins = pdata.get("pocket_change") or "Few copper coins"
+
+    ab_cells = "".join(
+        f'<div class="peon-ab-cell"><strong>{k}</strong><br>{s["scores"][k]} ({fmt_mod(s["mods"][k])})</div>'
+        for k in ABILITY_KEYS
+    )
+    save_cells = "".join(
+        f'<div class="peon-save-cell"><div>{e(sv["short"])}</div><strong>{sv["target"]}</strong></div>'
+        for sv in s.get("saves") or []
+    )
+    langs_str = ", ".join(s.get("languages") or ["Common"])
+
+    if interactive:
+        if is_peon:
+            eligible_classes = [
+                (cid, cdata)
+                for cid, cdata in game.classes.items()
+                if validate_race_class(peon, race, cdata, strict_rules=True)["valid"]
+            ]
+            if not eligible_classes:
+                allowed = race.get("allowed_classes") or list(game.classes.keys())
+                eligible_classes = [(cid, game.classes[cid]) for cid in allowed if cid in game.classes]
+            cls_opts = "".join(
+                f'<option value="{e(cid)}">{e(cdata["name"])}</option>'
+                for cid, cdata in eligible_classes
+            )
+            foot_html = f"""
+            <form method="post" action="/action/graduate_peon" class="peon-grad-form">
+              <input type="hidden" name="sid" value="{e(sid)}">
+              <input type="hidden" name="index" value="{idx}">
+              <select name="target_class_id" aria-label="Target class for {e(peon.get('name') or 'peon')}">{cls_opts}</select>
+              <button type="submit" class="btn btn-primary btn-sm">Graduate to Level 1</button>
+            </form>
+            <div style="display:flex;gap:4px;">
+              <form method="post" action="/action/load_funnel_member" style="display:inline;">
+                <input type="hidden" name="sid" value="{e(sid)}">
+                <input type="hidden" name="index" value="{idx}">
+                <button type="submit" class="btn btn-subtle btn-sm">Edit</button>
+              </form>
+            </div>
+            """
+        else:
+            foot_html = f"""
+            <span class="mono" style="font-size:0.76rem;font-weight:600;color:var(--accent);">
+              Survived &rarr; Level {s['level']} {e(s['cls']['name'])} ({s['hp']} HP)
+            </span>
+            <div style="display:flex;gap:4px;">
+              <form method="post" action="/action/load_funnel_member" style="display:inline;">
+                <input type="hidden" name="sid" value="{e(sid)}">
+                <input type="hidden" name="index" value="{idx}">
+                <button type="submit" class="btn btn-subtle btn-sm">Edit</button>
+              </form>
+              <form method="post" action="/action/save_funnel_member" style="display:inline;">
+                <input type="hidden" name="sid" value="{e(sid)}">
+                <input type="hidden" name="index" value="{idx}">
+                <button type="submit" class="btn btn-accent btn-sm">Save to Roster</button>
+              </form>
+              <a href="/sheet?funnel_idx={idx}&sid={sid_q}" class="btn btn-subtle btn-sm">Sheet</a>
+            </div>
+            """
+    else:
+        if is_peon:
+            foot_html = (
+                '<span class="mono" style="font-size:0.68rem;color:var(--accent);">'
+                'Graduate: [ ] Ftr &nbsp; [ ] Clr &nbsp; [ ] Thf &nbsp; [ ] MU &nbsp; [ ] _____'
+                '</span>'
+            )
+        else:
+            foot_html = (
+                f'<span class="mono" style="font-size:0.68rem;font-weight:600;">'
+                f'SURVIVOR &rarr; Level {s["level"]} {e(s["cls"]["name"])} ({s["hp"]} HP)</span>'
+            )
+
+    dac_note = f"[DAC {s['ac_desc']}]" if s["show_descending_ac"] else "Ascending"
+    return f"""
+    <article class="peon-card">
+      <div class="peon-card-head">
+        <div>
+          <div class="peon-card-name">{e(peon.get('name') or s['name'])}</div>
+          <div class="peon-card-meta">{e(race['name'])} · {e(s['cls']['name'])} · {e(peon.get('alignment') or 'Neutral')}</div>
+        </div>
+        <span class="mono" style="font-size:0.78rem;font-weight:600;color:var(--accent);white-space:nowrap;">#{idx + 1} · L{s['level']}</span>
+      </div>
+      <div class="peon-card-body">
+        <div class="peon-vitals-row">
+          <div class="peon-vital"><div class="peon-vital-v">{s['hp']}</div><div class="peon-vital-l">HP ({'1d4' if is_peon else e(s['hd_label'])})</div></div>
+          <div class="peon-vital"><div class="peon-vital-v">{s['ac']}</div><div class="peon-vital-l">AC {e(dac_note)}</div></div>
+          <div class="peon-vital"><div class="peon-vital-v">{fmt_mod(s['melee_ab'])}/{fmt_mod(s['ranged_ab'])}</div><div class="peon-vital-l">MELEE/RNG</div></div>
+          <div class="peon-vital"><div class="peon-vital-v">{s['move_ft']}'</div><div class="peon-vital-l">{'NORMAL MAN' if is_peon else e(s['enc_tier'].upper())}</div></div>
+        </div>
+        <div class="peon-ab-row">{ab_cells}</div>
+        <div>
+          <div class="mono" style="font-size:0.64rem;font-weight:600;margin-bottom:3px;color:var(--ink);">SAVING THROWS{' (Normal Man)' if is_peon else ''}</div>
+          <div class="peon-saves-row">{save_cells}</div>
+        </div>
+        <div class="peon-kv"><strong>Occupation &amp; Weapon:</strong> {e(occ)}</div>
+        <div class="peon-kv"><strong>Trade Gear:</strong> {e(gear)}</div>
+        <div class="peon-kv"><strong>Pocket Change:</strong> {e(coins)} · <strong>Languages:</strong> {e(langs_str)}</div>
+        <div class="peon-notes-box"><span>CUR HP / LOOT / NOTES</span><span>Max {s['hp']} HP · XP: ____</span></div>
+      </div>
+      <div class="peon-card-foot">{foot_html}</div>
+    </article>
+    """
+
+
+def _render_funnel_section(
+    funnel: dict[str, Any] | None,
+    game: GameData,
+    sid: str,
+) -> str:
+    sid_q = quote(sid)
+    roll_methods = [m for m in game.rules.get("roll_methods", []) if m["id"] != "manual"]
+    cur_count = int((funnel or {}).get("count", 4))
+    cur_method = str((funnel or {}).get("roll_method", "3d6_order"))
+    members = list((funnel or {}).get("members") or [])
+
+    count_opts = "".join(
+        f'<option value="{n}"{" selected" if n == cur_count else ""}>{n} Peon{"s" if n != 1 else ""}</option>'
+        for n in (4, 8, 2, 3, 5, 6, 10)
+    )
+    method_opts = "".join(
+        f'<option value="{e(m["id"])}"{" selected" if m["id"] == cur_method else ""}>{e(m["label"])}</option>'
+        for m in roll_methods
+    )
+    cards_html = "".join(
+        _render_peon_card(peon, idx, game, sid, interactive=True)
+        for idx, peon in enumerate(members)
+    )
+    if not cards_html:
+        cards_html = (
+            '<div class="preview-advisory">'
+            'No funnel squad rolled yet. Click <strong>Roll Funnel Squad</strong> to generate 4 Level-0 commoners with '
+            '1d4 HP, Normal Man saves (17), improvised weapons, and trade gear.'
+            '</div>'
+        )
+
+    export_btns = ""
+    if members:
+        export_btns = f"""
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+          <a href="/export/funnel/pdf?sid={sid_q}" class="btn btn-primary btn-sm">Download 4-Up PDF</a>
+          <a href="/export/funnel/pdf?sid={sid_q}&print_mode=ink_saver" class="btn btn-subtle btn-sm">4-Up PDF (Ink-Saver)</a>
+          <a href="/export/funnel/html?sid={sid_q}" class="btn btn-subtle btn-sm">Print 4-Up Grid (HTML)</a>
+          <a href="/export/funnel/html?sid={sid_q}&print_mode=ink_saver" class="btn btn-subtle btn-sm">4-Up HTML (Ink-Saver)</a>
+          <a href="/export/funnel/json?sid={sid_q}" class="btn btn-subtle btn-sm">Export Funnel JSON</a>
+        </div>
+        """
+
+    return f"""
+    <section class="section-block" id="funnel">
+      <div class="section-header">
+        <h2>Level-0 Funnel Squad (4-Up Peon Mode)</h2>
+        <span class="section-meta">1d4 + CON HP (min 1) · Attack +0 · Normal Man Saves (17) · Graduate survivors to Level 1</span>
+      </div>
+      <form method="post" action="/action/generate_funnel" class="form-grid-3" style="align-items:end;margin-bottom:14px;">
+        <input type="hidden" name="sid" value="{e(sid)}">
+        <div class="field">
+          <label for="funnel_count">Squad Size</label>
+          <select id="funnel_count" name="count">{count_opts}</select>
+        </div>
+        <div class="field">
+          <label for="funnel_roll_method">Rolling Method</label>
+          <select id="funnel_roll_method" name="roll_method">{method_opts}</select>
+        </div>
+        <div class="action-row" style="margin:0;">
+          <button type="submit" class="btn btn-primary">Roll Funnel Squad</button>
+        </div>
+      </form>
+      {export_btns}
+      <div class="funnel-grid">
+        {cards_html}
+      </div>
+    </section>
+    """
+
+
+def render_funnel_print_html(
+    funnel: dict[str, Any],
+    game: GameData,
+    print_mode: str = "standard",
+) -> str:
+    """Standalone printable 4-Up Compact Grid (2x2 quarter-page cards per US Letter page)."""
+    members = list(funnel.get("members") or [])
+    title = funnel.get("name") or "Level-0 Funnel Squad (4-Up Peon Grid)"
+    is_ink_saver = print_mode == "ink_saver"
+    body_cls = ' class="ink-saver"' if is_ink_saver else ""
+
+    pages: list[str] = []
+    for start in range(0, len(members), 4):
+        chunk = members[start : start + 4]
+        cards = "".join(
+            _render_peon_card(peon, start + i, game, "", interactive=False)
+            for i, peon in enumerate(chunk)
+        )
+        pages.append(f'<div class="peon-sheet-4up">{cards}</div>')
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{e(title)} — Basic Fantasy Folio</title>
+  <style>{CSS}</style>
+</head>
+<body{body_cls} style="background:#FFFFFF;padding:16px;">
+  <div class="sheet-toolbar">
+    <div>
+      <strong>{e(title)}</strong><br>
+      <span style="font-size:0.84rem;color:var(--ink-2);">
+        {len(members)} Peon{'s' if len(members) != 1 else ''} · {len(pages)} Page{'s' if len(pages) != 1 else ''} (4-Up 2&times;2 Compact Grid) · Normal Man Saves (17)
+      </span>
+    </div>
+    <span class="mono" style="font-size:0.82rem;color:var(--ink-muted);">{'Ink-Saver B&amp;W Mode · ' if is_ink_saver else ''}Press Ctrl+P / Cmd+P to print 4 cards per page</span>
+  </div>
+  {''.join(pages)}
+</body>
+</html>
+"""
 
 
 def _render_party_overview_sheet(party: dict[str, Any], game: GameData) -> str:

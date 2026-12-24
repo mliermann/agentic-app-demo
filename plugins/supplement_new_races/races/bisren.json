@@ -1,0 +1,53 @@
+{
+  "id": "bisren",
+  "name": "Bisren",
+  "source": "Plugin: BF-New-Races-Supplement-r3",
+  "description": "Large, semi-nomadic bovine-headed folk descended from legendary minotaurs, boasting horned gore attacks and Hit Dice one size larger than normal.",
+  "ability_min": {
+    "STR": 11,
+    "CON": 11
+  },
+  "ability_max": {
+    "DEX": 17,
+    "INT": 17
+  },
+  "max_hit_die": 10,
+  "hit_die_step": 1,
+  "allowed_classes": [
+    "fighter",
+    "cleric",
+    "thief",
+    "ranger",
+    "druid"
+  ],
+  "xp_bonus_pct": 0,
+  "base_languages": [
+    "Common",
+    "Bisren"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 0,
+    "paralysis_petrify": 0,
+    "dragon_breath": 0,
+    "spells": 0
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Larger Hit Dice: Roll Hit Dice one size larger than normal (e.g., Fighter d10, Cleric/Druid d8, Thief d6).",
+    "Horn Gore: Natural gore attack for 1d6 damage (double damage on a charge).",
+    "Great Strength: +1 bonus on rolls to open doors or perform similar feats of strength.",
+    "Clumsy Hands: -10% penalty to Thief Open Locks, Remove Traps, and Pick Pockets.",
+    "Preferred Classes: Commonly Fighters, Clerics, Rangers, or Druids; Thieves are rare.",
+    "Darkvision: None."
+  ],
+  "typical_height": "7'0\" – 8'0\"",
+  "typical_weight": "280 – 380 lbs",
+  "typical_age": "18 – 70 years"
+}

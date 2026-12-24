@@ -1,0 +1,54 @@
+{
+  "id": "phaerim",
+  "name": "Phaerim",
+  "source": "Plugin: BF-New-Races-Supplement-r3",
+  "description": "Reclusive, diminutive winged fey folk standing barely three feet tall, gifted with limited flight, uncanny stealth, and natural arcane aptitude.",
+  "ability_min": {
+    "DEX": 9,
+    "CHA": 11
+  },
+  "ability_max": {
+    "STR": 15
+  },
+  "max_hit_die": 6,
+  "hit_die_step": -1,
+  "allowed_classes": [
+    "cleric",
+    "fighter",
+    "magic_user",
+    "thief",
+    "ranger",
+    "druid"
+  ],
+  "xp_bonus_pct": 0,
+  "base_languages": [
+    "Common",
+    "Phaerim",
+    "Elvish"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 2,
+    "paralysis_petrify": 1,
+    "dragon_breath": 0,
+    "spells": 2
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 1,
+  "weapon_restrictions": "no_large_weapons",
+  "traits": [
+    "Smaller Hit Dice: Roll Hit Dice one size smaller than normal (e.g., Fighter d6, Cleric/Druid d4, Magic-User d3).",
+    "Limited Flight: Dragonfly/butterfly-like wings permit short-range gliding and flight.",
+    "Fey Stealth: 90% chance to hide in forests and 70% indoors when remaining completely still.",
+    "Small Stature: Cannot wield large/two-handed weapons; +1 AC vs. large opponents.",
+    "Phaerim Saves (Elf-like): +2 vs Magic Wands and Spells; +1 vs Paralysis/Petrify.",
+    "Fey Languages: Speak Phaerim, Elvish, and Common; many know Dryad or Pixie tongues."
+  ],
+  "typical_height": "2'8\" – 3'2\"",
+  "typical_weight": "28 – 40 lbs",
+  "typical_age": "80 – 220 years"
+}

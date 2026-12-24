@@ -50,6 +50,7 @@ class Storage:
         self.saved_dir = self.storage_dir / "saved_characters"
         self.rosters_dir = self.storage_dir / "saved_rosters"
         self.parties_dir = self.storage_dir / "parties"
+        self.funnel_sessions_dir = self.storage_dir / "funnel_sessions"
         self.encounter_sessions_dir = self.storage_dir / "encounter_sessions"
         self.db_path = Path(db_path) if db_path else (self.storage_dir / "bfrpg_folio.db")
 
@@ -60,6 +61,7 @@ class Storage:
             self.saved_dir.mkdir(parents=True, exist_ok=True)
             self.rosters_dir.mkdir(parents=True, exist_ok=True)
             self.parties_dir.mkdir(parents=True, exist_ok=True)
+            self.funnel_sessions_dir.mkdir(parents=True, exist_ok=True)
             self.encounter_sessions_dir.mkdir(parents=True, exist_ok=True)
 
     # ── SQLite Helpers ──
@@ -117,6 +119,15 @@ class Storage:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS parties (
+                    sid TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS funnel_sessions (
                     sid TEXT PRIMARY KEY,
                     payload TEXT NOT NULL,
                     updated_at TEXT NOT NULL
@@ -413,6 +424,40 @@ class Storage:
         path = self._safe_path(self.parties_dir, sid)
         if path:
             self._write_json_file(path, party)
+
+    # ── Funnel Squads ──
+
+    def get_funnel(self, sid: str) -> dict[str, Any] | None:
+        if not sid or not SAFE_SID_RE.match(sid):
+            return None
+        if self.backend == "sqlite":
+            with self._db_conn() as conn:
+                row = conn.execute("SELECT payload FROM funnel_sessions WHERE sid = ?", (sid,)).fetchone()
+                return json.loads(row["payload"]) if row else None
+        path = self._safe_path(self.funnel_sessions_dir, sid)
+        return self._read_json_file(path) if path else None
+
+    def save_funnel(self, sid: str, funnel: dict[str, Any]) -> None:
+        if not sid or not SAFE_SID_RE.match(sid):
+            return
+        now_iso = datetime.now(timezone.utc).isoformat()
+        funnel["updated_at"] = now_iso
+        if self.backend == "sqlite":
+            with self._db_conn() as conn:
+                conn.execute(
+                    """
+                    INSERT INTO funnel_sessions (sid, payload, updated_at)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(sid) DO UPDATE SET
+                        payload = excluded.payload,
+                        updated_at = excluded.updated_at
+                    """,
+                    (sid, json.dumps(funnel), now_iso),
+                )
+            return
+        path = self._safe_path(self.funnel_sessions_dir, sid)
+        if path:
+            self._write_json_file(path, funnel)
 
     # ── Encounters ──
 

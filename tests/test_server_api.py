@@ -5,6 +5,7 @@ from __future__ import annotations
 import concurrent.futures
 import io
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -602,6 +603,182 @@ class TestServerHttpAndApi(unittest.TestCase):
         self.assertEqual(st_enc, 200)
         self.assertIn('class="ink-saver"', enc_ink)
         self.assertNotIn("<script", enc_ink.lower())
+
+    def test_funnel_api_exports_and_graduation_flow(self) -> None:
+        # 1. GET /api/character?level=0 returns a Level-0 Peon
+        status_c, _, raw_c = self._get("/api/character?level=0&roll_method=3d6_order&seed=42")
+        self.assertEqual(status_c, 200)
+        c_data = json.loads(raw_c)
+        self.assertEqual(c_data["character"]["level"], 0)
+        self.assertTrue(c_data["computed"]["is_peon"])
+        self.assertEqual(c_data["computed"]["base_attack_bonus"], 0)
+        self.assertTrue(all(sv["target"] == 17 for sv in c_data["computed"]["saving_throws"]))
+
+        # 2. GET & POST /api/funnel deterministic with seed
+        st_f1, _, raw_f1 = self._get("/api/funnel?count=4&roll_method=3d6_order&seed=77")
+        self.assertEqual(st_f1, 200)
+        f1 = json.loads(raw_f1)
+        self.assertEqual(f1["mode"], "funnel")
+        self.assertEqual(f1["count"], 4)
+        self.assertEqual(len(f1["members"]), 4)
+        self.assertTrue(all(m["computed"]["is_peon"] for m in f1["members"]))
+        self.assertTrue(all(m["computed"]["occupation"] for m in f1["members"]))
+
+        st_f2, f2 = self._post_json("/api/funnel", {"count": 4, "roll_method": "3d6_order", "seed": 77})
+        self.assertEqual(st_f2, 200)
+        self.assertEqual(
+            [m["character"]["name"] for m in f1["members"]],
+            [m["character"]["name"] for m in f2["members"]],
+        )
+
+        # 3. Web flow: generate funnel squad, inspect /party, export 4-Up PDF/HTML/JSON, graduate survivor
+        code, loc = self._post_form_noredirect(
+            "/action/generate_funnel",
+            {"sid": "funnel_sess_1", "count": "4", "roll_method": "3d6_order"},
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("#funnel", loc)
+        sid = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)["sid"][0]
+
+        st_p, _, party_html = self._get(f"/party?sid={sid}")
+        self.assertEqual(st_p, 200)
+        self.assertIn("funnel-grid", party_html)
+        self.assertIn("Graduate to Level 1", party_html)
+        self.assertNotIn("<script", party_html.lower())
+
+        # 4-Up PDF (standard and ink-saver)
+        for q_extra in ("", "&print_mode=ink_saver"):
+            with urllib.request.urlopen(self.base_url + f"/export/funnel/pdf?sid={sid}{q_extra}", timeout=10) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertIn("application/pdf", resp.headers.get("Content-Type", ""))
+                pdf_bytes = resp.read()
+                self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4\n"))
+                self.assertIn(b"/MediaBox [0 0 612 792]", pdf_bytes)
+
+        # 4-Up HTML (ink-saver, zero script tags)
+        st_h, _, funnel_html = self._get(f"/export/funnel/html?sid={sid}&print_mode=ink_saver")
+        self.assertEqual(st_h, 200)
+        self.assertIn('class="ink-saver"', funnel_html)
+        self.assertIn("peon-sheet-4up", funnel_html)
+        self.assertNotIn("<script", funnel_html.lower())
+
+        # Funnel JSON
+        st_j, _, funnel_json_raw = self._get(f"/export/funnel/json?sid={sid}")
+        self.assertEqual(st_j, 200)
+        funnel_json = json.loads(funnel_json_raw)
+        self.assertEqual(funnel_json["mode"], "funnel")
+        self.assertEqual(len(funnel_json["members"]), 4)
+
+        # Pick an eligible class for member 0 from the rendered graduation dropdown
+        first_member = funnel_json["members"][0]
+        target_cls = "fighter"
+        m = re.search(
+            r'name="index" value="0".*?<select name="target_class_id"[^>]*>(.*?)</select>',
+            party_html,
+            re.DOTALL,
+        )
+        if m:
+            opt_m = re.search(r'<option value="([^"]+)"', m.group(1))
+            if opt_m:
+                target_cls = opt_m.group(1)
+
+        code, loc = self._post_form_noredirect(
+            "/action/graduate_peon",
+            {"sid": sid, "index": "0", "target_class_id": target_cls},
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc, f"Expected ok graduation redirect for {first_member.get('race_id')}->{target_cls}, got {loc}")
+
+        # Verify graduated survivor sheet via /sheet?funnel_idx=0
+        st_sh, _, sheet_html = self._get(f"/sheet?funnel_idx=0&sid={sid}")
+        self.assertEqual(st_sh, 200)
+        self.assertIn("Level 1", sheet_html)
+        self.assertNotIn("<script", sheet_html.lower())
+
+        # Verify progression_log recorded 0 -> 1 in persisted funnel JSON
+        _, _, after_json_raw = self._get(f"/export/funnel/json?sid={sid}")
+        after_json = json.loads(after_json_raw)
+        grad_m = after_json["members"][0]
+        self.assertEqual(grad_m["level"], 1)
+        self.assertEqual(grad_m["progression_log"][-1]["from_level"], 0)
+        self.assertEqual(grad_m["progression_log"][-1]["to_level"], 1)
+
+    def test_level_zero_generator_web_actions_regression(self) -> None:
+        # 1. Start at Level 1, then switch to Level 0 via /action/update_identity
+        code, loc = self._post_form_noredirect(
+            "/action/randomize_character",
+            {"sid": "lvl0_gen", "level": "1", "roll_method": "3d6_order"},
+        )
+        self.assertEqual(code, 303)
+        sid = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)["sid"][0]
+
+        code, loc = self._post_form_noredirect(
+            "/action/update_identity",
+            {"sid": sid, "level": "0", "name": "Turnip", "alignment": "Neutral", "xp": "0", "starting_gold": "0"},
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc)
+
+        st_home, _, home_html = self._get(f"/?sid={sid}")
+        self.assertEqual(st_home, 200)
+        self.assertIn("Level 0", home_html)
+        self.assertIn("Peon", home_html)
+        self.assertNotIn("<script", home_html.lower())
+
+        # 2. Randomize directly at Level 0
+        code, loc = self._post_form_noredirect(
+            "/action/randomize_character",
+            {"sid": sid, "level": "0", "roll_method": "3d6_order"},
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("Level+0", loc)
+        self.assertIn("Peon", loc)
+
+        # 3. roll_hp, random_name, update_race_class, update_house_rules stay on Level 0 / 1d4
+        code, loc = self._post_form_noredirect("/action/roll_hp", {"sid": sid})
+        self.assertEqual(code, 303)
+        self.assertIn("1d4", loc)
+
+        code, loc = self._post_form_noredirect("/action/random_name", {"sid": sid, "level": "0"})
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc)
+
+        self._post_form_noredirect(
+            "/action/update_abilities",
+            {"sid": sid, "ab_STR": "12", "ab_INT": "12", "ab_WIS": "12", "ab_DEX": "12", "ab_CON": "12", "ab_CHA": "12"},
+        )
+        code, loc = self._post_form_noredirect(
+            "/action/update_race_class", {"sid": sid, "race_id": "human", "class_id": "fighter"}
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("d4", loc)
+
+        code, loc = self._post_form_noredirect(
+            "/action/update_house_rules", {"sid": sid, "reroll_hp_1s": "1", "max_hp_first": "1"}
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc)
+
+        # 4. level_down at Level 0 warns cleanly
+        code, loc = self._post_form_noredirect("/action/level_down", {"sid": sid})
+        self.assertEqual(code, 303)
+        self.assertIn("Level+0", loc)
+
+        # 5. Sheet & PDF render cleanly at Level 0
+        st_sh, _, sheet_html = self._get(f"/sheet?sid={sid}")
+        self.assertEqual(st_sh, 200)
+        self.assertIn("Level-0 Peon", sheet_html)
+        self.assertNotIn("<script", sheet_html.lower())
+
+        with urllib.request.urlopen(self.base_url + f"/export/pdf?sid={sid}", timeout=10) as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertTrue(resp.read().startswith(b"%PDF-1.4\n"))
+
+        # 6. level_up from Level 0 graduates to Level 1 (not Level 2)
+        code, loc = self._post_form_noredirect("/action/level_up", {"sid": sid})
+        self.assertEqual(code, 303)
+        self.assertIn("Level+1", loc)
+        self.assertNotIn("Level+2", loc)
 
 
 if __name__ == "__main__":

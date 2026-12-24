@@ -1,0 +1,51 @@
+{
+  "id": "half_elf",
+  "name": "Half-Elf",
+  "source": "Plugin: BF-Half-Humans-Supplement-r5",
+  "description": "Hybrids of human and elven lineage who blend adaptability with fey grace, avoiding the elven Hit Die cap while gaining modest magic resistance.",
+  "ability_min": {
+    "INT": 9
+  },
+  "ability_max": {
+    "CON": 17
+  },
+  "max_hit_die": 8,
+  "allowed_classes": [
+    "cleric",
+    "fighter",
+    "magic_user",
+    "thief",
+    "fighter_magic_user",
+    "magic_user_thief"
+  ],
+  "xp_bonus_pct": 5,
+  "base_languages": [
+    "Common",
+    "Elvish"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 1,
+    "paralysis_petrify": 0,
+    "dragon_breath": 0,
+    "spells": 1
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Darkvision: 30 feet range.",
+    "Secret Doors: Find secret doors on 1–2 on d6 when actively searching (no automatic cursory detection).",
+    "No Elven Hit Die Cap: Roll standard class Hit Dice (up to d8 for core classes).",
+    "Adaptable Heritage: +5% earned XP bonus (single-class characters only; not applied to combination classes).",
+    "Combination Classes: May advance as Fighter/Magic-User or Magic-User/Thief.",
+    "Half-Elf Saves: +1 vs Magic Wands and Spells."
+  ],
+  "typical_height": "5'0\" – 5'10\"",
+  "typical_weight": "105 – 170 lbs",
+  "typical_age": "40 – 120 years"
+}

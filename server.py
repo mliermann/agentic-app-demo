@@ -42,7 +42,7 @@ from bfrpg.metrics import (
     normalize_route_path,
 )
 from bfrpg.party import build_party_from_members, generate_party
-from bfrpg.pdf import export_character_pdf, export_party_pdf
+from bfrpg.pdf import export_character_pdf, export_funnel_squad_pdf, export_party_pdf
 from bfrpg.plugins import (
     invoke_background_roller,
     is_roller_eligible,
@@ -57,6 +57,7 @@ from bfrpg.rules import (
     apply_house_rules,
     apply_starter_pack,
     auto_assign_for_class,
+    build_funnel_bundle,
     calculate_hp,
     check_equipment_restrictions,
     compute_sheet,
@@ -66,6 +67,7 @@ from bfrpg.rules import (
     generate_character_followers,
     generate_character_retainers,
     generate_random_name,
+    graduate_funnel_character,
     resolve_house_rules,
     retinue_eligibility,
     revert_character_level,
@@ -81,6 +83,7 @@ from bfrpg.templates import (
     render_encounter_print_html,
     render_encounters_page,
     render_extensions_page,
+    render_funnel_print_html,
     render_generator_page,
     render_party_page,
     render_party_print_html,
@@ -263,6 +266,14 @@ class FolioHandler(BaseHTTPRequestHandler):
         STORAGE.save_party(sid, party)
         return party
 
+    def _get_or_create_funnel(self, sid: str) -> dict[str, Any]:
+        funnel = STORAGE.get_funnel(sid)
+        if funnel is not None and funnel.get("members"):
+            return funnel
+        funnel = build_funnel_bundle(GAME, count=4, method="3d6_order")
+        STORAGE.save_funnel(sid, funnel)
+        return funnel
+
     def _get_or_create_encounter(self, sid: str) -> dict[str, Any]:
         enc = STORAGE.get_encounter(sid)
         if enc is not None and enc.get("units") is not None:
@@ -411,7 +422,7 @@ class FolioHandler(BaseHTTPRequestHandler):
         if hr_err is not None or hr is None:
             return 400, hr_err or {"error": "Invalid house rules."}
 
-        level = clamp_int(params.get("level", 1), 1, 20, 1)
+        level = clamp_int(params.get("level", 1), 0, 20, 1)
         include_magic = self._parse_bool(
             params.get("include_magic_items", params.get("magic_items")), default=True
         )
@@ -465,6 +476,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             "system": "Basic Fantasy RPG",
             "character": char,
             "computed": {
+                "is_peon": bool(s.get("is_peon")),
                 "race": s["race"]["name"],
                 "class": s["cls"]["name"],
                 "level": s["level"],
@@ -511,6 +523,79 @@ class FolioHandler(BaseHTTPRequestHandler):
                 "progression_log": char.get("progression_log", []),
                 "plugin_notes": s["plugin_notes"],
             },
+        }
+
+    def _build_api_funnel_response(self, params: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        valid_methods = {m["id"] for m in GAME.rules.get("roll_methods", []) if m["id"] != "manual"}
+        raw_method = str(params.get("roll_method") or params.get("method") or "3d6_order").strip()
+        if raw_method not in valid_methods:
+            return 400, {
+                "error": f"Invalid roll_method '{raw_method}'.",
+                "valid_roll_methods": sorted(valid_methods),
+            }
+
+        count = clamp_int(params.get("count", params.get("size", 4)), 1, 10, 4)
+        seed_val = params.get("seed")
+        if seed_val not in (None, ""):
+            try:
+                rng = random.Random(int(seed_val))
+            except (TypeError, ValueError):
+                rng = random.Random(str(seed_val))
+        else:
+            rng = random.Random()
+
+        hr, hr_err = self._parse_api_house_rules(params)
+        if hr_err is not None or hr is None:
+            return 400, hr_err or {"error": "Invalid house rules."}
+
+        funnel = build_funnel_bundle(
+            GAME,
+            count=count,
+            method=raw_method,
+            house_rules=hr,
+            rng=rng,
+        )
+        members_out = []
+        for m in funnel["members"]:
+            s = compute_sheet(m, GAME)
+            occ_data = (m.get("plugin_data") or {}).get("funnel_occupations") or {}
+            members_out.append(
+                {
+                    "character": m,
+                    "computed": {
+                        "name": s["name"],
+                        "is_peon": bool(s.get("is_peon")),
+                        "race": s["race"]["name"],
+                        "class": s["cls"]["name"],
+                        "level": s["level"],
+                        "hp": s["hp"],
+                        "hit_die": s["hd_label"],
+                        "ac": s["ac"],
+                        "ac_desc": s["ac_desc"],
+                        "show_descending_ac": s["show_descending_ac"],
+                        "base_attack_bonus": s["base_ab"],
+                        "melee_attack_bonus": s["melee_ab"],
+                        "ranged_attack_bonus": s["ranged_ab"],
+                        "movement_ft": s["move_ft"],
+                        "ability_scores": s["scores"],
+                        "ability_modifiers": s["mods"],
+                        "saving_throws": s["saves"],
+                        "languages": s["languages"],
+                        "occupation": occ_data.get("occupation_and_weapon", ""),
+                        "trade_gear": occ_data.get("trade_gear", ""),
+                        "pocket_change": occ_data.get("pocket_change", ""),
+                        "plugin_notes": s["plugin_notes"],
+                    },
+                }
+            )
+        return 200, {
+            "system": "Basic Fantasy RPG",
+            "mode": "funnel",
+            "count": funnel["count"],
+            "roll_method": funnel["roll_method"],
+            "house_rules": funnel["house_rules"],
+            "generated_at": funnel["generated_at"],
+            "members": members_out,
         }
 
     def _build_api_party_response(self, params: dict[str, Any]) -> tuple[int, dict[str, Any]]:
@@ -791,8 +876,9 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "version": "1.3",
                     "endpoints": {
                         "GET /api/options": "List valid races, classes, roll methods, alignments, house-rule defaults, magic item profiles, and encounter types.",
-                        "GET|POST /api/character": "Generate a random character (params: level 1-20, roll_method, race_id, class_id, include_magic_items, magic_chance_pct, include_retainers, retainer_count, include_familiar, max_hp_first, reroll_hp_1s, wis_mental_saves, strict_rules, include_coin_weight, show_descending_ac, dac_base, encumbrance_mode, seed).",
+                        "GET|POST /api/character": "Generate a random character (params: level 0-20, roll_method, race_id, class_id, include_magic_items, magic_chance_pct, include_retainers, retainer_count, include_familiar, max_hp_first, reroll_hp_1s, wis_mental_saves, strict_rules, include_coin_weight, show_descending_ac, dac_base, encumbrance_mode, seed).",
                         "GET|POST /api/party": "Generate a balanced random party (params: size 3-10, min_level 1-6, max_level 1-6, roll_method, include_magic_items, max_hp_first, reroll_hp_1s, wis_mental_saves, include_coin_weight, show_descending_ac, dac_base, encumbrance_mode, seed).",
+                        "GET|POST /api/funnel": "Generate a Level-0 funnel squad of peons (params: count 1-10, roll_method, max_hp_first, reroll_hp_1s, wis_mental_saves, show_descending_ac, dac_base, encumbrance_mode, seed).",
                         "GET|POST /api/encounter": "Generate a random humanoid encounter (params: encounter_id, category, terrain, scale, include_magic_items, seed).",
                         "GET|POST /api/random_tables": "List loaded JSON random tables or roll on a table set (params: table_id, purpose, roll, seed).",
                         "GET|POST /api/rosters": "List persisted saved rosters or persist a new named roster from saved character IDs or member objects.",
@@ -801,10 +887,12 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "magic_item_rule": "10% per level above 1 chance per class-appropriate item slot (L1=0%, L2=10%, L3=20%, L4=30%, ... capped at 100%).",
                     "examples": [
                         "/api/options",
+                        "/api/character?level=0&roll_method=3d6_order&seed=42",
                         "/api/character?level=3&class_id=fighter&roll_method=4d6_drop_lowest&max_hp_first=true&show_descending_ac=true",
                         "/api/character?level=3&class_id=magic_user&include_familiar=true&encumbrance_mode=slots&include_coin_weight=true&seed=7",
                         "/api/character?level=10&class_id=fighter&include_retainers=true&seed=42",
                         "/api/party?size=5&min_level=1&max_level=4&wis_mental_saves=true",
+                        "/api/funnel?count=4&roll_method=3d6_order&seed=42",
                         "/api/encounter?category=humanoid&terrain=hills&scale=standard",
                         "/api/encounter?encounter_id=merchant_caravan&scale=large&seed=7",
                         "/api/random_tables",
@@ -896,6 +984,14 @@ class FolioHandler(BaseHTTPRequestHandler):
             self._send_json(payload, status=status)
             return
 
+        if path == "/api/funnel":
+            params = {k: vals[0] for k, vals in qs.items() if vals}
+            status, payload = self._build_api_funnel_response(params)
+            if status == 200:
+                METRICS.inc_party_generated("api")
+            self._send_json(payload, status=status)
+            return
+
         if path == "/api/encounter":
             params = {k: vals[0] for k, vals in qs.items() if vals}
             status, payload = self._build_api_encounter_response(params)
@@ -975,6 +1071,7 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path in ("/export/json", "/export/text", "/export/html", "/export/pdf"):
             cid = self._first(qs, "id", "")
             party_idx_raw = self._first(qs, "party_idx", "")
+            funnel_idx_raw = self._first(qs, "funnel_idx", "")
             sid = self._first(qs, "sid", "")
             char = STORAGE.get_saved_character(cid) if cid else None
             if char is None and party_idx_raw != "" and sid:
@@ -983,6 +1080,12 @@ class FolioHandler(BaseHTTPRequestHandler):
                 members = party.get("members", [])
                 if 0 <= p_idx < len(members):
                     char = members[p_idx]
+            if char is None and funnel_idx_raw != "" and sid:
+                funnel = self._get_or_create_funnel(sid)
+                f_idx = clamp_int(funnel_idx_raw, -1, 99, -1)
+                f_members = funnel.get("members", [])
+                if 0 <= f_idx < len(f_members):
+                    char = f_members[f_idx]
             if char is None:
                 char = STORAGE.get_session(sid) if sid else None
             if char is None:
@@ -1204,6 +1307,41 @@ class FolioHandler(BaseHTTPRequestHandler):
                 )
             return
 
+        if path in ("/export/funnel/json", "/export/funnel/html", "/export/funnel/pdf"):
+            sid, _, _ = self._get_or_create_session(qs)
+            funnel = self._get_or_create_funnel(sid)
+            print_mode = self._resolve_print_mode(qs)
+            ink_saver = print_mode == "ink_saver"
+            members = list(funnel.get("members") or [])
+            base_name = safe_filename(f"bfrpg_funnel_{len(members)}", "x")[:-2]
+            if path == "/export/funnel/pdf":
+                METRICS.inc_export("party", "pdf")
+                self._send(
+                    export_funnel_squad_pdf(
+                        members,
+                        GAME,
+                        title=funnel.get("name") or "Basic Fantasy Funnel Squad (4-Up Peon Grid)",
+                        ink_saver=ink_saver,
+                    ),
+                    "application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
+                )
+            elif path == "/export/funnel/json":
+                METRICS.inc_export("party", "json")
+                self._send(
+                    json.dumps(funnel, indent=2) + "\n",
+                    "application/json; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.json"'},
+                )
+            else:
+                METRICS.inc_export("party", "html")
+                self._send(
+                    render_funnel_print_html(funnel, GAME, print_mode=print_mode),
+                    "text/html; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{base_name}.html"'},
+                )
+            return
+
         if path == "/":
             sid, char, _ = self._get_or_create_session(qs)
             notice = self._extract_notice(qs)
@@ -1213,9 +1351,10 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path == "/party":
             sid, _, _ = self._get_or_create_session(qs)
             party = self._get_or_create_party(sid)
+            funnel = self._get_or_create_funnel(sid)
             notice = self._extract_notice(qs)
             select_mode = self._first(qs, "select", "all")
-            self._send(render_party_page(party, GAME, sid, notice, select_mode=select_mode))
+            self._send(render_party_page(party, GAME, sid, notice, select_mode=select_mode, funnel=funnel))
             return
 
         if path in ("/export/encounter/html", "/export/encounter/json", "/export/encounter/text"):
@@ -1255,6 +1394,7 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path == "/sheet":
             cid = self._first(qs, "id", "")
             party_idx_raw = self._first(qs, "party_idx", "")
+            funnel_idx_raw = self._first(qs, "funnel_idx", "")
             sid, draft_char, _ = self._get_or_create_session(qs)
             char = None
             export_query = f"sid={urllib.parse.quote(sid)}"
@@ -1269,6 +1409,13 @@ class FolioHandler(BaseHTTPRequestHandler):
                 if 0 <= p_idx < len(members):
                     char = members[p_idx]
                     export_query = f"party_idx={p_idx}&sid={urllib.parse.quote(sid)}"
+            elif funnel_idx_raw != "":
+                funnel = self._get_or_create_funnel(sid)
+                f_idx = clamp_int(funnel_idx_raw, -1, 99, -1)
+                f_members = funnel.get("members", [])
+                if 0 <= f_idx < len(f_members):
+                    char = f_members[f_idx]
+                    export_query = f"funnel_idx={f_idx}&sid={urllib.parse.quote(sid)}"
             if char is None:
                 char = draft_char
             notice = self._extract_notice(qs)
@@ -1320,7 +1467,7 @@ class FolioHandler(BaseHTTPRequestHandler):
     def _do_POST_inner(self) -> None:
         path, _ = self._parse_qs()
 
-        if path in ("/api/character", "/api/party", "/api/encounter", "/api/random_tables", "/api/rosters"):
+        if path in ("/api/character", "/api/party", "/api/funnel", "/api/encounter", "/api/random_tables", "/api/rosters"):
             body, err = self._read_json_body()
             if err is not None:
                 self._send_json({"error": err}, status=400)
@@ -1370,6 +1517,10 @@ class FolioHandler(BaseHTTPRequestHandler):
                 status, payload = self._build_api_party_response(body or {})
                 if status == 200:
                     METRICS.inc_party_generated("api")
+            elif path == "/api/funnel":
+                status, payload = self._build_api_funnel_response(body or {})
+                if status == 200:
+                    METRICS.inc_party_generated("api")
             elif path == "/api/random_tables":
                 status, payload = self._build_api_random_tables_response(body or {}, force_roll=True)
             else:
@@ -1396,7 +1547,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             if "max_hp_first" in form:
                 active_hr["max_hp_first"] = self._first(form, "max_hp_first") == "1"
             cur_method = self._first(form, "roll_method", char.get("roll_method", "4d6_drop_lowest"))
-            cur_level = clamp_int(self._first(form, "level", str(char.get("level", 1))), 1, 20, 1)
+            cur_level = clamp_int(self._first(form, "level", str(char.get("level", 1))), 0, 20, 1)
             include_ret = self._first(form, "include_retainers", "") == "1"
             opt_plugins = [
                 br["plugin_id"]
@@ -1415,7 +1566,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             STORAGE.save_session(sid, char)
             METRICS.inc_character_generated("web")
             race_name = GAME.races[char["race_id"]]["name"]
-            cls_name = GAME.classes[char["class_id"]]["name"]
+            cls_name = "Peon" if char["level"] == 0 else GAME.classes[char["class_id"]]["name"]
             extra_notes = []
             if include_ret:
                 if char.get("retainers"):
@@ -1522,19 +1673,25 @@ class FolioHandler(BaseHTTPRequestHandler):
                 return
             char["race_id"] = new_rid
             char["class_id"] = new_cid
-            # Re-roll HP for new HD if switching race/class
-            hd = effective_hit_die(race, cls_data)
-            hp_after_9 = int(cls_data.get("hp_after_9", 2))
+            # Re-roll HP for new HD if switching race/class (Level-0 peons stay on 1d4)
+            cur_lvl = int(char.get("level", 1))
             con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
-            hp, rolls = roll_hit_points(
-                int(char.get("level", 1)),
-                hd,
-                con_mod,
-                bool(hr["max_hp_first"]),
-                hp_after_9=hp_after_9,
-                rng=rng,
-                reroll_1s=bool(hr["reroll_hp_1s"]),
-            )
+            if cur_lvl == 0:
+                hd = 4
+                peon_die = roll_single_hp_die(4, is_first=True, max_first=False, reroll_1s=bool(hr["reroll_hp_1s"]), rng=rng)
+                hp, rolls = max(1, peon_die + con_mod), [peon_die]
+            else:
+                hd = effective_hit_die(race, cls_data)
+                hp_after_9 = int(cls_data.get("hp_after_9", 2))
+                hp, rolls = roll_hit_points(
+                    cur_lvl,
+                    hd,
+                    con_mod,
+                    bool(hr["max_hp_first"]),
+                    hp_after_9=hp_after_9,
+                    rng=rng,
+                    reroll_1s=bool(hr["reroll_hp_1s"]),
+                )
             char["hp"] = hp
             char["hp_rolls"] = rolls
             char["hp_override"] = None
@@ -1571,17 +1728,31 @@ class FolioHandler(BaseHTTPRequestHandler):
             lvl = int(char.get("level", 1))
             rolls = list(char.get("hp_rolls") or [])
             hp_changed = False
-            if merged["max_hp_first"] and rolls and rolls[0] != hd:
-                rolls[0] = hd
-                hp_changed = True
-            if merged["reroll_hp_1s"] and hd > 1 and rolls:
-                for idx, val in enumerate(rolls):
-                    if val == 1:
-                        rolls[idx] = roll_single_hp_die(hd, rng, reroll_1s=True)
-                        hp_changed = True
-            if hp_changed:
-                char["hp_rolls"] = rolls
-                char["hp"] = calculate_hp(lvl, hd, con_mod, rolls, hp_after_9=hp_after_9)
+            if lvl == 0:
+                if merged["reroll_hp_1s"] and rolls and rolls[0] == 1:
+                    rolls[0] = roll_single_hp_die(4, is_first=True, max_first=False, reroll_1s=True, rng=rng)
+                    hp_changed = True
+                if hp_changed:
+                    char["hp_rolls"] = rolls
+                    char["hp"] = max(1, rolls[0] + con_mod)
+            else:
+                if merged["max_hp_first"] and rolls and rolls[0] != hd:
+                    rolls[0] = hd
+                    hp_changed = True
+                if merged["reroll_hp_1s"] and hd > 1 and rolls:
+                    for idx, val in enumerate(rolls):
+                        if val == 1:
+                            rolls[idx] = roll_single_hp_die(
+                                hd,
+                                is_first=(idx == 0),
+                                max_first=bool(merged["max_hp_first"]),
+                                reroll_1s=True,
+                                rng=rng,
+                            )
+                            hp_changed = True
+                if hp_changed:
+                    char["hp_rolls"] = rolls
+                    char["hp"] = calculate_hp(lvl, hd, con_mod, rolls, hp_after_9=hp_after_9)
             STORAGE.save_session(sid, char)
             mode_label = "Slots" if merged["encumbrance_mode"] == "slots" else "Weight"
             strict_label = "Strict" if merged["strict_rules"] else "Relaxed"
@@ -1623,7 +1794,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             char["notes"] = self._first(form, "notes", "")[:2000]
             char["xp"] = clamp_int(self._first(form, "xp", "0"), 0, 9_999_999, 0)
             old_lvl = int(char.get("level", 1))
-            new_lvl = clamp_int(self._first(form, "level", "1"), 1, 20, 1)
+            new_lvl = clamp_int(self._first(form, "level", "1"), 0, 20, 1)
             char["level"] = new_lvl
             max_first = self._first(form, "max_hp_first") == "1"
             hr = apply_house_rules(char, {"max_hp_first": max_first}, GAME)
@@ -1631,20 +1802,35 @@ class FolioHandler(BaseHTTPRequestHandler):
             hp_ov = self._first(form, "hp_override", "").strip()
             char["hp_override"] = clamp_int(hp_ov, 1, 999, 1) if hp_ov else None
             if new_lvl != old_lvl:
-                race = GAME.races[char["race_id"]]
-                cls_data = GAME.classes[char["class_id"]]
-                hd = effective_hit_die(race, cls_data)
-                hp_after_9 = int(cls_data.get("hp_after_9", 2))
                 con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
-                hd_levels = min(new_lvl, 9)
-                rolls = list(char.get("hp_rolls") or [])
-                while len(rolls) < hd_levels:
-                    if len(rolls) == 0 and hr["max_hp_first"]:
-                        rolls.append(hd)
-                    else:
-                        rolls.append(roll_single_hp_die(hd, rng, reroll_1s=bool(hr["reroll_hp_1s"])))
-                char["hp_rolls"] = rolls[:hd_levels]
-                char["hp"] = calculate_hp(new_lvl, hd, con_mod, char["hp_rolls"], hp_after_9=hp_after_9)
+                if new_lvl == 0:
+                    peon_die = roll_single_hp_die(4, is_first=True, max_first=False, reroll_1s=bool(hr["reroll_hp_1s"]), rng=rng)
+                    char["hp_rolls"] = [peon_die]
+                    char["hp"] = max(1, peon_die + con_mod)
+                    pdata = char.setdefault("plugin_data", {})
+                    if "funnel_occupations" not in pdata and "funnel_occupations" in GAME.random_tables:
+                        pdata["funnel_occupations"] = RandomTableHandler.roll_table_set(
+                            GAME.random_tables["funnel_occupations"], rng
+                        )
+                else:
+                    race = GAME.races[char["race_id"]]
+                    cls_data = GAME.classes[char["class_id"]]
+                    hd = effective_hit_die(race, cls_data)
+                    hp_after_9 = int(cls_data.get("hp_after_9", 2))
+                    hd_levels = min(new_lvl, 9)
+                    rolls = [] if old_lvl == 0 else list(char.get("hp_rolls") or [])
+                    while len(rolls) < hd_levels:
+                        rolls.append(
+                            roll_single_hp_die(
+                                hd,
+                                is_first=(len(rolls) == 0),
+                                max_first=bool(hr["max_hp_first"]),
+                                reroll_1s=bool(hr["reroll_hp_1s"]),
+                                rng=rng,
+                            )
+                        )
+                    char["hp_rolls"] = rolls[:hd_levels]
+                    char["hp"] = calculate_hp(new_lvl, hd, con_mod, char["hp_rolls"], hp_after_9=hp_after_9)
             cls_data_cur = GAME.classes.get(char.get("class_id", "fighter"), {})
             elig_cur = retinue_eligibility(new_lvl, char["ability_scores"]["CHA"], cls_data_cur, GAME)
             if not elig_cur["retainer_eligible"]:
@@ -1678,7 +1864,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             if "xp" in form:
                 char["xp"] = clamp_int(self._first(form, "xp", "0"), 0, 9_999_999, 0)
             if "level" in form:
-                char["level"] = clamp_int(self._first(form, "level", str(char.get("level", 1))), 1, 20, 1)
+                char["level"] = clamp_int(self._first(form, "level", str(char.get("level", 1))), 0, 20, 1)
             rid = char.get("race_id", "human")
             char["name"] = generate_random_name(
                 rid, GAME, rng, current_name=char.get("name", ""), include_surname=True
@@ -1701,21 +1887,26 @@ class FolioHandler(BaseHTTPRequestHandler):
             hp_after_9 = int(cls_data.get("hp_after_9", 2))
             con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
             lvl = int(char.get("level", 1))
-            hp, rolls = roll_hit_points(
-                lvl,
-                hd,
-                con_mod,
-                bool(hr["max_hp_first"]),
-                hp_after_9=hp_after_9,
-                rng=rng,
-                reroll_1s=bool(hr["reroll_hp_1s"]),
-            )
+            if lvl == 0:
+                peon_die = roll_single_hp_die(4, is_first=True, max_first=False, reroll_1s=bool(hr["reroll_hp_1s"]), rng=rng)
+                hp, rolls = max(1, peon_die + con_mod), [peon_die]
+                hd_str = "1d4 (Level-0 Peon)"
+            else:
+                hp, rolls = roll_hit_points(
+                    lvl,
+                    hd,
+                    con_mod,
+                    bool(hr["max_hp_first"]),
+                    hp_after_9=hp_after_9,
+                    rng=rng,
+                    reroll_1s=bool(hr["reroll_hp_1s"]),
+                )
+                flat = max(0, lvl - 9) * hp_after_9
+                hd_str = f"{len(rolls)}d{hd}+{flat}" if flat else f"{len(rolls)}d{hd}"
             char["hp"] = hp
             char["hp_rolls"] = rolls
             char["hp_override"] = None
             STORAGE.save_session(sid, char)
-            flat = max(0, lvl - 9) * hp_after_9
-            hd_str = f"{len(rolls)}d{hd}+{flat}" if flat else f"{len(rolls)}d{hd}"
             self._redir_with_notice("/", sid, f"Rolled {hp} HP ({hd_str}).", "ok", "#identity")
             return
 
@@ -2100,6 +2291,68 @@ class FolioHandler(BaseHTTPRequestHandler):
                 self._redir_with_notice("/", sid, f"Loaded '{members[idx].get('name') or 'Member'}' into the editor.", "ok")
                 return
             self._redir_with_notice("/party", sid, "Party member not found.", "warn")
+            return
+
+        # ── Level-0 Funnel Squad actions ──
+        if path == "/action/generate_funnel":
+            count = clamp_int(self._first(form, "count", "4"), 1, 10, 4)
+            method = self._first(form, "roll_method", "3d6_order")
+            funnel_hr = resolve_house_rules(char, GAME)
+            funnel = build_funnel_bundle(
+                GAME,
+                count=count,
+                method=method,
+                house_rules=funnel_hr,
+                rng=rng,
+            )
+            STORAGE.save_funnel(sid, funnel)
+            METRICS.inc_party_generated("web")
+            self._redir_with_notice(
+                "/party",
+                sid,
+                f"Rolled {funnel['count']} Level-0 peons ({funnel['roll_method']}). Print the 4-Up grid or graduate survivors to Level 1.",
+                "ok",
+                "#funnel",
+            )
+            return
+
+        if path == "/action/graduate_peon":
+            funnel = self._get_or_create_funnel(sid)
+            members = list(funnel.get("members") or [])
+            idx = clamp_int(self._first(form, "index", "-1"), -1, len(members) - 1, -1)
+            target_class_id = self._first(form, "target_class_id", "").strip().lower()
+            if not (0 <= idx < len(members)):
+                self._redir_with_notice("/party", sid, "Funnel peon not found.", "warn", "#funnel")
+                return
+            ok, msg, updated = graduate_funnel_character(members[idx], target_class_id, GAME, rng=rng)
+            if ok:
+                members[idx] = updated
+                funnel["members"] = members
+                STORAGE.save_funnel(sid, funnel)
+            self._redir_with_notice("/party", sid, msg, "ok" if ok else "warn", "#funnel")
+            return
+
+        if path == "/action/load_funnel_member":
+            funnel = self._get_or_create_funnel(sid)
+            idx = clamp_int(self._first(form, "index", "-1"), -1, 99, -1)
+            members = funnel.get("members", [])
+            if 0 <= idx < len(members):
+                STORAGE.save_session(sid, dict(members[idx]))
+                self._redir_with_notice("/", sid, f"Loaded '{members[idx].get('name') or 'Peon'}' into the editor.", "ok")
+                return
+            self._redir_with_notice("/party", sid, "Funnel peon not found.", "warn", "#funnel")
+            return
+
+        if path == "/action/save_funnel_member":
+            funnel = self._get_or_create_funnel(sid)
+            idx = clamp_int(self._first(form, "index", "-1"), -1, 99, -1)
+            members = funnel.get("members", [])
+            if 0 <= idx < len(members):
+                peon_copy = dict(members[idx])
+                STORAGE.save_character(peon_copy)
+                self._redir_with_notice("/roster", sid, f"Saved '{peon_copy.get('name') or 'Peon'}' to your roster.", "ok")
+                return
+            self._redir_with_notice("/party", sid, "Funnel peon not found.", "warn", "#funnel")
             return
 
         # ── Encounter Generator actions ──

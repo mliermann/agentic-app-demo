@@ -10,6 +10,7 @@ from typing import Any
 from .data_loader import GameData
 from .magic_items import magic_item_chance_pct, roll_magic_items
 from .plugins import invoke_background_roller, invoke_note_hook, is_roller_eligible
+from .random_tables import RandomTableHandler
 
 ABILITY_KEYS = ["STR", "INT", "WIS", "DEX", "CON", "CHA"]
 
@@ -204,6 +205,14 @@ def auto_assign_for_class(scores: dict[str, int], cls_data: dict[str, Any]) -> d
 
 def effective_hit_die(race: dict[str, Any], cls_data: dict[str, Any]) -> int:
     hd = int(cls_data.get("hit_die", 6))
+    step = int(race.get("hit_die_step", 0) or 0)
+    if step != 0:
+        ladder = [3, 4, 6, 8, 10, 12]
+        idx = ladder.index(hd) if hd in ladder else min(range(len(ladder)), key=lambda i: abs(ladder[i] - hd))
+        hd = ladder[max(0, min(len(ladder) - 1, idx + step))]
+        if cls_data.get("ignore_race_hd_cap") or step > 0:
+            return hd
+        return min(hd, int(race.get("max_hit_die", 8)))
     if cls_data.get("ignore_race_hd_cap"):
         return hd
     return min(hd, int(race.get("max_hit_die", 8)))
@@ -447,20 +456,32 @@ def create_random_character(
         roll_history = breakdowns
 
     class_max_lvl = int(cls_data.get("max_level") or 20)
-    level = max(1, min(class_max_lvl, int(level)))
-    hd = effective_hit_die(race, cls_data)
-    hp_after_9 = int(cls_data.get("hp_after_9", 2))
+    level = max(0, min(class_max_lvl, int(level)))
+    is_peon = level == 0
     con_mod = ability_mod(final_scores["CON"], game)
-    hp, hp_rolls = roll_hit_points(
-        level,
-        hd,
-        con_mod,
-        max_first=bool(resolved_hr["max_hp_first"]),
-        hp_after_9=hp_after_9,
-        rng=rng,
-        reroll_1s=bool(resolved_hr["reroll_hp_1s"]),
-    )
-    gold, gold_dice = roll_starting_gold(game, rng)
+    if is_peon:
+        hd = 4
+        hp_after_9 = 0
+        die_roll = rng.randint(1, 4)
+        if resolved_hr["reroll_hp_1s"] and die_roll == 1:
+            die_roll = rng.randint(2, 4)
+        hp_rolls = [die_roll]
+        hp = max(1, die_roll + con_mod)
+        gold_dice = [rng.randint(1, 4)]
+        gold = 0
+    else:
+        hd = effective_hit_die(race, cls_data)
+        hp_after_9 = int(cls_data.get("hp_after_9", 2))
+        hp, hp_rolls = roll_hit_points(
+            level,
+            hd,
+            con_mod,
+            max_first=bool(resolved_hr["max_hp_first"]),
+            hp_after_9=hp_after_9,
+            rng=rng,
+            reroll_1s=bool(resolved_hr["reroll_hp_1s"]),
+        )
+        gold, gold_dice = roll_starting_gold(game, rng)
     age, height, weight = _random_age_height_weight(race, rng)
     alignment = rng.choice(["Lawful", "Neutral", "Chaotic"])
 
@@ -472,8 +493,8 @@ def create_random_character(
 
     # Populate spells across all unlocked spell levels (1-6)
     spells_known: list[str] = []
-    spell_type = cls_data.get("spellcaster")
-    spell_slots = get_spell_slots(cls_data, level)
+    spell_type = None if is_peon else cls_data.get("spellcaster")
+    spell_slots = {} if is_peon else get_spell_slots(cls_data, level)
     if spell_type:
         sp_book = game.spells.get(spell_type) or {}
         if spell_type in ("magic_user", "necromancer"):
@@ -498,7 +519,16 @@ def create_random_character(
                 if sp_list:
                     spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
 
-    xp = int((cls_data.get("levels", {}).get(str(level), {}) or {}).get("xp", 0))
+    xp = 0 if is_peon else int((cls_data.get("levels", {}).get(str(level), {}) or {}).get("xp", 0))
+
+    plugin_data: dict[str, Any] = {}
+    if is_peon and "funnel_occupations" in game.random_tables:
+        try:
+            rolled_funnel = RandomTableHandler.roll_table_set(game.random_tables["funnel_occupations"], rng)
+            if rolled_funnel:
+                plugin_data["funnel_occupations"] = rolled_funnel
+        except Exception:
+            pass
 
     char: dict[str, Any] = {
         "id": uuid.uuid4().hex[:10],
@@ -534,19 +564,20 @@ def create_random_character(
         "bonus_languages": bonus_languages,
         "magic_items": [],
         "magic_item_roll": {},
-        "include_retainers": bool(include_retainers),
+        "include_retainers": False if is_peon else bool(include_retainers),
         "retainers": [],
         "followers": None,
         "notes": "",
-        "plugin_data": {},
+        "plugin_data": plugin_data,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
 
-    # Equip starter pack fitting budget & race/class rules
-    apply_starter_pack(char, game)
+    # Equip starter pack fitting budget & race/class rules (skip for Level-0 peons)
+    if not is_peon:
+        apply_starter_pack(char, game)
 
     # Roll class-appropriate magic items (10% per level above 1 per item slot)
-    if include_magic_items:
+    if include_magic_items and not is_peon:
         magic_items, magic_summary = roll_magic_items(
             race, cls_data, level, game, rng=rng, chance_override_pct=magic_chance_override_pct
         )
@@ -559,17 +590,17 @@ def create_random_character(
         if isinstance(include_optional_plugins, (set, list, tuple))
         else set()
     )
-    if opt_all:
+    if opt_all and not is_peon:
         char["include_optional_plugins"] = [
             br["plugin_id"] for br in game.registry.background_rollers if br.get("optional")
         ]
-    elif opt_set:
+    elif opt_set and not is_peon:
         char["include_optional_plugins"] = sorted(opt_set)
 
     # Roll plugin backgrounds (and opted-in optional plugin hooks) if enabled
     for roller in game.registry.background_rollers:
         pid = roller["plugin_id"]
-        if roller.get("optional") and not (opt_all or pid in opt_set):
+        if roller.get("optional") and (is_peon or not (opt_all or pid in opt_set)):
             continue
         if not is_roller_eligible(roller, char, game):
             continue
@@ -581,7 +612,7 @@ def create_random_character(
             pass
 
     # Roll retainers (Level 2+) and stronghold followers (Level 9+) if requested
-    if include_retainers:
+    if include_retainers and not is_peon:
         elig = retinue_eligibility(level, final_scores["CHA"], cls_data, game)
         if elig["retainer_eligible"]:
             rets, _ = generate_character_retainers(char, game, count=retainer_count, rng=rng)
@@ -870,7 +901,12 @@ def advance_character_level(
     lvl_table = cls_data.get("levels", {})
     numeric_lvls = sorted(int(k) for k in lvl_table.keys() if str(k).isdigit())
     class_max_lvl = int(cls_data.get("max_level") or (numeric_lvls[-1] if numeric_lvls else 20))
-    cur_lvl = max(1, min(class_max_lvl, int(char.get("level", 1))))
+    raw_lvl = int(char.get("level", 1))
+    if raw_lvl == 0:
+        ok, msg, _ = graduate_funnel_character(char, char.get("class_id", "fighter"), game, rng=rng)
+        entry = (char.get("progression_log") or [{}])[-1] if ok else {}
+        return ok, msg, entry
+    cur_lvl = max(1, min(class_max_lvl, raw_lvl))
 
     if cur_lvl >= class_max_lvl:
         return False, f"{cls_data['name']} is already at maximum level (Level {class_max_lvl}).", {}
@@ -977,7 +1013,10 @@ def revert_character_level(char: dict[str, Any], game: GameData) -> tuple[bool, 
     """Safely step down 1 level, using progression_log when available."""
     race = game.races.get(char.get("race_id", "human")) or next(iter(game.races.values()))
     cls_data = game.classes.get(char.get("class_id", "fighter")) or next(iter(game.classes.values()))
-    cur_lvl = max(1, int(char.get("level", 1)))
+    raw_lvl = int(char.get("level", 1))
+    if raw_lvl <= 0:
+        return False, "Character is already at Level 0 (Peon)."
+    cur_lvl = max(1, raw_lvl)
     if cur_lvl <= 1:
         return False, "Character is already at Level 1."
 
@@ -1265,11 +1304,12 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
     lvl_table = cls_data.get("levels", {})
     numeric_lvls = sorted(int(k) for k in lvl_table.keys() if str(k).isdigit())
     class_max_lvl = int(cls_data.get("max_level") or (numeric_lvls[-1] if numeric_lvls else 20))
-    requested_level = max(1, min(20, int(char.get("level", 1))))
-    level = min(requested_level, class_max_lvl)
+    requested_level = int(char.get("level", 1))
+    is_peon = (requested_level == 0)
+    level = 0 if is_peon else min(max(1, requested_level), class_max_lvl)
     lvl_key = str(level)
     lvl_data = lvl_table.get(lvl_key)
-    if lvl_data is None and numeric_lvls:
+    if lvl_data is None and numeric_lvls and not is_peon:
         below = [n for n in numeric_lvls if n <= level]
         lvl_data = lvl_table.get(str(max(below) if below else numeric_lvls[0])) or {}
     lvl_data = lvl_data or {}
@@ -1279,19 +1319,39 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
     mods = {k: ability_mod(scores[k], game) for k in ABILITY_KEYS}
     retainers, loyalty = ability_charisma_details(scores["CHA"], game)
 
-    hd = effective_hit_die(race, cls_data)
-    hp_after_9 = int(cls_data.get("hp_after_9", 2))
-    hd_levels = min(level, 9)
-    flat_levels = max(0, level - 9)
-    flat_hp_bonus = flat_levels * max(0, hp_after_9)
-    hd_label = f"{hd_levels}d{hd}+{flat_hp_bonus}" if flat_hp_bonus > 0 else f"{hd_levels}d{hd}"
+    if is_peon:
+        hd = 4
+        hp_after_9 = 0
+        hd_levels = 1
+        flat_levels = 0
+        flat_hp_bonus = 0
+        hd_label = "1d4 (Level-0 Peon)"
+        hp_rolls = list(char.get("hp_rolls") or [2])
+        computed_hp = max(1, int(hp_rolls[0]) + mods["CON"])
+        hp_override = char.get("hp_override")
+        hp = max(1, int(hp_override)) if hp_override not in (None, "") else computed_hp
+        peon_cls = dict(cls_data)
+        peon_cls["name"] = "Level-0 Peon"
+        peon_cls["id"] = "peon"
+        peon_cls["spellcaster"] = None
+        peon_cls["turn_undead"] = False
+        peon_cls["prime_requisites"] = []
+        peon_cls["features"] = ["Normal Man (no class abilities yet; graduate to Level 1 upon surviving the funnel)"]
+        cls_data = peon_cls
+    else:
+        hd = effective_hit_die(race, cls_data)
+        hp_after_9 = int(cls_data.get("hp_after_9", 2))
+        hd_levels = min(level, 9)
+        flat_levels = max(0, level - 9)
+        flat_hp_bonus = flat_levels * max(0, hp_after_9)
+        hd_label = f"{hd_levels}d{hd}+{flat_hp_bonus}" if flat_hp_bonus > 0 else f"{hd_levels}d{hd}"
 
-    hp_rolls = list(char.get("hp_rolls") or [])
-    while len(hp_rolls) < hd_levels:
-        hp_rolls.append(max(1, hd // 2 + 1))
-    computed_hp = calculate_hp(level, hd, mods["CON"], hp_rolls[:hd_levels], hp_after_9=hp_after_9)
-    hp_override = char.get("hp_override")
-    hp = max(1, int(hp_override)) if hp_override not in (None, "") else computed_hp
+        hp_rolls = list(char.get("hp_rolls") or [])
+        while len(hp_rolls) < hd_levels:
+            hp_rolls.append(max(1, hd // 2 + 1))
+        computed_hp = calculate_hp(level, hd, mods["CON"], hp_rolls[:hd_levels], hp_after_9=hp_after_9)
+        hp_override = char.get("hp_override")
+        hp = max(1, int(hp_override)) if hp_override not in (None, "") else computed_hp
 
     # Armor, Shield, AC (and optional Classic B/X Descending AC)
     armor = game.armor_map().get(char.get("armor_id", "none"), {"id": "none", "name": "No Armor", "ac": 11, "cost_gp": 0, "weight": 0, "slots": 0, "category": "none"})
@@ -1303,22 +1363,22 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
     ac_desc_vs_large = dac_base - ac_vs_large
     show_descending_ac = bool(house_rules.get("show_descending_ac", False))
 
-    base_ab = int(lvl_data.get("attack_bonus", 0))
+    base_ab = 0 if is_peon else int(lvl_data.get("attack_bonus", 0))
     melee_ab = base_ab + mods["STR"] + int(race.get("attack_bonuses", {}).get("melee", 0))
     ranged_ab = base_ab + mods["DEX"] + int(race.get("attack_bonuses", {}).get("ranged", 0))
     initiative_mod = mods["DEX"] + int(race.get("initiative_bonus", 0))
 
     # Saving throws (base target + racial bonus + optional WIS mod on mental saves)
-    base_saves = lvl_data.get("saves", {})
-    race_save_bonuses = {} if cls_data.get("ignore_racial_save_bonuses") else race.get("saving_throw_bonuses", {})
+    base_saves = {} if is_peon else lvl_data.get("saves", {})
+    race_save_bonuses = {} if (is_peon or cls_data.get("ignore_racial_save_bonuses")) else race.get("saving_throw_bonuses", {})
     wis_mental = bool(house_rules.get("wis_mental_saves", False))
     mental_save_keys = {"magic_wands", "spells"}
     saves = []
     for cat in game.rules.get("saving_throw_categories", []):
         k = cat["key"]
-        base_target = int(base_saves.get(k, 15))
-        bonus = int(race_save_bonuses.get(k, 0))
-        wis_bonus = mods["WIS"] if (wis_mental and k in mental_save_keys) else 0
+        base_target = 17 if is_peon else int(base_saves.get(k, 15))
+        bonus = 0 if is_peon else int(race_save_bonuses.get(k, 0))
+        wis_bonus = mods["WIS"] if (wis_mental and k in mental_save_keys and not is_peon) else 0
         effective_target = max(2, base_target - bonus - wis_bonus)
         saves.append({
             "key": k,
@@ -1331,8 +1391,8 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
         })
 
     # Prime requisite XP bonus/penalty + racial XP bonus
-    xp_pct = int(race.get("xp_bonus_pct", 0))
-    primes = cls_data.get("prime_requisites", [])
+    xp_pct = 0 if is_peon else int(race.get("xp_bonus_pct", 0))
+    primes = [] if is_peon else cls_data.get("prime_requisites", [])
     if primes:
         pr_min = min(scores.get(p, 10) for p in primes)
         for rule in game.rules.get("prime_req_xp_rules", []):
@@ -1411,7 +1471,7 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
             enc_tier = "Overloaded"
             move_ft = 10
 
-    raw_thief = cls_data.get("thief_skills") or {}
+    raw_thief = {} if is_peon else (cls_data.get("thief_skills") or {})
     thief_skills = raw_thief.get(lvl_key)
     if thief_skills is None and raw_thief:
         # Fall back to highest defined level <= current level
@@ -1422,7 +1482,7 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
             thief_skills = raw_thief.get("1")
 
     turn_undead = None
-    if cls_data.get("turn_undead"):
+    if not is_peon and cls_data.get("turn_undead"):
         tu_table = cls_data.get("turn_undead_table")
         if isinstance(tu_table, dict) and tu_table:
             cand = tu_table.get(lvl_key)
@@ -1431,7 +1491,7 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
         if isinstance(cand, dict) and any(str(v).strip().lower() not in ("no", "—", "-") for v in cand.values()):
             turn_undead = cand
 
-    spell_type = cls_data.get("spellcaster")
+    spell_type = None if is_peon else cls_data.get("spellcaster")
     spell_slots = get_spell_slots(cls_data, level) if spell_type else {}
     spells_l1_slots = int(spell_slots.get("1", 0))
     available_spells_by_level: dict[str, list[dict[str, Any]]] = {}
@@ -1447,8 +1507,11 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
             available_spells_by_level["1"] = list(sp_book.get("1", []))
         available_spells = available_spells_by_level.get("1", list(sp_book.get("1", [])))
 
-    # Plugin note hooks
+    # Plugin note hooks (plus preserved funnel occupation history for peons & graduated survivors)
     plugin_notes: list[str] = []
+    funnel_data = (char.get("plugin_data") or {}).get("funnel_occupations")
+    if isinstance(funnel_data, dict) and funnel_data and "funnel_occupations" in game.random_tables:
+        plugin_notes.extend(RandomTableHandler.format_notes(game.random_tables["funnel_occupations"], funnel_data))
     dummy_rng = random.Random(0)
     for _, hook in game.registry.note_hooks:
         try:
@@ -1457,13 +1520,24 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
             pass
 
     strict_rules = bool(house_rules.get("strict_rules", True))
-    eligibility = validate_race_class(char, race, cls_data, strict_rules=strict_rules)
-    equip_warnings = check_equipment_restrictions(char, race, cls_data, game)
-    retinue_elig = retinue_eligibility(level, scores["CHA"], cls_data, game)
-    raw_retainers = [dict(r) for r in (char.get("retainers") or []) if isinstance(r, dict)]
-    raw_followers = dict(char["followers"]) if isinstance(char.get("followers"), dict) else None
+    eligibility = (
+        {"valid": True, "strict": strict_rules, "issues": [], "advisories": []}
+        if is_peon
+        else validate_race_class(char, race, cls_data, strict_rules=strict_rules)
+    )
+    equip_warnings = [] if is_peon else check_equipment_restrictions(char, race, cls_data, game)
+    retinue_elig = retinue_eligibility(1 if is_peon else level, scores["CHA"], cls_data, game)
+    if is_peon:
+        retinue_elig = dict(retinue_elig)
+        retinue_elig["retainer_eligible"] = False
+        retinue_elig["follower_eligible"] = False
+        retinue_elig["max_retainer_level"] = 0
+    raw_retainers = [] if is_peon else [dict(r) for r in (char.get("retainers") or []) if isinstance(r, dict)]
+    raw_followers = None if is_peon else (dict(char["followers"]) if isinstance(char.get("followers"), dict) else None)
 
     return {
+        "name": char.get("name") or "Unnamed",
+        "is_peon": is_peon,
         "race": race,
         "cls": cls_data,
         "house_rules": house_rules,
@@ -1543,4 +1617,136 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
         "eligibility": eligibility,
         "equip_warnings": equip_warnings,
         "plugin_notes": plugin_notes,
+    }
+
+
+def graduate_funnel_character(
+    char: dict[str, Any],
+    target_class_id: str,
+    game: GameData,
+    rng: random.Random | None = None,
+) -> tuple[bool, str, dict[str, Any]]:
+    """Promote a Level-0 Peon to Level 1 in a chosen target class."""
+    rng = rng or random.Random()
+    if int(char.get("level", 1)) != 0:
+        return False, "Character is not a Level-0 Peon.", char
+    if target_class_id not in game.classes:
+        return False, f"Unknown target class '{target_class_id}'.", char
+
+    cls_data = game.classes[target_class_id]
+    race = game.races.get(char.get("race_id", "human")) or next(iter(game.races.values()))
+    hr = resolve_house_rules(char, game)
+
+    val = validate_race_class(char, race, cls_data, strict_rules=bool(hr["strict_rules"]))
+    if not val["valid"]:
+        return False, f"Cannot graduate to {cls_data['name']}: " + "; ".join(val["issues"]), char
+
+    hd = effective_hit_die(race, cls_data)
+    con_mod = ability_mod((char.get("ability_scores") or {}).get("CON", 10), game)
+    new_die = roll_single_hp_die(
+        hd,
+        is_first=True,
+        max_first=bool(hr["max_hp_first"]),
+        reroll_1s=bool(hr["reroll_hp_1s"]),
+        rng=rng,
+    )
+    hp_gained = max(1, new_die + con_mod)
+    prev_occ = ((char.get("plugin_data") or {}).get("funnel_occupations") or {}).get("occupation_and_weapon", "")
+
+    char["level"] = 1
+    char["class_id"] = target_class_id
+    char["hp_rolls"] = [new_die]
+    char["hp_override"] = None
+    char["hp"] = hp_gained
+    char["xp"] = int((cls_data.get("levels", {}).get("1", {}) or {}).get("xp", 0))
+
+    spells_added: list[str] = []
+    spell_type = cls_data.get("spellcaster")
+    spell_slots = get_spell_slots(cls_data, 1)
+    if spell_type:
+        sp_book = game.spells.get(spell_type) or {}
+        spells_known: list[str] = []
+        if spell_type in ("magic_user", "necromancer"):
+            l1_list = [sp["name"] for sp in sp_book.get("1", [])]
+            if "Read Magic" in l1_list:
+                spells_known.append("Read Magic")
+                others = [sp for sp in l1_list if sp != "Read Magic"]
+                if others:
+                    spells_known.append(rng.choice(others))
+            elif l1_list:
+                spells_known.append(l1_list[0])
+        else:
+            for sp_lvl, count in spell_slots.items():
+                sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
+                if sp_list:
+                    spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
+        char["spells_known"] = spells_known
+        spells_added = list(spells_known)
+
+    milestones = [f"Graduated from Level-0 Peon to {cls_data['name']}"]
+    if prev_occ:
+        milestones.append(f"Former trade: {prev_occ}")
+    char.setdefault("progression_log", []).append(
+        {
+            "from_level": 0,
+            "to_level": 1,
+            "prev_xp": 0,
+            "die_roll": new_die,
+            "hp_gained": hp_gained,
+            "new_slots": dict(spell_slots),
+            "spells_added": spells_added,
+            "milestones": milestones,
+        }
+    )
+
+    char["updated_at"] = datetime.now(timezone.utc).isoformat()
+    return True, f"Successfully graduated {char['name']} to Level 1 {cls_data['name']} ({hp_gained} HP)!", char
+
+
+def generate_funnel_squad(
+    game: GameData,
+    count: int = 4,
+    method: str = "3d6_order",
+    house_rules: dict[str, Any] | None = None,
+    rng: random.Random | None = None,
+) -> list[dict[str, Any]]:
+    """Generate a squad of Level-0 funnel peons."""
+    rng = rng or random.Random()
+    squad: list[dict[str, Any]] = []
+    valid_methods = {m["id"] for m in game.rules.get("roll_methods", []) if m["id"] != "manual"}
+    chosen_method = method if method in valid_methods else "3d6_order"
+    for _ in range(max(1, min(10, int(count)))):
+        peon = create_random_character(
+            game,
+            rng=rng,
+            method=chosen_method,
+            level=0,
+            forced_race_id=None,
+            include_magic_items=False,
+            include_retainers=False,
+            house_rules=house_rules,
+        )
+        squad.append(peon)
+    return squad
+
+
+def build_funnel_bundle(
+    game: GameData,
+    count: int = 4,
+    method: str = "3d6_order",
+    house_rules: dict[str, Any] | None = None,
+    rng: random.Random | None = None,
+    name: str = "Level-0 Funnel Squad",
+) -> dict[str, Any]:
+    """Generate a persisted/API-ready Level-0 funnel squad bundle."""
+    resolved_hr = resolve_house_rules(None, game, overrides=house_rules)
+    members = generate_funnel_squad(game, count=count, method=method, house_rules=resolved_hr, rng=rng)
+    return {
+        "name": name,
+        "mode": "funnel",
+        "count": len(members),
+        "roll_method": method,
+        "house_rules": resolved_hr,
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "members": members,
     }

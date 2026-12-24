@@ -69,6 +69,36 @@ This document records the chronological prompts used to build **Basic Fantasy Fo
 ### 21. Example Python Hook Plugin for Optional Class-Appropriate Familiars
 > Add an example .py hook plugin to optionally create a random class-appropriate familiar for eligible classes, so that there is still a functional example for .py hook plugin in the project. Update documentation and tests.
 
+### 22. Decisions Retrospective
+> Add a decisions retrospective section to PROMPTS.md where you discuss any decisions taken based on prompts that later needed to be fundamentally changed, challenged, or that turned out to be wrong. Point out situations where ambiguity, lack of context, or lack of long-term design context in the prompt caused poor or incorrect decisions. The aim here is to arrive at a blueprint of sorts for the optimal design prompt for an app of this type and use case.
+
+### 23. Character-Creation Variants Research & Roadmap
+> Conduct an in-depth web search for real-world character-creation variants and user requirements, and examine the project architecture. Generate ROADMAP.md with proposed changes and improvements, and their proposed implementation.
+
+### 24. Milestone 1.3 Implementation & Dev Diary
+> Implement the proposed changes for milestone 1.3 from ROADMAP.md. Add a dev diary in DEV_DIARY.md documenting the design decisions and designs behind this change.
+
+### 25. Documentation Consolidation & Postmortem
+> Move documentation other than README.md into the docs subdirectory; link all documentation files from README.md and update it as required. Update PROMPTS.md both with recent prompt history and an updated optimal prompt and decision history. Also add POSTMORTEM.md in which you analyse the development process to date, describing what went well and what did not, with an eye on this project's intent as a best practices case study for the agentic development of a custom application implementing business rules and logic documented as text rather than code or formulae.
+
+### 26. Python 3.10 Compatibility Fix for `tomllib`
+> I have a failed test when running the current test suite (`test_packaging_and_helm`: `ModuleNotFoundError: No module named 'tomllib'`).
+
+### 27. Milestone 1.4 Architecture Decision Record (ADR)
+> Plan the implementation of milestone 1.4 per docs/ROADMAP.md, but do not implement it yet; write an ADR for the proposed changes in the docs directory so that I can review it.
+
+### 28. Development Process & Reference-Document Reflection
+> At the risk of anthropomorphism, how would you describe your experience of the development process and the user interaction it entailed? Would it have helped the development process if you had considered the reference documents more thoroughly to ask follow-up questions on prompts where the longer-term design concerns were unclear? Append any technically relevant findings you make to docs/POSTMORTEM.md and docs/PROMPTS.md as required as well as briefly summarising them in chat.
+
+### 29. Milestone 1.4 PR 2.1: Level-0 Funnel & 4-Up Compact Grid
+> Implement PR 2.1 as described in the ADR you prepared for the implementation of milestone 1.4.
+
+### 30. Level-0 Character Generation Bug Fix
+> There seem to be issues with the app; selecting level 0 during character generation caused an error.
+
+### 31. Official Supplement New Races JSON Plugins
+> Implement JSON format plugins for the new races listed on the Basic Fantasy downloads page in the supplements section (https://basicfantasy.org/downloads/BF-Dokkalfar-r1.odt, https://basicfantasy.org/downloads/BF-Half-Humans-Supplement-r5.odt, https://basicfantasy.org/downloads/BF-New-Races-Supplement-r3.odt). Update PROMPTS.md with recent prompt history, add these documents to optimised prompt alongside other references in the main file, update DOCS/APP_README.md to reflect new functionality, and add unit tests.
+
 ---
 
 ## Key Decisions Taken
@@ -200,6 +230,20 @@ This document records the chronological prompts used to build **Basic Fantasy Fo
 - **Built-In `.py` Hook Reference (`plugins/class_familiars.py`):** Added an enabled-by-default Python hook plugin providing tradition-matched familiars (`arcane` for Magic-User, Elf B/X, Fighter/Magic-User, Magic-User/Thief, and custom arcane casters; `necromantic` for Necromancer; `sylvan` for Druid) with caster-level-scaled familiar HP and telepathic link range (`120' + 60'/level`), cleanly excluding Clerics and martial/specialist classes.
 - **UI & API Integration:** Rendered generic opt-in checkboxes (`Familiar (Casters)`), targeted `Summon Familiar` / `Dismiss Familiar` buttons in Section 3 only for eligible classes, and added `?include_familiar=true` / `include_optional_plugins` support on `/api/character` alongside documentation updates and unit/integration tests (77 tests total).
 
+### 22. Milestone 1.3 House Rules, Guided Level-Up & Ink-Saver Print (`Prompts #23–#25`)
+- **Per-Character House Rules & Strict vs. Relaxed Modes:** Added configurable campaign toggles (`max_hp_first`, `reroll_hp_1s`, `wis_mental_saves`, `strict_rules`, `include_coin_weight`, `show_descending_ac`, `dac_base` 19/20, and `encumbrance_mode` weight vs. slots) with guided level-up/revert (`progression_log`) and ink-saver printable HTML/PDF modes (`?print_mode=ink_saver`), documented in `docs/DEV_DIARY.md` and `docs/POSTMORTEM.md`.
+
+### 23. Level-0 Funnel Squad & Generator Bug Fixes (`Prompts #27, #29–#30`)
+- **Level-0 Peon Rules & 4-Up Grid:** Implemented `data/random_tables/funnel_occupations.json` (`include_in_notes: false` so Level-1+ characters stay isolated), Level-0 peon computation (`1d4 + CON` min 1 HP, AB `+0`, Normal Man `17` saves), `graduate_funnel_character()`, `funnel_sessions` storage (JSON + SQLite), `/api/funnel`, `/export/funnel/{pdf,html,json}` 2×2 US Letter compact cards, and inline graduation forms on `/party#funnel`.
+- **Level-0 Generator Fixes:** Fixed `RandomTableHandler.roll_table_set()` usage in `/action/update_identity`, removed `1..20` clamping in `/action/randomize_character` and `/action/random_name`, kept Level-0 HP re-rolls on `1d4`, fixed `roll_single_hp_die()` keyword arguments in `/action/update_house_rules`, delegated `level_up` `0 → 1` to `graduate_funnel_character()`, and switched `generate_funnel_squad()` to `forced_race_id=None` so every peon meets at least one legal race/class pairing.
+
+### 24. Official New Race Supplement JSON Plugins & Racial `hit_die_step` (`Prompt #31`)
+- **Three Optional JSON Race Bundles (Disabled by Default, Toggleable on `/extensions`):**
+  - `plugins/supplement_dokkalfar/` (`BF-Dokkalfar-r1.odt`) — **Dokkalfar** (dark elf subspecies: INT 9+, CON max 17, `max_hit_die: 6`, Darkvision 60', light sensitivity, +2 vs. Wands/Spells, +1 vs. Paralysis/Petrify).
+  - `plugins/supplement_half_humans/` (`BF-Half-Humans-Supplement-r5.odt`) — **Half-Elf** (no elven HD cap, Darkvision 30', +5% XP single-class, +1 vs. Wands/Spells), **Half-Ogre** (STR/CON 13+, INT/WIS max 15, Fighter/Cleric only, `hit_die_step: +1`, Darkvision 30', +5% XP, +1 feats of strength), and **Half-Orc** (CON 9+, INT max 17, Darkvision 60', +5% XP, +1 humanoid reaction).
+  - `plugins/supplement_new_races/` (`BF-New-Races-Supplement-r3.odt`) — **Bisren** (STR/CON 11+, DEX/INT max 17, `hit_die_step: +1`, horn gore 1d6, -10% deft thief skills), **Canein** (CON 9+, INT max 17, keen scent, Common only), **Chelonian** (CON 11+, DEX max 17, +2 vs. Death Ray/Poison, aquatic vision/breath), **Faun** (CON 9+, Darkvision 30', dwarf-like saves, Elvish/Halfling/Common), and **Phaerim** (DEX 9+, CHA 11+, STR max 15, `hit_die_step: -1`, limited flight, fey stealth, elf-like saves, no large weapons, +1 AC vs. large).
+- **Racial Hit Die Stepping (`bfrpg/rules.py`):** Extended `effective_hit_die()` to honor optional integer `hit_die_step` (`+1`/`-1`) along `[3, 4, 6, 8, 10, 12]` so Half-Ogre/Bisren step up (`d8→d10`, `d6→d8`) and Phaerim step down (`d8→d6`, `d6→d4`, `d4→d3`).
+
 ---
 
 ## Decisions Retrospective: Reversals, Challenges & Prompt Gaps
@@ -283,7 +327,9 @@ Build "Basic Fantasy Folio", a production-grade Basic Fantasy RPG (BFRPG) charac
   - Core races (`human`, `dwarf`, `elf`, `halfling`), ability requirements, racial saving throw bonuses, languages, and race Hit Die caps.
   - Core classes (`fighter`, `cleric`, `magic_user`, `thief`) and Elf combination classes (`fighter_magic_user`, `magic_user_thief`) with exact Level 1–20 XP thresholds, ascending attack bonuses, saving throws, Turn Undead tables, Thief skill percentages, and Level 1–6 Cleric/Magic-User spell slots and spell lists.
   - Ability score modifiers, encumbrance tiers, movement rates, weapons, armor/shields, equipment, and starting gold starter packs.
-- Official BFRPG Supplements (`https://basicfantasy.org/downloads.html`): Consult the Basic Fantasy Downloads supplements (and research exact Level 1–20 class tables, special abilities, and spell lists) to author declarative JSON bundles for `assassin`, `barbarian`, `druid`, `necromancer`, `rangers_paladins` (Ranger and Paladin), and optional `gnome`.
+- Official BFRPG Supplements (`https://basicfantasy.org/downloads.html`): Consult the Basic Fantasy Downloads supplements (and research exact Level 1–20 class tables, race traits, special abilities, and spell lists) to author declarative JSON bundles for:
+  - Optional classes: `assassin`, `barbarian`, `druid`, `necromancer`, `rangers_paladins` (Ranger and Paladin).
+  - Optional races: `gnome`, **Dokkalfar** (`https://basicfantasy.org/downloads/BF-Dokkalfar-r1.odt`), **Half-Humans** (`https://basicfantasy.org/downloads/BF-Half-Humans-Supplement-r5.odt` — Half-Elf, Half-Ogre, Half-Orc), and **New Races** (`https://basicfantasy.org/downloads/BF-New-Races-Supplement-r3.odt` — Bisren, Canein, Chelonian, Faun, Phaerim), supporting racial `hit_die_step` (`+1`/`-1`) along `[3, 4, 6, 8, 10, 12]` inside `effective_hit_die()`.
 - Classic Basic / B/X D&D & AD&D References (perform web searches as needed to verify tables):
   - Magic Items (`data/magic_items.json`): Search "basic Dungeons & Dragons" / "B/X D&D magic items" to populate classic item tables across potions, scrolls, rings, wands/staves/rods, magic armor/shields, magic weapons, and miscellaneous magic items.
   - Human & Humanoid Encounters (`data/encounters/` & encounter plugins): Search classic B/X / OSR human & humanoid random encounter tables to populate mercenaries, merchant caravans, pilgrims, refugees, vagabonds, soldiers, bandits, tax collectors, raiders, explorers, and orc/goblin/hobgoblin warbands.
@@ -314,7 +360,7 @@ Build "Basic Fantasy Folio", a production-grade Basic Fantasy RPG (BFRPG) charac
 
 7. Tests & Project Documentation
 - Build a comprehensive stdlib `unittest` suite (`tests/`) isolated via `tempfile.TemporaryDirectory` covering rules, SRD/supplement data integrity, `RandomTableHandler` & JSON `backgrounds_quirks` bundle loading/validation/notes, `class_familiars.py` `.py` hook eligibility/traditions/level-scaling, B/X caps, AD&D Hit Dice overrides, magic items, party mix, encounters, PDF stream & multi-page packet output, retainer/follower & optional companion-sheet toggles, `Select All` controls, JSON + SQLite concurrency, split ConfigMap/PVC storage, `/api/random_tables` & pooled API bursts, zero-`<script>` HTML checks, and packaging/Helm parity validation.
-- Maintain `README.md` (project/CI overview), `APP-README.md` (application, API, persistence, Helm, and test docs), `PROMPTS.md` (chronological prompts, decisions, and retrospective prompt blueprint), `docs/PLUGIN_ARCHITECTURE.md`, and `LICENSE.md`.
+- Maintain `README.md` (project/CI overview linking all docs), `docs/APP-README.md` (application, API, persistence, Helm, and test docs), `docs/PROMPTS.md` (chronological prompts, decisions, and retrospective prompt blueprint), `docs/PLUGIN_ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/DEV_DIARY.md`, `docs/POSTMORTEM.md`, `docs/ADR-0001-milestone-1.4-supplements-and-funnel-play.md`, and `LICENSE.md`.
 ```
 
 ### Why This Prompt Works as an Example of Agentic Application Development
