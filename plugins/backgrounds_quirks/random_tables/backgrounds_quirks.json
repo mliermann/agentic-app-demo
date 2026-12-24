@@ -1,0 +1,106 @@
+{
+  "id": "backgrounds_quirks",
+  "name": "Origins & Curiosities",
+  "purpose": "character_notes",
+  "button_label": "Roll Origin & Keepsake",
+  "include_in_notes": true,
+  "description": "Extended character upbringing origins, curious keepsakes, personal quirks, and adventuring motives rendered onto sheets and exports.",
+  "tables": [
+    {
+      "key": "origin",
+      "label": "Origin",
+      "entries": [
+        "Miller's apprentice who fled a looming debt",
+        "Former watchman discharged for sparing a poacher",
+        "Acolyte expelled from an abbey for reading sealed ledgers",
+        "Caravan guard who survived an ambush in the barrow hills",
+        "Charcoal burner who found a silver ring beneath an oak root",
+        "River ferryman displaced when the old bridge was rebuilt",
+        "Scribe's clerk seeking a lost map mentioned in marginalia",
+        "Blacksmith's sibling traveling to recover a stolen anvil",
+        "Disgraced herald who pawned a tarnished signet for gear",
+        "Orphan raised by traveling tinkers along the border road",
+        "Rat-catcher who knows the cisterns beneath every walled town",
+        "Grave-digger who swore an oath to lay a restless knight to rest",
+        "Monastic bell-founder whose master vanished before the casting",
+        "Lighthouse keeper's ward who logged a phantom lantern offshore",
+        "Borderland surveyor who charted a ruin missing from royal maps",
+        "Cobbler's journeyman fleeing a guild feud over dwarven boots",
+        "Apothecary's runner scarred while harvesting night-blooming moss",
+        "Sunken-barge salvager who bought freedom with [[1d6+2]] copper ingots",
+        "Hedge-tutor dismissed after teaching a baron's heir forbidden history",
+        "Quarry stonecutter who uncovered carved steps behind a slate seam",
+        "Toll-bridge clerk haunted by an unpaid debt in stamped silver",
+        "Falconer's assistant who lost a prized white goshawk in the mist",
+        "Mine timber-wright who heard singing below the deepest shaft",
+        "Retired camp-follower cooking stew for three frontier companies"
+      ]
+    },
+    {
+      "key": "keepsake",
+      "label": "Keepsake",
+      "entries": [
+        "Chipped bone die that always feels cold",
+        "Folded charcoal rubbing of an unfamiliar door rune",
+        "Brass button stamped with an extinct barony's owl",
+        "Dried sprig of wolfbane sewn inside the cloak hem",
+        "Tiny iron key with no matching lock",
+        "Cracked pocket compass whose needle drifts slightly west",
+        "Stained letter addressed to a name you do not recognize",
+        "Polished river stone split cleanly in half and tied with twine",
+        "Tarnished silver thimble engraved with three tiny stars",
+        "Vial of pale luminescent sand stoppered with beeswax",
+        "Woodcut playing card showing an unnumbered tower",
+        "Leather-wrapped shard of green bottle glass from a wreck",
+        "String of [[1d4+2]] brass bells that chime faintly before rain",
+        "Wax-sealed ribbon cut from a fallen knight's pennon",
+        "Lead pilgrim's badge depicting a blindfolded lantern-bearer",
+        "Bent iron horseshoe nail hammered into a lucky ring",
+        "Pressed oak leaf veined in faint metallic copper",
+        "Notched ash-wood tally stick recording an unknown debt",
+        "Half of a broken astrolabe plate etched with winter constellations",
+        "Small pouch of salt crystal harvested from a dried inland sea"
+      ]
+    },
+    {
+      "key": "quirk",
+      "label": "Quirk",
+      "entries": [
+        "Counts steps aloud when climbing stairs",
+        "Refuses to sleep with boots unlaced near a hearth",
+        "Sketches every archway and doorway encountered",
+        "Never spends the oldest coin in the purse",
+        "Speaks softly indoors and whistles on empty roads",
+        "Checks tavern rafters before ordering a meal",
+        "Spits once on iron before crossing running water",
+        "Keeps a daily tally of crossroads passed since leaving home",
+        "Tests wooden chairs with a knuckle before sitting down",
+        "Refuses to extinguish a candle until another wick is lit",
+        "Buries chicken bones beneath stones rather than leaving scraps",
+        "Touches an ear whenever someone speaks a noble title",
+        "Names every mule, lantern, and spare dagger carried on campaign",
+        "Folds maps back along the exact same creases every night",
+        "Taps weapon hilts twice before entering dark corridors",
+        "Measures room paces under breath while negotiating prices"
+      ]
+    },
+    {
+      "key": "motive",
+      "label": "Motive",
+      "entries": [
+        "Buy back a mortgaged family homestead before next winter",
+        "Track down the sibling who joined an ill-fated expedition",
+        "Repay a life-debt owed to an old frontier priest",
+        "Prove worthy of a lost heirloom claimed by an arrogant cousin",
+        "Recover enough coin to fund a quiet workshop far from lords",
+        "Decode the faded cipher hidden inside an inherited prayerbook",
+        "Clear a falsely accused mentor's name before the magistrate",
+        "See the legendary sunken city whispered of in dockside taverns",
+        "Deliver an unopened iron box to the abbot of a distant valley",
+        "Collect rare herbs and specimens for an aging scholar-patron",
+        "Seek a quiet tomb worthy of a lifelong oath of remembrance",
+        "Outgrow a modest village reputation and carve a name in song"
+      ]
+    }
+  ]
+}

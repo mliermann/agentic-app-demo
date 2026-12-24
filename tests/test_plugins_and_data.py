@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import shutil
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ from bfrpg.plugins import (
     read_enabled_plugins,
     write_enabled_plugins,
 )
+from bfrpg.random_tables import RandomTableHandler
 from bfrpg.rules import compute_sheet, create_random_character
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -34,6 +36,41 @@ class TestPluginFactoryAndRegistry(unittest.TestCase):
         self.assertNotIn("dwarf_bx", game.races["human"]["allowed_classes"])
         self.assertIn("elf_bx", game.races["elf"]["allowed_classes"])
         self.assertIn("halfling_bx", game.races["halfling"]["allowed_classes"])
+
+        # Origins & Curiosities must now be a JSON Bundle powered by RandomTableHandler
+        self.assertFalse((ROOT_DIR / "plugins" / "backgrounds_quirks.py").exists())
+        bq_meta = next((p for p in game.plugins_meta if p["id"] == "backgrounds_quirks"), None)
+        self.assertIsNotNone(bq_meta)
+        assert bq_meta is not None
+        self.assertEqual(bq_meta["kind"], "JSON Bundle")
+        self.assertTrue(bq_meta["enabled"])
+        self.assertIn("backgrounds_quirks", game.random_tables)
+        self.assertIn("pocket_curiosities", game.random_tables)
+        self.assertEqual(len(game.random_tables["backgrounds_quirks"]["tables"]), 4)
+        self.assertEqual(game.random_tables["pocket_curiosities"]["purpose"], "treasure_trinket")
+        self.assertFalse(game.random_tables["pocket_curiosities"]["include_in_notes"])
+
+        # Character creation invokes the JSON random-table hooks and computes plugin_notes
+        hero = create_random_character(game, forced_race_id="human", allowed_class_ids=["fighter"], level=2)
+        bq_rolled = hero["plugin_data"]["backgrounds_quirks"]
+        for key in ("origin", "keepsake", "quirk", "motive"):
+            self.assertTrue(bq_rolled.get(key), f"Missing rolled key {key}")
+        sheet = compute_sheet(hero, game)
+        joined_notes = "\n".join(sheet["plugin_notes"])
+        self.assertIn("Origin:", joined_notes)
+        self.assertIn("Motive:", joined_notes)
+
+        # Legacy 3-key characters without 'motive' still format cleanly
+        legacy = dict(hero)
+        legacy["plugin_data"] = {
+            "backgrounds_quirks": {
+                "origin": "Caravan orphan",
+                "keepsake": "Bent silver penny",
+                "quirk": "Counts exits",
+            }
+        }
+        legacy_notes = compute_sheet(legacy, game)["plugin_notes"]
+        self.assertEqual(len(legacy_notes), 3)
 
     def test_registry_hit_dice_override_validation(self) -> None:
         reg = PluginRegistry()
@@ -237,6 +274,337 @@ class TestAdndHitDiceAndGameDataCrud(unittest.TestCase):
             self.assertTrue(ok)
             self.assertTrue((storage_dir / "custom_data" / "encounters" / "river_barge.json").exists())
             self.assertIn("river_barge", game.encounters)
+
+            ok, _ = game.save_custom_random_table(
+                json.dumps(
+                    {
+                        "id": "road_omens",
+                        "name": "Road Omens",
+                        "purpose": "general",
+                        "tables": [{"key": "omen", "entries": ["Black crow circling [[1d4]] times."]}],
+                    }
+                )
+            )
+            self.assertTrue(ok)
+            self.assertTrue((storage_dir / "custom_data" / "random_tables" / "road_omens.json").exists())
+            self.assertFalse((data_dir / "random_tables" / "road_omens.json").exists())
+            self.assertIn("road_omens", game.random_tables)
+
+
+class TestRandomTableHandlerAndJsonPlugin(unittest.TestCase):
+    def test_validate_weighted_ranged_dice_and_crossref(self) -> None:
+        raw = {
+            "id": "shrine_omens",
+            "name": "Shrine Omens",
+            "purpose": "character_notes",
+            "button_label": "Roll Shrine Omen",
+            "tables": [
+                {
+                    "key": "sign",
+                    "label": "Sign",
+                    "entries": [
+                        {"range": "1-4", "text": "Cold flame burns for [[2d4+1]] minutes."},
+                        {"min": 5, "max": 6, "text": "Chime rings softly."},
+                    ],
+                },
+                {
+                    "key": "echo",
+                    "label": "Echo",
+                    "chance_pct": 100,
+                    "entries": [
+                        {"text": "Linked to -> {{sign}}", "weight": 3},
+                    ],
+                },
+                {
+                    "key": "rare_blessing",
+                    "label": "Rare Blessing",
+                    "chance_pct": 50,
+                    "entries": ["Minor ward"],
+                },
+            ],
+        }
+        validated = RandomTableHandler.validate_table_set(raw)
+        self.assertTrue(validated["include_in_notes"])
+        self.assertEqual(validated["tables"][0]["entries"][0]["weight"], 4)
+        self.assertEqual(validated["tables"][0]["entries"][1]["weight"], 2)
+
+        seen_chance_present = False
+        seen_chance_absent = False
+        for seed in range(25):
+            rolled = RandomTableHandler.roll_table_set(validated, random.Random(seed))
+            self.assertIn("sign", rolled)
+            self.assertNotIn("[[", rolled["sign"])
+            self.assertIn("-> ", rolled["echo"])
+            self.assertNotIn("{{sign}}", rolled["echo"])
+            if "rare_blessing" in rolled:
+                seen_chance_present = True
+            else:
+                seen_chance_absent = True
+        self.assertTrue(seen_chance_present and seen_chance_absent)
+
+        lines = RandomTableHandler.format_notes(validated, {"sign": "Chime", "legacy_tag": "Old mark"})
+        self.assertEqual(lines, ["Sign: Chime", "Legacy Tag: Old mark"])
+
+    def test_validate_rejects_malformed_tables(self) -> None:
+        bad_cases = [
+            {"id": "../evil", "name": "Bad", "tables": [{"key": "k", "entries": ["a"]}]},
+            {"id": "no_name", "name": "", "tables": [{"key": "k", "entries": ["a"]}]},
+            {"id": "no_tables", "name": "No Tables", "tables": []},
+            {
+                "id": "dup_keys",
+                "name": "Dup",
+                "tables": [
+                    {"key": "a", "entries": ["1"]},
+                    {"key": "a", "entries": ["2"]},
+                ],
+            },
+            {"id": "empty_ent", "name": "Empty", "tables": [{"key": "k", "entries": []}]},
+            {
+                "id": "bool_wt",
+                "name": "Bool Weight",
+                "tables": [{"key": "k", "entries": [{"text": "x", "weight": True}]}],
+            },
+            {
+                "id": "bad_range",
+                "name": "Bad Range",
+                "tables": [{"key": "k", "entries": [{"text": "x", "range": "9-2"}]}],
+            },
+            {
+                "id": "bad_chance",
+                "name": "Bad Chance",
+                "tables": [{"key": "k", "chance_pct": 0, "entries": ["x"]}],
+            },
+        ]
+        for case in bad_cases:
+            with self.assertRaises(ValueError, msg=f"Expected ValueError for {case!r}"):
+                RandomTableHandler.validate_table_set(case)
+
+    def test_factory_loads_random_tables_dir_and_array_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "curio_pack"
+            (bundle / "random_tables").mkdir(parents=True)
+            (bundle / "plugin.json").write_text(
+                json.dumps({"id": "curio_pack", "name": "Curio Pack", "version": "1.0"}),
+                encoding="utf-8",
+            )
+            (bundle / "random_tables" / "notes_pack.json").write_text(
+                json.dumps(
+                    {
+                        "id": "notes_pack",
+                        "name": "Background Hooks",
+                        "purpose": "character_notes",
+                        "button_label": "Roll Hook",
+                        "tables": [{"key": "hook", "label": "Hook", "entries": ["Owe a debt of [[1d6*10]] gp."]}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (bundle / "random_tables.json").write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": "loot_scraps",
+                            "name": "Loot Scraps",
+                            "purpose": "treasure_trinket",
+                            "include_in_notes": False,
+                            "tables": [{"key": "scrap", "label": "Scrap", "entries": ["Brass key"]}],
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            plugin = JsonPluginFactory.from_directory(bundle)
+            self.assertIn("2 random table sets", plugin.provides_summary())
+
+            reg = PluginRegistry()
+            plugin.register(reg)
+            self.assertIn("notes_pack", reg.random_tables)
+            self.assertIn("loot_scraps", reg.random_tables)
+            roller_ids = {br["plugin_id"] for br in reg.background_rollers}
+            hook_ids = {pid for pid, _ in reg.note_hooks}
+            self.assertEqual(roller_ids, {"notes_pack"})
+            self.assertEqual(hook_ids, {"notes_pack"})
+
+    def test_discover_isolates_malformed_random_table_and_disable_stops_notes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copytree(
+                ROOT_DIR / "data",
+                work / "data",
+                ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+            )
+            shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+
+            # Add malformed random table bundle alongside valid ones
+            bad = work / "plugins" / "bad_tables"
+            (bad / "random_tables").mkdir(parents=True)
+            (bad / "plugin.json").write_text(json.dumps({"id": "bad_tables"}), encoding="utf-8")
+            (bad / "random_tables" / "broken.json").write_text(json.dumps({"id": "broken"}), encoding="utf-8")
+
+            # Disable backgrounds_quirks
+            cfg = work / "data" / "plugins_config.json"
+            enabled = read_enabled_plugins(cfg)
+            enabled.discard("backgrounds_quirks")
+            enabled.add("bad_tables")
+            write_enabled_plugins(cfg, enabled)
+
+            game = GameData(work)
+            bad_meta = next((p for p in game.plugins_meta if p["id"] == "bad_tables"), None)
+            self.assertIsNotNone(bad_meta)
+            assert bad_meta is not None
+            self.assertIsNotNone(bad_meta["error"])
+
+            self.assertNotIn("backgrounds_quirks", game.random_tables)
+            self.assertNotIn("pocket_curiosities", game.random_tables)
+            hero = create_random_character(game, forced_race_id="human", allowed_class_ids=["fighter"], level=1)
+            self.assertEqual(hero["plugin_data"], {})
+            self.assertEqual(compute_sheet(hero, game)["plugin_notes"], [])
+
+            # Custom CRUD works cleanly in standard directory layout too
+            ok, _ = game.save_custom_random_table(
+                json.dumps(
+                    {
+                        "id": "custom_omens",
+                        "name": "Custom Omens",
+                        "purpose": "general",
+                        "tables": [{"key": "omen", "entries": ["Owl cries thrice"]}],
+                    }
+                )
+            )
+            self.assertTrue(ok)
+            self.assertIn("custom_omens", game.random_tables)
+            ok, _ = game.delete_custom_random_table("custom_omens")
+            self.assertTrue(ok)
+            self.assertNotIn("custom_omens", game.random_tables)
+
+
+class TestClassFamiliarsPythonHook(unittest.TestCase):
+    def test_live_registry_loads_class_familiars_as_python_hook(self) -> None:
+        game = GameData(ROOT_DIR)
+        fam_meta = next((p for p in game.plugins_meta if p["id"] == "class_familiars"), None)
+        self.assertIsNotNone(fam_meta)
+        assert fam_meta is not None
+        self.assertEqual(fam_meta["kind"], "Python Hook")
+        self.assertTrue(fam_meta["enabled"])
+        self.assertIsNone(fam_meta["error"])
+
+        roller = next((r for r in game.registry.background_rollers if r["plugin_id"] == "class_familiars"), None)
+        self.assertIsNotNone(roller)
+        assert roller is not None
+        self.assertTrue(roller["optional"])
+
+    def test_class_appropriateness_eligibility_level_scaling_and_opt_in(self) -> None:
+        game = GameData(ROOT_DIR)
+
+        # Optional: without opt-in, even a Magic-User does not auto-receive a familiar
+        mu_plain = create_random_character(
+            game, rng=random.Random(12), forced_race_id="human", allowed_class_ids=["magic_user"], level=3
+        )
+        self.assertNotIn("class_familiars", mu_plain["plugin_data"])
+        self.assertFalse(any(n.startswith("Familiar:") for n in compute_sheet(mu_plain, game)["plugin_notes"]))
+
+        # Eligible classes receive class-appropriate traditions & level-scaled link range
+        cases = [
+            ("magic_user", "human", 1, "arcane"),
+            ("elf_bx", "elf", 4, "arcane"),
+            ("fighter_magic_user", "elf", 3, "arcane"),
+            ("magic_user_thief", "elf", 3, "arcane"),
+            ("necromancer", "human", 5, "necromantic"),
+            ("druid", "human", 6, "sylvan"),
+        ]
+        for cid, rid, lvl, expected_trad in cases:
+            hero = create_random_character(
+                game,
+                rng=random.Random(7),
+                forced_race_id=rid,
+                allowed_class_ids=[cid],
+                level=lvl,
+                include_optional_plugins={"class_familiars"},
+            )
+            fam = hero["plugin_data"].get("class_familiars")
+            self.assertIsInstance(fam, dict, f"Expected familiar for {cid}")
+            assert isinstance(fam, dict)
+            self.assertEqual(fam["tradition"], expected_trad, f"Wrong tradition for {cid}")
+            self.assertEqual(fam["link_range_ft"], 120 + (lvl * 60))
+            notes = compute_sheet(hero, game)["plugin_notes"]
+            self.assertTrue(any(n.startswith("Familiar: ") for n in notes))
+            self.assertTrue(any(n.startswith("Familiar Bond: ") for n in notes))
+
+        # Ineligible classes (Fighter, Cleric, Thief, Barbarian, Dwarf) never receive a familiar
+        for bad_cid, bad_rid in (("fighter", "human"), ("cleric", "human"), ("thief", "human"), ("dwarf_bx", "dwarf")):
+            non_caster = create_random_character(
+                game,
+                rng=random.Random(7),
+                forced_race_id=bad_rid,
+                allowed_class_ids=[bad_cid],
+                level=4,
+                include_optional_plugins=True,
+            )
+            self.assertNotIn("class_familiars", non_caster["plugin_data"], f"{bad_cid} must not get a familiar")
+
+        # Switching class to Fighter hides familiar note cleanly
+        mu_with_fam = create_random_character(
+            game,
+            rng=random.Random(15),
+            forced_race_id="human",
+            allowed_class_ids=["magic_user"],
+            level=4,
+            include_optional_plugins={"class_familiars"},
+        )
+        self.assertIn("class_familiars", mu_with_fam["plugin_data"])
+        mu_with_fam["class_id"] = "fighter"
+        self.assertFalse(any(n.startswith("Familiar:") for n in compute_sheet(mu_with_fam, game)["plugin_notes"]))
+
+    def test_custom_arcane_class_eligibility_and_disable_toggle(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copytree(
+                ROOT_DIR / "data",
+                work / "data",
+                ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+            )
+            shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+
+            game = GameData(work)
+            ok, _ = game.save_custom_class(
+                json.dumps(
+                    {
+                        "id": "illusionist_ex",
+                        "name": "Illusionist",
+                        "spellcaster": "illusionist",
+                        "hit_die": 4,
+                        "levels": {"1": {"xp": 0, "attack_bonus": 0, "saves": {"death_ray_poison": 13, "magic_wands": 14, "paralysis_petrify": 13, "dragon_breath": 16, "spells": 15}, "spells_l1": 1}},
+                    }
+                )
+            )
+            self.assertTrue(ok)
+            illu = create_random_character(
+                game,
+                rng=random.Random(5),
+                forced_race_id="human",
+                allowed_class_ids=["illusionist_ex"],
+                level=2,
+                include_optional_plugins={"class_familiars"},
+            )
+            self.assertEqual(illu["plugin_data"]["class_familiars"]["tradition"], "arcane")
+
+            # Disabling class_familiars unregisters it cleanly
+            cfg = work / "data" / "plugins_config.json"
+            enabled = read_enabled_plugins(cfg)
+            enabled.discard("class_familiars")
+            write_enabled_plugins(cfg, enabled)
+            game.reload()
+            self.assertFalse(any(r["plugin_id"] == "class_familiars" for r in game.registry.background_rollers))
+            mu_off = create_random_character(
+                game,
+                rng=random.Random(5),
+                forced_race_id="human",
+                allowed_class_ids=["magic_user"],
+                level=2,
+                include_optional_plugins=True,
+            )
+            self.assertNotIn("class_familiars", mu_off["plugin_data"])
 
 
 if __name__ == "__main__":

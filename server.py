@@ -43,7 +43,13 @@ from bfrpg.metrics import (
 )
 from bfrpg.party import build_party_from_members, generate_party
 from bfrpg.pdf import export_character_pdf, export_party_pdf
-from bfrpg.plugins import read_enabled_plugins, write_enabled_plugins
+from bfrpg.plugins import (
+    invoke_background_roller,
+    is_roller_eligible,
+    read_enabled_plugins,
+    write_enabled_plugins,
+)
+from bfrpg.random_tables import RandomTableHandler
 from bfrpg.rules import (
     ABILITY_KEYS,
     ability_mod,
@@ -362,6 +368,14 @@ class FolioHandler(BaseHTTPRequestHandler):
             if raw_ret_cnt not in (None, "")
             else None
         )
+        opt_plugins: set[str] = set()
+        if self._parse_bool(params.get("include_familiar"), default=False):
+            opt_plugins.add("class_familiars")
+        raw_opt = params.get("include_optional_plugins")
+        if isinstance(raw_opt, str) and raw_opt.strip():
+            opt_plugins.update(p.strip() for p in raw_opt.split(",") if p.strip())
+        elif isinstance(raw_opt, list):
+            opt_plugins.update(str(p).strip() for p in raw_opt if str(p).strip())
 
         seed_val = params.get("seed")
         if seed_val not in (None, ""):
@@ -383,6 +397,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             magic_chance_override_pct=chance_override,
             include_retainers=include_retainers,
             retainer_count=ret_cnt_override,
+            include_optional_plugins=opt_plugins or None,
         )
         s = compute_sheet(char, GAME)
         return 200, {
@@ -573,6 +588,84 @@ class FolioHandler(BaseHTTPRequestHandler):
         )
         return 200, {"system": "Basic Fantasy RPG", "encounter": enc}
 
+    def _build_api_random_tables_response(
+        self, params: dict[str, Any], force_roll: bool = False
+    ) -> tuple[int, dict[str, Any]]:
+        tables_catalog = [
+            {
+                "id": rtid,
+                "name": rt["name"],
+                "purpose": rt.get("purpose", "general"),
+                "description": rt.get("description", ""),
+                "include_in_notes": bool(rt.get("include_in_notes")),
+                "source": rt.get("source", ""),
+                "subtables": [
+                    {"key": t["key"], "label": t.get("label", t["key"]), "chance_pct": t.get("chance_pct", 100)}
+                    for t in rt.get("tables", [])
+                ],
+            }
+            for rtid, rt in sorted(GAME.random_tables.items())
+        ]
+
+        raw_id = str(params.get("table_id") or params.get("id") or "").strip().lower()
+        raw_purpose = str(params.get("purpose") or "").strip().lower()
+        roll_requested = force_roll or self._parse_bool(params.get("roll"), default=False)
+
+        if not raw_id and not raw_purpose and not roll_requested:
+            return 200, {
+                "system": "Basic Fantasy RPG",
+                "random_tables": tables_catalog,
+            }
+
+        seed_val = params.get("seed")
+        if seed_val not in (None, ""):
+            try:
+                rng = random.Random(int(seed_val))
+            except (TypeError, ValueError):
+                rng = random.Random(str(seed_val))
+        else:
+            rng = random.Random()
+
+        selected: dict[str, Any] | None = None
+        if raw_id:
+            if raw_id not in GAME.random_tables:
+                return 400, {
+                    "error": f"Unknown table_id '{raw_id}'.",
+                    "valid_tables": sorted(GAME.random_tables.keys()),
+                }
+            selected = GAME.random_tables[raw_id]
+        elif raw_purpose:
+            matching = [
+                rt
+                for _, rt in sorted(GAME.random_tables.items())
+                if str(rt.get("purpose", "general")).lower() == raw_purpose
+            ]
+            if not matching:
+                valid_purposes = sorted(
+                    {str(rt.get("purpose", "general")).lower() for rt in GAME.random_tables.values()}
+                )
+                return 400, {
+                    "error": f"No random tables found for purpose '{raw_purpose}'.",
+                    "valid_purposes": valid_purposes,
+                }
+            selected = rng.choice(matching)
+        else:
+            if not GAME.random_tables:
+                return 404, {"error": "No random tables loaded."}
+            selected = rng.choice([rt for _, rt in sorted(GAME.random_tables.items())])
+
+        result = RandomTableHandler.roll_table_set(selected, rng)
+        lines = RandomTableHandler.format_notes(selected, result)
+        return 200, {
+            "system": "Basic Fantasy RPG",
+            "table_id": selected["id"],
+            "name": selected["name"],
+            "purpose": selected.get("purpose", "general"),
+            "source": selected.get("source", ""),
+            "result": result,
+            "lines": lines,
+        }
+
     # ── GET Routes ──
     def do_GET(self) -> None:
         self._dispatch_with_observability("GET", self._do_GET_inner)
@@ -613,9 +706,10 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "version": "1.2",
                     "endpoints": {
                         "GET /api/options": "List valid races, classes, roll methods, alignments, magic item profiles, and encounter types.",
-                        "GET|POST /api/character": "Generate a random character (params: level 1-20, roll_method, race_id, class_id, include_magic_items, magic_chance_pct, include_retainers, retainer_count, seed).",
+                        "GET|POST /api/character": "Generate a random character (params: level 1-20, roll_method, race_id, class_id, include_magic_items, magic_chance_pct, include_retainers, retainer_count, include_familiar, seed).",
                         "GET|POST /api/party": "Generate a balanced random party (params: size 3-10, min_level 1-6, max_level 1-6, roll_method, include_magic_items, seed).",
                         "GET|POST /api/encounter": "Generate a random humanoid encounter (params: encounter_id, category, terrain, scale, include_magic_items, seed).",
+                        "GET|POST /api/random_tables": "List loaded JSON random tables or roll on a table set (params: table_id, purpose, roll, seed).",
                         "GET|POST /api/rosters": "List persisted saved rosters or persist a new named roster from saved character IDs or member objects.",
                         "GET /metrics": "Prometheus-compatible metrics exposition endpoint (text/plain; version=0.0.4).",
                     },
@@ -623,10 +717,13 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "examples": [
                         "/api/options",
                         "/api/character?level=3&class_id=fighter&roll_method=4d6_drop_lowest",
+                        "/api/character?level=3&class_id=magic_user&include_familiar=true&seed=7",
                         "/api/character?level=10&class_id=fighter&include_retainers=true&seed=42",
                         "/api/party?size=5&min_level=1&max_level=4",
                         "/api/encounter?category=humanoid&terrain=hills&scale=standard",
                         "/api/encounter?encounter_id=merchant_caravan&scale=large&seed=7",
+                        "/api/random_tables",
+                        "/api/random_tables?table_id=backgrounds_quirks&seed=11",
                     ],
                 }
             )
@@ -682,6 +779,17 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "magic_item_profiles": GAME.magic_items.get("class_profiles", {}),
                     "magic_item_chance_per_level_above_1_pct": GAME.magic_items.get("chance_per_level_above_1_pct", 10),
                     "retinue_rules": GAME.rules.get("retinue_rules", {}),
+                    "random_tables": [
+                        {
+                            "id": rtid,
+                            "name": rt["name"],
+                            "purpose": rt.get("purpose", "general"),
+                            "include_in_notes": bool(rt.get("include_in_notes")),
+                            "subtable_keys": [t["key"] for t in rt.get("tables", [])],
+                            "source": rt.get("source", ""),
+                        }
+                        for rtid, rt in sorted(GAME.random_tables.items())
+                    ],
                 }
             )
             return
@@ -707,6 +815,12 @@ class FolioHandler(BaseHTTPRequestHandler):
             status, payload = self._build_api_encounter_response(params)
             if status == 200:
                 METRICS.inc_encounter_generated("api")
+            self._send_json(payload, status=status)
+            return
+
+        if path == "/api/random_tables":
+            params = {k: vals[0] for k, vals in qs.items() if vals}
+            status, payload = self._build_api_random_tables_response(params, force_roll=False)
             self._send_json(payload, status=status)
             return
 
@@ -1102,7 +1216,7 @@ class FolioHandler(BaseHTTPRequestHandler):
     def _do_POST_inner(self) -> None:
         path, _ = self._parse_qs()
 
-        if path in ("/api/character", "/api/party", "/api/encounter", "/api/rosters"):
+        if path in ("/api/character", "/api/party", "/api/encounter", "/api/random_tables", "/api/rosters"):
             body, err = self._read_json_body()
             if err is not None:
                 self._send_json({"error": err}, status=400)
@@ -1152,6 +1266,8 @@ class FolioHandler(BaseHTTPRequestHandler):
                 status, payload = self._build_api_party_response(body or {})
                 if status == 200:
                     METRICS.inc_party_generated("api")
+            elif path == "/api/random_tables":
+                status, payload = self._build_api_random_tables_response(body or {}, force_roll=True)
             else:
                 status, payload = self._build_api_encounter_response(body or {})
                 if status == 200:
@@ -1175,8 +1291,18 @@ class FolioHandler(BaseHTTPRequestHandler):
             cur_method = self._first(form, "roll_method", char.get("roll_method", "4d6_drop_lowest"))
             cur_level = clamp_int(self._first(form, "level", str(char.get("level", 1))), 1, 20, 1)
             include_ret = self._first(form, "include_retainers", "") == "1"
+            opt_plugins = [
+                br["plugin_id"]
+                for br in GAME.registry.background_rollers
+                if br.get("optional") and self._first(form, f"opt_plugin_{br['plugin_id']}", "") == "1"
+            ]
             char = create_random_character(
-                GAME, rng, method=cur_method, level=cur_level, include_retainers=include_ret
+                GAME,
+                rng,
+                method=cur_method,
+                level=cur_level,
+                include_retainers=include_ret,
+                include_optional_plugins=opt_plugins or None,
             )
             STORAGE.save_session(sid, char)
             METRICS.inc_character_generated("web")
@@ -1190,6 +1316,12 @@ class FolioHandler(BaseHTTPRequestHandler):
                     extra_notes.append(f"{char['followers'].get('total_count', 0)} stronghold followers")
                 if not extra_notes and char.get("level", 1) < 2:
                     extra_notes.append("retainers unlock at Lvl 2+")
+            if "class_familiars" in opt_plugins:
+                fam = (char.get("plugin_data") or {}).get("class_familiars")
+                if isinstance(fam, dict) and fam.get("species"):
+                    extra_notes.append(f"familiar {fam.get('name')} ({fam.get('species')})")
+                else:
+                    extra_notes.append("familiar requires eligible caster class")
             retinue_suffix = f" · {', '.join(extra_notes)}" if extra_notes else ""
             target = "/sheet" if self._first(form, "from") == "sheet" else "/"
             self._redir_with_notice(
@@ -1392,13 +1524,54 @@ class FolioHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/action/roll_background":
-            for roller in GAME.registry.background_rollers:
+            target_pid = self._first(form, "plugin_id", "").strip()
+            clear_flag = self._first(form, "clear", "") == "1"
+            if target_pid and clear_flag:
+                char.setdefault("plugin_data", {}).pop(target_pid, None)
+                STORAGE.save_session(sid, char)
+                self._redir_with_notice(
+                    "/",
+                    sid,
+                    f"Cleared {target_pid.replace('_', ' ')} details.",
+                    "info",
+                    "#identity",
+                )
+                return
+
+            rollers = [
+                r for r in GAME.registry.background_rollers if not target_pid or r["plugin_id"] == target_pid
+            ]
+            rolled_labels: list[str] = []
+            ineligible_targeted = False
+            for roller in rollers:
+                if not is_roller_eligible(roller, char, GAME):
+                    if target_pid:
+                        ineligible_targeted = True
+                    continue
                 try:
-                    char.setdefault("plugin_data", {})[roller["plugin_id"]] = roller["fn"](rng)
+                    res = invoke_background_roller(roller["fn"], rng, char, GAME)
+                    if isinstance(res, dict) and res:
+                        char.setdefault("plugin_data", {})[roller["plugin_id"]] = res
+                        rolled_labels.append(roller["label"])
                 except Exception:
                     pass
             STORAGE.save_session(sid, char)
-            self._redir_with_notice("/", sid, "Rolled a new background origin and keepsake.", "ok", "#identity")
+            if ineligible_targeted and not rolled_labels:
+                cls_name = GAME.classes.get(char.get("class_id", ""), {}).get("name", "Current class")
+                self._redir_with_notice(
+                    "/",
+                    sid,
+                    f"{cls_name} is not eligible for this plugin hook.",
+                    "warn",
+                    "#identity",
+                )
+                return
+            notice_msg = (
+                f"Updated via {', '.join(rolled_labels)}."
+                if rolled_labels
+                else "Rolled new plugin details."
+            )
+            self._redir_with_notice("/", sid, notice_msg, "ok", "#identity")
             return
 
         if path == "/action/starter_pack":
@@ -1687,7 +1860,12 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path == "/action/reload_data":
             GAME.reload()
             METRICS.inc_plugin_reload()
-            self._redir_with_notice("/extensions", sid, f"Reloaded {len(GAME.races)} races, {len(GAME.classes)} classes, {len(GAME.encounters)} encounters, and {len(GAME.plugins_meta)} plugins.", "ok")
+            self._redir_with_notice(
+                "/extensions",
+                sid,
+                f"Reloaded {len(GAME.races)} races, {len(GAME.classes)} classes, {len(GAME.encounters)} encounters, {len(GAME.random_tables)} random tables, and {len(GAME.plugins_meta)} plugins.",
+                "ok",
+            )
             return
 
         if path == "/action/toggle_plugin":
@@ -1721,6 +1899,23 @@ class FolioHandler(BaseHTTPRequestHandler):
             self._redir_with_notice("/extensions", sid, msg, "ok" if ok else "warn")
             return
 
+        if path == "/action/add_random_table":
+            ok, msg = GAME.save_custom_random_table(self._first(form, "random_table_json", ""))
+            self._redir_with_notice("/extensions", sid, msg, "ok" if ok else "warn")
+            return
+
+        if path == "/action/roll_random_table":
+            rtid = self._first(form, "table_id", "").strip().lower()
+            tset = GAME.random_tables.get(rtid)
+            if not tset:
+                self._redir_with_notice("/extensions", sid, f"Random table '{rtid}' not found.", "warn")
+                return
+            rolled = RandomTableHandler.roll_table_set(tset, random.Random())
+            lines = RandomTableHandler.format_notes(tset, rolled)
+            summary = " · ".join(lines) if lines else "No sub-table triggered on this roll."
+            self._redir_with_notice("/extensions", sid, f"{tset['name']}: {summary}", "ok")
+            return
+
         if path == "/action/delete_race":
             rid = self._first(form, "race_id", "")
             ok, msg = GAME.delete_custom_race(rid)
@@ -1736,6 +1931,12 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path == "/action/delete_encounter":
             eid = self._first(form, "encounter_id", "")
             ok, msg = GAME.delete_custom_encounter(eid)
+            self._redir_with_notice("/extensions", sid, msg, "info" if ok else "warn")
+            return
+
+        if path == "/action/delete_random_table":
+            rtid = self._first(form, "table_id", "")
+            ok, msg = GAME.delete_custom_random_table(rtid)
             self._redir_with_notice("/extensions", sid, msg, "info" if ok else "warn")
             return
 

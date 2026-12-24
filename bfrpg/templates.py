@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, quote
 
 from .data_loader import GameData
 from .encounters import CATEGORY_LABELS, SCALE_LABELS, TERRAIN_LABELS
+from .plugins import is_roller_eligible
 from .rules import ABILITY_KEYS, compute_sheet, fmt_mod
 from .styles import CSS
 
@@ -857,25 +858,58 @@ def render_generator_page(
         </form>
         """
 
-    # Plugin background rollers
+    # Plugin background & optional hook rollers (e.g. Origins & Keepsakes JSON, Class Familiars .py)
     plugin_bg_html = ""
     if game.registry.background_rollers:
         notes_li = "".join(f"<li>{e(n)}</li>" for n in s["plugin_notes"])
         notes_block = f'<ul class="bullet-list" style="margin-top:10px;">{notes_li}</ul>' if notes_li else ""
-        plugin_btns = "".join(
-            f'<form method="post" action="/action/roll_background" style="display:inline;">'
-            f'<input type="hidden" name="sid" value="{e(sid)}">'
-            f'<button type="submit" class="btn btn-subtle btn-sm">{e(br["label"])}</button></form>'
-            for br in game.registry.background_rollers
+        btn_parts: list[str] = []
+        inelig_hints: list[str] = []
+        plugin_data_cur = char.get("plugin_data") or {}
+        for br in game.registry.background_rollers:
+            pid = br["plugin_id"]
+            if is_roller_eligible(br, char, game):
+                btn_parts.append(
+                    f'<form method="post" action="/action/roll_background" style="display:inline;margin-left:6px;">'
+                    f'<input type="hidden" name="sid" value="{e(sid)}">'
+                    f'<input type="hidden" name="plugin_id" value="{e(pid)}">'
+                    f'<button type="submit" class="btn btn-subtle btn-sm">{e(br["label"])}</button></form>'
+                )
+                if br.get("optional") and plugin_data_cur.get(pid):
+                    btn_parts.append(
+                        f'<form method="post" action="/action/roll_background" style="display:inline;margin-left:6px;">'
+                        f'<input type="hidden" name="sid" value="{e(sid)}">'
+                        f'<input type="hidden" name="plugin_id" value="{e(pid)}">'
+                        f'<input type="hidden" name="clear" value="1">'
+                        f'<button type="submit" class="btn btn-danger btn-sm">{e(br.get("clear_label") or "Clear")}</button></form>'
+                    )
+            else:
+                inelig_hints.append(f"{br.get('opt_in_label') or pid}: requires eligible caster class")
+        hint_html = (
+            f'<p class="section-meta" style="margin-top:6px;">{e(" · ".join(inelig_hints))}</p>'
+            if inelig_hints
+            else ""
         )
         plugin_bg_html = f"""
         <hr class="divider">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <h3 style="font-size:1.05rem;">Background &amp; Keepsake (Plugin)</h3>
-          <div>{plugin_btns}</div>
+          <h3 style="font-size:1.05rem;">Background, Keepsake &amp; Familiar (Plugins)</h3>
+          <div>{''.join(btn_parts)}</div>
         </div>
+        {hint_html}
         {notes_block}
         """
+
+    opt_plugin_selected = set(char.get("include_optional_plugins") or [])
+    opt_plugin_checkboxes = "".join(
+        f'<label class="checkbox-row" style="font-size:0.84rem;white-space:nowrap;" '
+        f'title="Optionally invoke {e(br["label"])} during character generation when eligible">'
+        f'<input type="checkbox" name="opt_plugin_{e(br["plugin_id"])}" value="1"'
+        f'{" checked" if br["plugin_id"] in opt_plugin_selected else ""}>'
+        f'<span>{e(br.get("opt_in_label") or br["label"])}</span></label>'
+        for br in game.registry.background_rollers
+        if br.get("optional")
+    )
 
     hp_rolls_display = ", ".join(str(r) for r in s["hp_rolls"])
     gold_dice_display = " + ".join(str(d) for d in (char.get("gold_dice") or []))
@@ -897,6 +931,7 @@ def render_generator_page(
               <input type="checkbox" name="include_retainers" value="1"{" checked" if char.get("include_retainers") else ""}>
               <span>Retainers &amp; Followers (Lvl 2+/9+)</span>
             </label>
+            {opt_plugin_checkboxes}
             <button type="submit" class="btn btn-primary">Randomise Full Character</button>
           </form>
           <form method="post" action="/action/random_name" style="display:inline;">
@@ -1639,6 +1674,40 @@ SAMPLE_CLASS_JSON = json.dumps(
 )
 
 
+SAMPLE_RANDOM_TABLE_JSON = json.dumps(
+    {
+        "id": "tavern_rumors",
+        "name": "Tavern Rumors & Wayfarer Hooks",
+        "purpose": "encounter_hook",
+        "include_in_notes": False,
+        "description": "Quick rumors overheard at roadside inns or waystations.",
+        "tables": [
+            {
+                "key": "rumor",
+                "label": "Overheard Rumor",
+                "chance_pct": 100,
+                "entries": [
+                    {"range": "1-2", "text": "A sunken shrine [[1d4+1]] miles east glows with pale green fire after midnight."},
+                    {"range": "3-4", "text": "Merchants are paying [[2d6+10]] gp per guard for safe escort past the old stone bridge."},
+                    {"range": "5-6", "text": "A retired dwarf mason left a ciphered map wedged behind the hearthstone here."},
+                ],
+            },
+            {
+                "key": "patron",
+                "label": "Source",
+                "chance_pct": 75,
+                "entries": [
+                    "A mud-spattered courier nursing spiced cider",
+                    "A taciturn lantern-maker counting bent silver",
+                    "A half-asleep muleteer with a bandaged wrist",
+                ],
+            },
+        ],
+    },
+    indent=2,
+)
+
+
 def render_extensions_page(
     game: GameData, sid: str, notice: tuple[str, str] | None = None
 ) -> str:
@@ -1724,12 +1793,39 @@ def render_extensions_page(
             f'<td style="text-align:right;">{del_btn}</td></tr>'
         )
 
+    random_table_rows = []
+    for rtid, rt in sorted(game.random_tables.items(), key=lambda kv: kv[1].get("name", kv[0])):
+        sub_keys = ", ".join(str(t.get("key", "")) for t in rt.get("tables", []))
+        roll_btn = (
+            f'<form method="post" action="/action/roll_random_table" style="display:inline;">'
+            f'<input type="hidden" name="sid" value="{e(sid)}">'
+            f'<input type="hidden" name="table_id" value="{e(rtid)}">'
+            f'<button type="submit" class="btn btn-subtle btn-sm">Roll Sample</button></form>'
+        )
+        del_btn = ""
+        if rtid in game.random_table_files:
+            del_btn = (
+                f'<form method="post" action="/action/delete_random_table" style="display:inline;margin-left:6px;">'
+                f'<input type="hidden" name="sid" value="{e(sid)}">'
+                f'<input type="hidden" name="table_id" value="{e(rtid)}">'
+                f'<button type="submit" class="btn btn-danger btn-sm">Delete</button></form>'
+            )
+        notes_badge = " · Auto Notes" if rt.get("include_in_notes") else ""
+        random_table_rows.append(
+            f'<tr><td><strong>{e(rt["name"])}</strong></td>'
+            f'<td class="mono">{e(rtid)}</td>'
+            f'<td>{e(str(rt.get("purpose", "general")).replace("_", " ").title())}{notes_badge}</td>'
+            f'<td class="mono" style="font-size:0.8rem;">{len(rt.get("tables", []))} ({e(sub_keys)})</td>'
+            f'<td style="font-size:0.84rem;color:var(--ink-2);">{e(rt.get("source", ""))}</td>'
+            f'<td style="text-align:right;white-space:nowrap;">{roll_btn}{del_btn}</td></tr>'
+        )
+
     body = f"""
     <section class="masthead" style="grid-template-columns:minmax(0,1.4fr) minmax(0,0.8fr);">
       <div>
         <div class="masthead-kicker">Extensible Architecture · Hot-Reloadable JSON &amp; Python Plugins</div>
         <h1>Data &amp; Plugins</h1>
-        <p class="masthead-lead">Drop new <span class="mono">.json</span> files into <span class="mono">data/races/</span>, <span class="mono">data/classes/</span>, or <span class="mono">data/encounters/</span>, add a JSON supplement bundle under <span class="mono">plugins/&lt;id&gt;/</span> (or a procedural <span class="mono">.py</span> hook plugin), or create custom options directly below. See <span class="mono">docs/PLUGIN_ARCHITECTURE.md</span> for full schemas.</p>
+        <p class="masthead-lead">Drop new <span class="mono">.json</span> files into <span class="mono">data/races/</span>, <span class="mono">data/classes/</span>, <span class="mono">data/encounters/</span>, or <span class="mono">data/random_tables/</span>, add a JSON supplement bundle under <span class="mono">plugins/&lt;id&gt;/</span> (including <span class="mono">random_tables/*.json</span>), or create custom options directly below. See <span class="mono">docs/PLUGIN_ARCHITECTURE.md</span> for full schemas.</p>
         <form method="post" action="/action/reload_data">
           <input type="hidden" name="sid" value="{e(sid)}">
           <button type="submit" class="btn btn-primary">Reload Data &amp; Plugins</button>
@@ -1783,6 +1879,19 @@ def render_extensions_page(
       </div>
     </section>
 
+    <section class="section-block" style="margin-bottom:24px;">
+      <div class="section-header">
+        <h2>Loaded Random Tables ({len(game.random_tables)})</h2>
+        <span class="section-meta">Loaded from <span class="mono">data/random_tables/*.json</span> and enabled <span class="mono">plugins/&lt;id&gt;/random_tables/*.json</span> bundles via <span class="mono">RandomTableHandler</span>.</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>ID</th><th>Purpose</th><th>Sub-Tables</th><th>Source</th><th style="text-align:right;">Actions</th></tr></thead>
+          <tbody>{''.join(random_table_rows) or '<tr><td colspan="6">No random tables loaded.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>
+
     <div class="form-grid" style="margin-bottom:24px;">
       <section class="section-block" style="margin-bottom:0;">
         <div class="section-header">
@@ -1809,17 +1918,31 @@ def render_extensions_page(
       </section>
     </div>
 
-    <section class="section-block">
-      <div class="section-header">
-        <h2>Add Custom Encounter (JSON)</h2>
-        <span class="section-meta">Writes to <span class="mono">data/encounters/&lt;id&gt;.json</span> (or package inside <span class="mono">plugins/&lt;id&gt;/encounters/</span>)</span>
-      </div>
-      <form method="post" action="/action/add_encounter">
-        <input type="hidden" name="sid" value="{e(sid)}">
-        <textarea name="encounter_json" class="code-editor" aria-label="Custom encounter JSON">{e(SAMPLE_ENCOUNTER_JSON)}</textarea>
-        <div class="action-row"><button type="submit" class="btn btn-primary">Save Custom Encounter</button></div>
-      </form>
-    </section>
+    <div class="form-grid">
+      <section class="section-block" style="margin-bottom:0;">
+        <div class="section-header">
+          <h2>Add Custom Encounter (JSON)</h2>
+          <span class="section-meta">Writes to <span class="mono">data/encounters/&lt;id&gt;.json</span> (or package inside <span class="mono">plugins/&lt;id&gt;/encounters/</span>)</span>
+        </div>
+        <form method="post" action="/action/add_encounter">
+          <input type="hidden" name="sid" value="{e(sid)}">
+          <textarea name="encounter_json" class="code-editor" aria-label="Custom encounter JSON">{e(SAMPLE_ENCOUNTER_JSON)}</textarea>
+          <div class="action-row"><button type="submit" class="btn btn-primary">Save Custom Encounter</button></div>
+        </form>
+      </section>
+
+      <section class="section-block" style="margin-bottom:0;">
+        <div class="section-header">
+          <h2>Add Custom Random Table (JSON)</h2>
+          <span class="section-meta">Writes to <span class="mono">data/random_tables/&lt;id&gt;.json</span> (or package inside <span class="mono">plugins/&lt;id&gt;/random_tables/</span>)</span>
+        </div>
+        <form method="post" action="/action/add_random_table">
+          <input type="hidden" name="sid" value="{e(sid)}">
+          <textarea name="random_table_json" class="code-editor" aria-label="Custom random table JSON">{e(SAMPLE_RANDOM_TABLE_JSON)}</textarea>
+          <div class="action-row"><button type="submit" class="btn btn-primary">Save Custom Random Table</button></div>
+        </form>
+      </section>
+    </div>
     """
     return layout("Data & Plugins", "extensions", sid, body, notice)
 

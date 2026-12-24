@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import json
+import random
 import re
 from pathlib import Path
 from typing import Any, Callable
+
+from .random_tables import RandomTableHandler, build_table_set_plugin_hooks
 
 SAFE_PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
@@ -23,6 +27,7 @@ class PluginRegistry:
         self.extra_gear: list[dict[str, Any]] = []
         self.extra_weapons: list[dict[str, Any]] = []
         self.spells: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        self.random_tables: dict[str, dict[str, Any]] = {}
         self.background_rollers: list[dict[str, Any]] = []
         self.note_hooks: list[tuple[str, Callable[..., list[str]]]] = []
         self.roll_methods: list[dict[str, Any]] = []
@@ -66,16 +71,105 @@ class PluginRegistry:
             self.extra_gear.append(dict(item))
 
     def register_background_roller(
-        self, plugin_id: str, label: str, fn: Callable[..., dict[str, Any]]
+        self,
+        plugin_id: str,
+        label: str,
+        fn: Callable[..., dict[str, Any]],
+        *,
+        optional: bool = False,
+        opt_in_label: str = "",
+        clear_label: str = "",
+        eligible_fn: Callable[..., bool] | None = None,
     ) -> None:
-        self.background_rollers.append({"plugin_id": plugin_id, "label": label, "fn": fn})
+        self.background_rollers.append(
+            {
+                "plugin_id": plugin_id,
+                "label": label,
+                "fn": fn,
+                "optional": bool(optional),
+                "opt_in_label": str(opt_in_label or label),
+                "clear_label": str(clear_label or "Clear"),
+                "eligible_fn": eligible_fn,
+            }
+        )
 
     def register_note_hook(self, plugin_id: str, fn: Callable[..., list[str]]) -> None:
         self.note_hooks.append((plugin_id, fn))
 
+    def register_random_table(self, table_set: dict[str, Any]) -> None:
+        validated = RandomTableHandler.validate_table_set(table_set)
+        tid = validated["id"]
+        self.random_tables[tid] = validated
+        if validated.get("include_in_notes"):
+            roller_fn, note_hook_fn = build_table_set_plugin_hooks(validated)
+            self.background_rollers = [br for br in self.background_rollers if br.get("plugin_id") != tid]
+            self.note_hooks = [nh for nh in self.note_hooks if nh[0] != tid]
+            self.register_background_roller(tid, validated.get("button_label") or f"Roll {validated['name']}", roller_fn)
+            self.register_note_hook(tid, note_hook_fn)
+
     def register_roll_method(self, method: dict[str, Any]) -> None:
         if isinstance(method, dict) and method.get("id") and method.get("label"):
             self.roll_methods.append(dict(method))
+
+
+def _positional_param_count(fn: Callable[..., Any]) -> int | None:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return 1
+    count = 0
+    for param in sig.parameters.values():
+        if param.kind == inspect.Parameter.VAR_POSITIONAL:
+            return None
+        if param.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD):
+            count += 1
+    return count
+
+
+def invoke_background_roller(
+    fn: Callable[..., dict[str, Any]],
+    rng: random.Random,
+    character: dict[str, Any] | None = None,
+    game: Any = None,
+) -> dict[str, Any]:
+    """Invoke a plugin background roller, passing (character, game) when accepted."""
+    n = _positional_param_count(fn)
+    if n is None or n >= 3:
+        return fn(rng, character, game)
+    if n == 2:
+        return fn(rng, character)
+    return fn(rng)
+
+
+def invoke_note_hook(
+    fn: Callable[..., list[str]],
+    character: dict[str, Any],
+    rng: random.Random,
+    game: Any = None,
+) -> list[str]:
+    """Invoke a plugin note hook, passing game when accepted."""
+    n = _positional_param_count(fn)
+    if n is None or n >= 3:
+        return fn(character, rng, game)
+    return fn(character, rng)
+
+
+def is_roller_eligible(
+    roller: dict[str, Any],
+    character: dict[str, Any] | None,
+    game: Any = None,
+) -> bool:
+    """Return True if a background roller applies to the given character/class."""
+    elig = roller.get("eligible_fn")
+    if not callable(elig) or character is None:
+        return True
+    n = _positional_param_count(elig)
+    try:
+        if n is None or n >= 2:
+            return bool(elig(character, game))
+        return bool(elig(character))
+    except Exception:
+        return False
 
 
 class JsonSupplementPlugin:
@@ -93,12 +187,14 @@ class JsonSupplementPlugin:
         roll_methods: list[dict[str, Any]],
         encounters: list[dict[str, Any]] | None = None,
         hit_dice_overrides: dict[str, int] | None = None,
+        random_tables: list[dict[str, Any]] | None = None,
     ) -> None:
         self.info = info
         self.races = races
         self.classes = classes
         self.encounters = encounters or []
         self.hit_dice_overrides = hit_dice_overrides or {}
+        self.random_tables = random_tables or []
         self.spells = spells
         self.starter_packs = starter_packs
         self.weapons = weapons
@@ -113,6 +209,9 @@ class JsonSupplementPlugin:
             parts.append(f"{len(self.classes)} class{'es' if len(self.classes) != 1 else ''}")
         if self.encounters:
             parts.append(f"{len(self.encounters)} encounter{'s' if len(self.encounters) != 1 else ''}")
+        if self.random_tables:
+            n_rt = len(self.random_tables)
+            parts.append(f"{n_rt} random table set{'s' if n_rt != 1 else ''}")
         if self.hit_dice_overrides:
             parts.append(f"{len(self.hit_dice_overrides)} HD overrides")
         if self.spells:
@@ -143,6 +242,10 @@ class JsonSupplementPlugin:
             item = dict(encounter)
             item.setdefault("source", default_source)
             registry.register_encounter(item)
+        for table_set in self.random_tables:
+            item = dict(table_set)
+            item.setdefault("source", default_source)
+            registry.register_random_table(item)
         for class_id, hd in self.hit_dice_overrides.items():
             registry.register_hit_dice_override(class_id, hd, source=default_source)
         for spell_type, levels_map in self.spells.items():
@@ -169,6 +272,8 @@ class JsonPluginFactory:
       - ``races/*.json``              (optional race definitions, same schema as data/races/*.json)
       - ``classes/*.json``            (optional class definitions, same schema as data/classes/*.json)
       - ``encounters/*.json``         (optional encounter definitions, same schema as data/encounters/*.json)
+      - ``random_tables/*.json``      (optional extensible random table sets for backgrounds or general use)
+      - ``random_tables.json``        (optional JSON array of random table sets)
       - ``hit_dice_overrides.json``   (optional {class_id: hit_die_int} overrides)
       - ``spells.json``               (optional {spell_type: {level: [spell_dicts]}})
       - ``starter_packs.json``  (optional {class_id: pack_dict})
@@ -212,6 +317,8 @@ class JsonPluginFactory:
                 levels = data.get("levels")
                 if not isinstance(levels, dict) or not levels:
                     raise ValueError(f"{subdir}/{json_file.name} must define a non-empty 'levels' object.")
+            if kind == "random_table":
+                data = RandomTableHandler.validate_table_set(data)
             entities.append(data)
         return entities
 
@@ -242,6 +349,15 @@ class JsonPluginFactory:
         races = cls._load_entity_dir(bundle_dir, "races", "race")
         classes = cls._load_entity_dir(bundle_dir, "classes", "class")
         encounters = cls._load_entity_dir(bundle_dir, "encounters", "encounter")
+        random_tables = cls._load_entity_dir(bundle_dir, "random_tables", "random_table")
+
+        rt_list_path = cls._safe_child(bundle_dir, "random_tables.json")
+        if rt_list_path.exists():
+            raw_rt = cls._read_json_file(rt_list_path)
+            if not isinstance(raw_rt, list):
+                raise ValueError("random_tables.json must contain a JSON array of table set objects.")
+            for item in raw_rt:
+                random_tables.append(RandomTableHandler.validate_table_set(item))
 
         spells: dict[str, dict[str, list[dict[str, Any]]]] = {}
         spells_path = cls._safe_child(bundle_dir, "spells.json")
@@ -305,6 +421,7 @@ class JsonPluginFactory:
             roll_methods=roll_methods,
             encounters=encounters,
             hit_dice_overrides=hit_dice_overrides,
+            random_tables=random_tables,
         )
 
 
@@ -399,6 +516,8 @@ def discover_and_load_plugins(
                 meta["version"] = str(info.get("version", meta["version"]))
                 meta["description"] = str(info.get("description", ""))
                 meta["author"] = str(info.get("author", "Custom"))
+                if info.get("provides"):
+                    meta["provides"] = str(info["provides"])
                 meta["enabled"] = meta["id"] in enabled or plugin_id in enabled
 
             if meta["id"] in seen_ids:

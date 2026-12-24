@@ -1,6 +1,6 @@
 # Basic Fantasy Folio — Plugin System Architecture & Guide
 
-Basic Fantasy Folio separates **core SRD data** (`data/`) from **optional supplements and behavioral extensions** (`plugins/`). Content supplements—races, classes, spells, starter packs, weapons, gear, and rolling methods—are defined purely as **declarative JSON files** matching the standard `data/` schemas and instantiated through a single generic factory class (`JsonPluginFactory`). Python plugin files are reserved strictly for procedural hooks that cannot be expressed in static JSON (such as random background/keepsake generators).
+Basic Fantasy Folio separates **core SRD data** (`data/`) from **optional supplements and extensions** (`plugins/`). Content supplements—races, classes, spells, encounters, extensible random tables (character backgrounds, trinkets, encounter hooks), starter packs, weapons, gear, and rolling methods—are defined purely as **declarative JSON files** matching the standard schemas and instantiated through `JsonPluginFactory` and `RandomTableHandler`. Python hook files (`plugins/*.py`) remain supported as an optional escape hatch for bespoke runtime callbacks.
 
 ---
 
@@ -15,6 +15,7 @@ data/
   races/*.json            Core SRD races (Human, Dwarf, Elf, Halfling)
   classes/*.json          Core SRD classes (Fighter, Cleric, MU, Thief, multi)
   encounters/*.json       Core human & humanoid encounter tables
+  random_tables/*.json    Core or custom extensible JSON random tables
   plugins_config.json     Toggle state: { "enabled_plugins": [...] }
 
 plugins/
@@ -23,13 +24,15 @@ plugins/
     classes/*.json        Optional class definitions (same schema as data/classes/)
     races/*.json          Optional race definitions (same schema as data/races/)
     encounters/*.json     Optional encounter definitions (same schema as data/encounters/)
+    random_tables/*.json  Optional random table sets handled by RandomTableHandler
+    random_tables.json    Optional JSON array of random table sets
     hit_dice_overrides.json Optional {class_id: hit_die_int} overrides (disables race HD cap)
     spells.json           Optional spellbooks keyed by spell_type -> level -> list
     starter_packs.json    Optional starter packs keyed by class_id
     weapons.json          Optional array of extra weapon definitions
     gear.json             Optional array of extra gear definitions
     roll_methods.json     Optional array of extra ability-roll method definitions
-  <hook_id>.py            Optional Python hook plugin (e.g. backgrounds_quirks.py)
+  <hook_id>.py            Optional Python hook plugin (e.g. class_familiars.py) for dynamic rules/callbacks
 ```
 
 ### Runtime Loading Pipeline
@@ -42,18 +45,23 @@ discover_and_load_plugins(plugins_dir, config_path)
   ├── Scans plugins/<dir>/plugin.json
   │     └── JsonPluginFactory.from_directory(dir)
   │           ├── Validates manifest & safe paths
-  │           ├── Loads races/*.json, classes/*.json
+  │           ├── Loads races/*.json, classes/*.json, encounters/*.json
+  │           ├── Loads & validates random_tables/*.json and random_tables.json
+  │           │   via RandomTableHandler
   │           ├── Loads optional spells.json, starter_packs.json,
   │           │   weapons.json, gear.json, roll_methods.json
   │           └── Returns JsonSupplementPlugin instance
   │                 └── If enabled -> plugin.register(registry)
+  │                       └── Random tables with include_in_notes=true auto-bind
+  │                           to background_rollers + note_hooks
   │
   └── Scans plugins/*.py  (skipping filenames beginning with "_")
         └── Loads module with importlib, reads PLUGIN_INFO
               └── If enabled -> module.register(registry)
 
-GameData.reload() merges PluginRegistry into the live rules snapshot:
+GameData.reload() merges data/ and PluginRegistry into the live rules snapshot:
   ├── Races, Classes (with automatic race.allowed_classes eligibility wiring)
+  ├── Encounters & Random Tables (data/ + PVC custom_data/ + enabled bundles)
   ├── Starter packs, Weapons, Gear
   ├── Spell lists (merged per spell_type and spell level)
   ├── Roll methods (deduplicated by id)
@@ -74,14 +82,15 @@ In-memory collector populated during `GameData.reload()`:
 | `register_race(race)` | Adds/replaces a race definition keyed by `race["id"]`. |
 | `register_class(cls_data)` | Adds/replaces a class definition keyed by `cls_data["id"]`. |
 | `register_encounter(encounter)` | Adds/replaces an encounter archetype keyed by `encounter["id"]`. |
+| `register_random_table(table_set)` | Validates & registers an extensible JSON random table set; auto-binds character roller & note hook callbacks when `include_in_notes` is `true`. |
 | `register_hit_dice_override(class_id, hit_die, source)` | Overrides a class's hit die (e.g. AD&D Hit Dice) and bypasses racial HD cap. |
 | `register_starter_pack(class_id, pack)` | Attaches a default equipment pack for a class. |
 | `register_spells(spell_type, level, spells)` | Registers spells for a spell list (e.g. `"druid"`, `"3"`). |
 | `register_weapon(weapon)` | Appends a weapon entry to equipment options. |
 | `register_gear(item)` | Appends a gear entry to equipment options. |
 | `register_roll_method(method)` | Adds a rolling method if its `id` is not already present. |
-| `register_background_roller(plugin_id, label, fn)` | Adds a button & RNG roller in Section 3 (Python plugins only). |
-| `register_note_hook(plugin_id, fn)` | Adds computed note lines to sheets/exports (Python plugins only). |
+| `register_background_roller(plugin_id, label, fn, *, optional=False, opt_in_label="", clear_label="", eligible_fn=None)` | Adds a button & RNG roller in Section 3 (auto-wired by `register_random_table` or Python hooks). Supports `fn(rng)`, `fn(rng, character)`, or `fn(rng, character, game)`, optional opt-in generation checkboxes (`optional=True`), dismiss controls (`clear_label`), and class/character gating (`eligible_fn`). |
+| `register_note_hook(plugin_id, fn)` | Adds computed note lines to sheets/exports; supports `fn(character, rng)` or `fn(character, rng, game)`. |
 
 ### `JsonPluginFactory`
 Generic factory class that constructs a `JsonSupplementPlugin` from any valid bundle folder without per-supplement Python code.
@@ -108,6 +117,13 @@ Lightweight runtime object returned by `JsonPluginFactory.from_directory(...)`:
 - `plugin.provides_summary()` — human-readable summary shown in **Data & Plugins** (e.g. `1 class, 1 spell list, 1 pack`)
 - `plugin.register(registry)` — populates `PluginRegistry` and fills a default `"source"` label if omitted on individual JSON files
 
+### `RandomTableHandler` (`bfrpg/random_tables.py`)
+Generic validator, roller, and formatter powering both JSON plugin table sets and `data/random_tables/*.json`:
+- **Multipurpose `purpose` metadata:** Supports `character_notes` / `character_background` (defaults `include_in_notes: true`), `treasure_trinket`, `encounter_hook`, `general`, or custom purpose strings queryable on `/api/random_tables?purpose=...`.
+- **Flexible entry weighting:** Accepts plain strings (equal weight `1`), `{"text": "...", "weight": N}`, die-range syntax `{"range": "1-4", "text": "..."}`, or numeric bounds `{"min": 5, "max": 6, "text": "..."}`.
+- **Optional sub-tables & procedural interpolation:** Supports per-subtable `chance_pct` (`1..100`), inline `[[NdM]]` / `[[NdM+K]]` dice resolution, and `{{subtable_key}}` cross-references.
+- **Character plugin bridge:** `build_table_set_plugin_hooks()` synthesizes zero-boilerplate `(roller_fn, note_hook_fn)` callbacks so any `include_in_notes: true` JSON table automatically populates character `plugin_data[table_id]`, generator roll buttons, and character sheet `plugin_notes` (while preserving backward compatibility with legacy character keys).
+
 ---
 
 ## 3. Built-In Supplement Bundles
@@ -125,7 +141,8 @@ Lightweight runtime object returned by `JsonPluginFactory.from_directory(...)`:
 | `plugins/encounter_wilderness_tribes/` | `encounter_wilderness_tribes` | JSON Bundle | Gnoll Pack, Kobold Scouts, Bugbear Band encounters |
 | `plugins/encounter_frontier_folk/` | `encounter_frontier_folk` | JSON Bundle | Nomads, Northern Berserkers, Wandering Cultists encounters |
 | `plugins/encounter_border_raiders/` | `encounter_border_raiders` | JSON Bundle | Optional Lizardfolk Marsh-Raiders & Ogre Toll-Keepers encounters |
-| `plugins/backgrounds_quirks.py` | `backgrounds_quirks` | Python Hook | Random origin, keepsake & quirk generator |
+| `plugins/backgrounds_quirks/` | `backgrounds_quirks` | JSON Bundle | Extended Origins (24), Keepsakes (20), Quirks (16) & Motives (12) + `pocket_curiosities` treasure/trinket tables |
+| `plugins/class_familiars.py` | `class_familiars` | Python Hook | Optional class-appropriate familiars for Magic-Users, Necromancers, Druids & Elven casters (level-scaled HP & link range) |
 
 ---
 
@@ -300,14 +317,48 @@ Notable optional class fields:
 }
 ```
 
+### `random_tables/<table_id>.json` or `random_tables.json` (Optional)
+```json
+{
+  "id": "tavern_rumors",
+  "name": "Tavern Rumors & Wayfarer Hooks",
+  "purpose": "encounter_hook",
+  "include_in_notes": false,
+  "button_label": "Roll Tavern Rumor",
+  "description": "Quick rumors overheard at roadside inns or waystations.",
+  "tables": [
+    {
+      "key": "rumor",
+      "label": "Overheard Rumor",
+      "chance_pct": 100,
+      "entries": [
+        { "range": "1-3", "text": "A sunken shrine [[1d4+1]] miles east glows after midnight." },
+        { "range": "4-5", "text": "Merchants pay [[2d6]] gp per guard for safe bridge escort." },
+        { "text": "A retired dwarf left a ciphered map behind the hearth.", "weight": 2 }
+      ]
+    },
+    {
+      "key": "patron",
+      "label": "Source",
+      "chance_pct": 75,
+      "entries": [
+        "A mud-spattered courier nursing spiced cider",
+        "A taciturn lantern-maker counting bent silver"
+      ]
+    }
+  ]
+}
+```
+Set `"purpose": "character_notes"` (or `"include_in_notes": true`) when the table set should automatically add a roll button in the character generator and attach labeled note lines onto generated character sheets and exports.
+
 ---
 
 ## 5. Step-by-Step: Adding a New JSON Supplement
 
 1. Create a folder under `plugins/`, e.g. `plugins/supplement_monk/`.
 2. Add `plugins/supplement_monk/plugin.json` with `id`, `name`, `version`, `description`, and `author`.
-3. Add class JSON files under `classes/` and/or race JSON files under `races/` using the standard schemas above.
-4. Optionally add `spells.json`, `starter_packs.json`, `weapons.json`, `gear.json`, or `roll_methods.json`.
+3. Add entity JSON files under `classes/`, `races/`, `encounters/`, and/or `random_tables/` using the standard schemas above.
+4. Optionally add `random_tables.json`, `hit_dice_overrides.json`, `spells.json`, `starter_packs.json`, `weapons.json`, `gear.json`, or `roll_methods.json`.
 5. Open **Data & Plugins** in the web UI, click **Reload Data & Plugins**, and toggle your new bundle **Enable** (or add its `id` to `data/plugins_config.json`).
 
 No Python code edits and no server restart are required.
@@ -316,25 +367,50 @@ No Python code edits and no server restart are required.
 
 ## 6. Authoring a Procedural Python Hook Plugin
 
-Use a single `.py` file directly inside `plugins/` only when you need dynamic Python callbacks:
+Use a single `.py` file directly inside `plugins/` when you need character-aware logic, custom calculations, or eligibility rules that go beyond static JSON tables (see `plugins/class_familiars.py` for the built-in reference implementation):
 
 ```python
 import random
+from typing import Any
 
 PLUGIN_INFO = {
     "id": "my_hooks",
     "name": "My Custom Hooks",
     "version": "1.0",
-    "description": "Adds a custom note hook during character generation.",
+    "description": "Adds an optional class-aware hook during character generation.",
+    "provides": "Optional Character Hook",
     "author": "Custom",
 }
 
-def on_notes(character: dict, rng: random.Random) -> list[str]:
-    return [f"Motto: Fortune favors level {character.get('level', 1)} heroes."]
+def is_eligible(character: dict[str, Any], game: Any = None) -> bool:
+    cls_id = str(character.get("class_id", "")).lower()
+    spellcaster = (game.classes.get(cls_id, {}).get("spellcaster") if game else None) or ""
+    return cls_id == "magic_user" or bool(spellcaster)
+
+def roll_hook(rng: random.Random, character: dict[str, Any], game: Any = None) -> dict[str, Any]:
+    return {"charm": rng.choice(["Silver Bell", "Amber Prism"])}
+
+def on_notes(character: dict[str, Any], rng: random.Random, game: Any = None) -> list[str]:
+    if not is_eligible(character, game):
+        return []
+    data = (character.get("plugin_data") or {}).get("my_hooks") or {}
+    return [f"Arcane Charm: {data['charm']}"] if data.get("charm") else []
 
 def register(registry) -> None:
+    registry.register_background_roller(
+        "my_hooks",
+        "Roll Charm",
+        roll_hook,
+        optional=True,
+        opt_in_label="Arcane Charm",
+        clear_label="Clear Charm",
+        eligible_fn=is_eligible,
+    )
     registry.register_note_hook("my_hooks", on_notes)
 ```
+
+- Setting `optional=True` keeps the hook out of automatic default generation unless opted in via the generator checkbox (`include_optional_plugins`), `/api/character?include_familiar=true`, or clicked manually on the Character Forge.
+- Simpler callbacks (`roll_fn(rng)` and `on_notes(character, rng)`) remain fully supported via automatic signature inspection.
 
 ---
 
@@ -343,17 +419,17 @@ def register(registry) -> None:
 - **Toggle state**: Stored in `data/plugins_config.json` as `{"enabled_plugins": [...]}`.
 - **Hot reload**: Clicking **Reload Data & Plugins** (or toggling any plugin) re-runs `GameData.reload()` immediately.
 - **Load errors**: If a JSON file has invalid syntax or misses required fields (`id`, `name`, or `levels` for classes), the error appears inline beside that plugin on **Data & Plugins** while keeping the rest of the application running.
-- **Core vs. Plugin**: Files in `data/races/` and `data/classes/` are always active; plugin bundles in `plugins/<id>/` can be toggled on and off cleanly at any time.
+- **Core vs. Plugin**: Files in `data/races/` and `data/classes/` are always active; plugin bundles in `plugins/<id>/` and Python hook modules in `plugins/*.py` can be toggled on and off cleanly at any time.
 
 ---
 
 ## 8. Automated Verification
 
-Run the plugin and data loader tests (using Python's stdlib `unittest`—no extra packages required) after adding or editing any JSON bundle:
+Run the plugin and data loader tests (using Python's stdlib `unittest`—no extra packages required) after adding or editing any JSON bundle or Python hook:
 
 ```bash
 python3 -m unittest tests.test_plugins_and_data -v
 ```
 
-These tests verify zero load errors across `data/` and `plugins/`, manifest/schema validation, `hit_dice_overrides.json` safety checks, fault isolation for malformed bundles, and temporary-copy toggling of `adnd_hit_dice` without modifying your live `data/plugins_config.json`.
+These tests verify zero load errors across `data/` and `plugins/`, manifest/schema validation, `RandomTableHandler` weighted/ranged/`[[NdS]]` dice evaluation and `backgrounds_quirks` JSON bundle hooks, `class_familiars.py` tradition matching/level-scaling/eligibility checks, `hit_dice_overrides.json` safety checks, fault isolation for malformed bundles, and temporary-copy toggling of `adnd_hit_dice`, `backgrounds_quirks`, and `class_familiars` without modifying your live `data/plugins_config.json`.
 

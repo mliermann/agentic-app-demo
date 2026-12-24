@@ -9,6 +9,7 @@ from typing import Any
 
 from .data_loader import GameData
 from .magic_items import magic_item_chance_pct, roll_magic_items
+from .plugins import invoke_background_roller, invoke_note_hook, is_roller_eligible
 
 ABILITY_KEYS = ["STR", "INT", "WIS", "DEX", "CON", "CHA"]
 
@@ -289,6 +290,7 @@ def create_random_character(
     magic_chance_override_pct: int | None = None,
     include_retainers: bool = False,
     retainer_count: int | None = None,
+    include_optional_plugins: set[str] | list[str] | tuple[str, ...] | bool | None = None,
 ) -> dict[str, Any]:
     """Generate a complete, ready-to-play random Basic Fantasy RPG character."""
     rng = rng or random.Random()
@@ -428,10 +430,30 @@ def create_random_character(
         char["magic_items"] = magic_items
         char["magic_item_roll"] = magic_summary
 
-    # Roll plugin backgrounds if enabled
+    opt_all = include_optional_plugins is True
+    opt_set = (
+        {str(x) for x in include_optional_plugins}
+        if isinstance(include_optional_plugins, (set, list, tuple))
+        else set()
+    )
+    if opt_all:
+        char["include_optional_plugins"] = [
+            br["plugin_id"] for br in game.registry.background_rollers if br.get("optional")
+        ]
+    elif opt_set:
+        char["include_optional_plugins"] = sorted(opt_set)
+
+    # Roll plugin backgrounds (and opted-in optional plugin hooks) if enabled
     for roller in game.registry.background_rollers:
+        pid = roller["plugin_id"]
+        if roller.get("optional") and not (opt_all or pid in opt_set):
+            continue
+        if not is_roller_eligible(roller, char, game):
+            continue
         try:
-            char["plugin_data"][roller["plugin_id"]] = roller["fn"](rng)
+            rolled_plugin = invoke_background_roller(roller["fn"], rng, char, game)
+            if isinstance(rolled_plugin, dict) and rolled_plugin:
+                char["plugin_data"][pid] = rolled_plugin
         except Exception:
             pass
 
@@ -1027,7 +1049,7 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
     dummy_rng = random.Random(0)
     for _, hook in game.registry.note_hooks:
         try:
-            plugin_notes.extend(hook(char, dummy_rng) or [])
+            plugin_notes.extend(invoke_note_hook(hook, char, dummy_rng, game) or [])
         except Exception:
             pass
 

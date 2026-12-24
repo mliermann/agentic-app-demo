@@ -1,0 +1,158 @@
+{
+  "id": "46ed0b56e9",
+  "name": "Althaea Quietglade",
+  "player": "",
+  "alignment": "Chaotic",
+  "deity": "",
+  "age": "140",
+  "height": "5'6\"",
+  "weight": "144 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "INT": 17,
+    "CON": 13,
+    "DEX": 12,
+    "STR": 12,
+    "WIS": 11,
+    "CHA": 10
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 17,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 12,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 13,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 10,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "elf",
+  "class_id": "necromancer",
+  "hp_rolls": [
+    4
+  ],
+  "hp_override": null,
+  "hp": 5,
+  "starting_gold": 70,
+  "gold_dice": [
+    4,
+    1,
+    2
+  ],
+  "armor_id": "none",
+  "shield_id": "none",
+  "weapons": [
+    "quarterstaff",
+    "dagger"
+  ],
+  "gear": [
+    "backpack",
+    "spellbook",
+    "lantern",
+    "oil_flask",
+    "rations_dry",
+    "waterskin",
+    "flint_steel",
+    "chalk_10"
+  ],
+  "spells_known": [
+    "Read Magic",
+    "Detect Undead"
+  ],
+  "bonus_languages": [
+    "Orc",
+    "Goblin"
+  ],
+  "magic_items": [],
+  "magic_item_roll": {
+    "profile": "spellcaster_arcane",
+    "chance_pct": 0,
+    "slots": [
+      {
+        "category": "wand",
+        "label": "Magic Wand / Staff",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "scroll",
+        "label": "2-4 Scrolls",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "ring",
+        "label": "Magic Ring",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "misc",
+        "label": "Miscellaneous Item",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      }
+    ],
+    "total_items": 0
+  },
+  "include_retainers": false,
+  "retainers": [],
+  "followers": null,
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Charcoal burner who found a silver ring beneath an oak root",
+      "keepsake": "String of 5 brass bells that chime faintly before rain",
+      "quirk": "Buries chicken bones beneath stones rather than leaving scraps",
+      "motive": "Recover enough coin to fund a quiet workshop far from lords"
+    }
+  },
+  "updated_at": "2026-12-24T14:06:17.207906+00:00"
+}

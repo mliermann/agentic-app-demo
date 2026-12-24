@@ -1,0 +1,48 @@
+{
+  "id": "pocket_curiosities",
+  "name": "Pocket Curiosities & Road Finds",
+  "purpose": "treasure_trinket",
+  "button_label": "Roll Pocket Curiosity",
+  "include_in_notes": false,
+  "description": "General-purpose Referee table for odd pocket trinkets, small salvages, and road-side curiosities using weighted entries and inline dice rolls.",
+  "tables": [
+    {
+      "key": "find",
+      "label": "Curio",
+      "entries": [
+        { "range": "1-2", "text": "A pewter snuffbox containing [[1d4]] dried cloves and a folded IOU" },
+        { "range": "3-4", "text": "A copper candle-snuffer stamped with a monastery bell" },
+        { "range": "5-6", "text": "[[2d4]] tarnished trade beads strung on waxed hemp cord" },
+        { "range": "7-8", "text": "A tiny steel sewing needle magnetized to point toward lodestone" },
+        { "range": "9-10", "text": "A corked horn flask half-full of smoky pine resin" },
+        { "range": "11-12", "text": "A cracked clay oil lamp smelling faintly of cinnamon" },
+        { "range": "13-14", "text": "An ivory chess knight missing one ear" },
+        { "range": "15-16", "text": "A bundle of [[1d6+1]] goose-quill nibs wrapped in oiled linen" },
+        { "range": "17-18", "text": "A bronze belt buckle shaped like two coiled eels" },
+        { "range": "19-20", "text": "A stamped silver groat worn smooth on one face" }
+      ]
+    },
+    {
+      "key": "condition",
+      "label": "Condition",
+      "entries": [
+        { "text": "Clean and well-kept inside oiled leather", "weight": 3 },
+        { "text": "Chipped along one edge from rough travel", "weight": 2 },
+        { "text": "Darkened by old hearth soot or damp tarnish", "weight": 2 },
+        { "text": "Mended clumsily with copper wire", "weight": 1 }
+      ]
+    },
+    {
+      "key": "provenance",
+      "label": "Provenance",
+      "chance_pct": 85,
+      "entries": [
+        "Belonged to a frontier toll-collector",
+        "Dropped near an overgrown milestone south of town",
+        "Traded at a borderland autumn fair",
+        "Recovered from a flooded cellar beneath an old inn",
+        "Etched with the maker's mark of a sunken river barge"
+      ]
+    }
+  ]
+}

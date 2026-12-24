@@ -1,0 +1,159 @@
+{
+  "id": "b1df8ede88",
+  "name": "Orin Cragborn",
+  "player": "",
+  "alignment": "Neutral",
+  "deity": "",
+  "age": "48",
+  "height": "4'1\"",
+  "weight": "170 lbs",
+  "gender": "",
+  "level": 1,
+  "xp": 0,
+  "roll_method": "4d6_drop_lowest",
+  "strict_rules": true,
+  "max_hp_first": false,
+  "ability_scores": {
+    "WIS": 16,
+    "CON": 15,
+    "DEX": 14,
+    "STR": 13,
+    "INT": 11,
+    "CHA": 8
+  },
+  "roll_history": {
+    "STR": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 13,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "INT": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 11,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "WIS": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 16,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "DEX": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 14,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CON": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 15,
+      "formula": "4d6 drop lowest, assign"
+    },
+    "CHA": {
+      "dice": [],
+      "dropped_index": null,
+      "bonus": 0,
+      "total": 8,
+      "formula": "4d6 drop lowest, assign"
+    }
+  },
+  "race_id": "dwarf",
+  "class_id": "cleric",
+  "hp_rolls": [
+    6
+  ],
+  "hp_override": null,
+  "hp": 7,
+  "starting_gold": 150,
+  "gold_dice": [
+    3,
+    6,
+    6
+  ],
+  "armor_id": "chain_mail",
+  "shield_id": "shield",
+  "weapons": [
+    "mace",
+    "sling"
+  ],
+  "gear": [
+    "backpack",
+    "holy_symbol_wood",
+    "rations_dry",
+    "torches_6",
+    "waterskin",
+    "flint_steel",
+    "rope_50"
+  ],
+  "spells_known": [],
+  "bonus_languages": [],
+  "magic_items": [],
+  "magic_item_roll": {
+    "profile": "spellcaster_divine",
+    "chance_pct": 0,
+    "slots": [
+      {
+        "category": "weapon",
+        "label": "Magic Weapon",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "armor",
+        "label": "Magic Armor or Shield",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "scroll",
+        "label": "1-2 Scrolls",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "potion",
+        "label": "1-2 Potions",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      },
+      {
+        "category": "misc",
+        "label": "Miscellaneous Item",
+        "chance_pct": 0,
+        "roll": null,
+        "owned": false,
+        "count": 0
+      }
+    ],
+    "total_items": 0
+  },
+  "include_retainers": false,
+  "retainers": [],
+  "followers": null,
+  "notes": "",
+  "plugin_data": {
+    "backgrounds_quirks": {
+      "origin": "Acolyte expelled from an abbey for reading sealed ledgers",
+      "keepsake": "Tarnished silver thimble engraved with three tiny stars",
+      "quirk": "Counts steps aloud when climbing stairs",
+      "motive": "Collect rare herbs and specimens for an aging scholar-patron"
+    }
+  },
+  "updated_at": "2026-12-24T14:13:10.199578+00:00"
+}

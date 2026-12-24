@@ -352,6 +352,126 @@ class TestServerHttpAndApi(unittest.TestCase):
         _, _, r_csv_off = self._get(f"/export/saved_roster/csv?rid={rid_r}&retinue_sheet=0")
         self.assertNotIn("Retainers_Sheet", r_csv_off)
 
+    def test_random_tables_api_and_extensions_page(self) -> None:
+        # Catalog GET /api/random_tables and /api/options
+        st, _, raw = self._get("/api/random_tables")
+        self.assertEqual(st, 200)
+        catalog = json.loads(raw)["random_tables"]
+        ids = {t["id"] for t in catalog}
+        self.assertTrue({"backgrounds_quirks", "pocket_curiosities"}.issubset(ids))
+
+        _, _, opts_raw = self._get("/api/options")
+        opts = json.loads(opts_raw)
+        opt_rt_ids = {t["id"] for t in opts["random_tables"]}
+        self.assertTrue({"backgrounds_quirks", "pocket_curiosities"}.issubset(opt_rt_ids))
+
+        # Deterministic roll via GET & POST
+        st, _, roll1_raw = self._get("/api/random_tables?table_id=backgrounds_quirks&seed=19")
+        self.assertEqual(st, 200)
+        roll1 = json.loads(roll1_raw)
+        st, _, roll2_raw = self._get("/api/random_tables?table_id=backgrounds_quirks&seed=19")
+        roll2 = json.loads(roll2_raw)
+        self.assertEqual(roll1["result"], roll2["result"])
+        for k in ("origin", "keepsake", "quirk", "motive"):
+            self.assertIn(k, roll1["result"])
+        self.assertTrue(any(line.startswith("Motive: ") for line in roll1["lines"]))
+
+        st, post_roll = self._post_json(
+            "/api/random_tables", {"table_id": "pocket_curiosities", "seed": 23}
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(post_roll["purpose"], "treasure_trinket")
+        self.assertIn("find", post_roll["result"])
+        self.assertIn("condition", post_roll["result"])
+
+        # Unknown table_id returns 400
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(self.base_url + "/api/random_tables?table_id=no_such_table", timeout=10)
+        self.assertEqual(ctx.exception.code, 400)
+
+        # /extensions renders JSON Bundle status, Loaded Random Tables, and Roll Sample works cleanly
+        _, _, ext_html = self._get("/extensions")
+        self.assertIn("Origins &amp; Curiosities", ext_html)
+        self.assertIn("JSON Bundle", ext_html)
+        self.assertIn("Loaded Random Tables", ext_html)
+        self.assertIn("Pocket Curiosities &amp; Road Finds", ext_html)
+        self.assertNotIn("<script", ext_html.lower())
+
+        code, loc = self._post_form_noredirect(
+            "/action/roll_random_table", {"sid": "rt_sess_1", "table_id": "pocket_curiosities"}
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("/extensions", loc)
+        self.assertIn("kind=ok", loc)
+        self.assertIn("Pocket+Curiosities", loc)
+
+    def test_class_familiars_python_hook_web_and_api(self) -> None:
+        # Extensions page lists the Python Hook plugin cleanly
+        _, _, ext_html = self._get("/extensions")
+        self.assertIn("Class-Appropriate Familiars", ext_html)
+        self.assertIn("Python Hook", ext_html)
+
+        # API: magic_user without include_familiar omits familiar; with include_familiar adds arcane familiar
+        _, _, raw_no = self._get("/api/character?class_id=magic_user&race_id=human&level=5&seed=7")
+        data_no = json.loads(raw_no)
+        self.assertNotIn("class_familiars", data_no["character"]["plugin_data"])
+
+        _, _, raw_yes = self._get("/api/character?class_id=magic_user&race_id=human&level=5&include_familiar=true&seed=7")
+        data_yes = json.loads(raw_yes)
+        fam = data_yes["character"]["plugin_data"]["class_familiars"]
+        self.assertEqual(fam["tradition"], "arcane")
+        self.assertEqual(fam["link_range_ft"], 420)
+        self.assertTrue(any(n.startswith("Familiar: ") for n in data_yes["computed"]["plugin_notes"]))
+
+        # Necromancer & Druid receive tradition-specific familiars; Fighter remains ineligible
+        _, _, raw_necro = self._get("/api/character?class_id=necromancer&race_id=human&level=3&include_familiar=true&seed=11")
+        self.assertEqual(json.loads(raw_necro)["character"]["plugin_data"]["class_familiars"]["tradition"], "necromantic")
+
+        _, _, raw_druid = self._get("/api/character?class_id=druid&race_id=human&level=3&include_familiar=true&seed=11")
+        self.assertEqual(json.loads(raw_druid)["character"]["plugin_data"]["class_familiars"]["tradition"], "sylvan")
+
+        _, _, raw_fgt = self._get("/api/character?class_id=fighter&race_id=human&level=5&include_familiar=true&seed=7")
+        self.assertNotIn("class_familiars", json.loads(raw_fgt)["character"]["plugin_data"])
+
+        # Web actions: set class to magic_user, summon familiar, dismiss familiar, and check fighter rejection
+        code, loc = self._post_form_noredirect(
+            "/action/update_race_class", {"sid": "fam_sess_1", "race_id": "human", "class_id": "magic_user"}
+        )
+        self.assertEqual(code, 303)
+        real_sid = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)["sid"][0]
+
+        _, _, page_before = self._get(f"/?sid={real_sid}")
+        self.assertIn("Summon Familiar", page_before)
+        self.assertIn("Familiar (Casters)", page_before)
+        self.assertNotIn("Dismiss Familiar", page_before)
+        self.assertNotIn("<script", page_before.lower())
+
+        code, loc = self._post_form_noredirect(
+            "/action/roll_background", {"sid": real_sid, "plugin_id": "class_familiars"}
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc)
+
+        _, _, page_after = self._get(f"/?sid={real_sid}")
+        self.assertIn("Dismiss Familiar", page_after)
+        self.assertIn("Familiar:", page_after)
+
+        code, loc = self._post_form_noredirect(
+            "/action/roll_background", {"sid": real_sid, "plugin_id": "class_familiars", "clear": "1"}
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=info", loc)
+
+        # Ineligible fighter direct roll request returns warning notice cleanly
+        self._post_form_noredirect(
+            "/action/update_race_class", {"sid": real_sid, "race_id": "human", "class_id": "fighter"}
+        )
+        code, loc = self._post_form_noredirect(
+            "/action/roll_background", {"sid": real_sid, "plugin_id": "class_familiars"}
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=warn", loc)
+
 
 if __name__ == "__main__":
     unittest.main()

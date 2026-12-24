@@ -2,6 +2,7 @@
   "enabled_plugins": [
     "backgrounds_quirks",
     "bx_race_as_class",
+    "class_familiars",
     "encounter_frontier_folk",
     "encounter_wilderness_tribes",
     "supplement_assassin",

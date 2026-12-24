@@ -43,6 +43,7 @@ EXACT_ROUTES: frozenset[str] = frozenset(
         "/api/character",
         "/api/party",
         "/api/encounter",
+        "/api/random_tables",
         "/api/rosters",
         "/export/json",
         "/export/text",

@@ -10,15 +10,15 @@ A native Python character, party, and encounter generator with archival printabl
   - Core races (Human, Dwarf, Elf, Halfling), core classes (Cleric, Fighter, Magic-User, Thief), and Elf combination classes (Fighter/Magic-User, Magic-User/Thief).
   - Flat post-Level-9 HP gains (no CON modifier after Level 9), Level 1–6 spell slots and spell lists, scaling Turn Undead and Thief skills, racial saving throw bonuses, encumbrance, and movement rates.
   - Level-scaled classic B/X random magic items (**10% per level above 1** per class-appropriate item slot, e.g., Fighter weapons/armor/potions/misc vs. arcane wands/scrolls/rings/misc).
-  - Optional **Retainers & Stronghold Followers** during character generation (retainers at **Level 2+** capped by Charisma at up to half the employer's level; **Level 9+** stronghold followers such as `3d6` Fighter, `2d8` Cleric, `2d6` Thief, or `1d8` Magic-User).
-- **Balanced party generator & packets:** Generate parties of 3–10 adventurers across Levels 1–6 (`40–60%` fighters, `20–30%` spellcasters, remainder thieves & specialists), complete with a **Party Overview & Summary Sheet** cover page, per-member **Select All** / **Clear** controls, and multi-selected **Saved Roster** party exports.
+  - Optional **Retainers & Stronghold Followers** during character generation (retainers at **Level 2+** capped by Charisma `1..7` at up to half the employer's level, `Loyalty 7 + CHA mod`, `1/2 XP` and `15%` treasure share; **Level 9+** stronghold followers such as `3d6` Fighter, `2d8` Cleric, `2d6` Thief, or `1d8` Magic-User led by a named lieutenant), plus interactive Section 5 rolling/dismissal controls and an **optional Retinue & Stronghold Followers companion sheet** selectable via zero-JS checkbox across PDF, printable HTML, JSON, Plain Text, and CSV exports whenever present.
+- **Balanced party generator & packets:** Generate parties of 3–10 adventurers across Levels 1–6 (`40–60%` fighters, `20–30%` spellcasters, remainder thieves & specialists), complete with a **Party Overview & Summary Sheet** cover page, per-member **Select All** / **Clear** controls (`?select=all` / `?select=none`), member-filtered exports/saving, optional retinue companion sheets, and multi-selected **Saved Roster** party packets.
 - **Human & humanoid encounter generator:** Roll frontier caravans, mercenary bands, pilgrims, refugees, vagabonds, soldiers, bandits, explorers, raiders, or goblin/hobgoblin/orc warbands across road, wilderness, borderland, dungeon, and settlement terrains—complete with leader stats, retainers, wagons/mounts, morale, disposition, treasure, and printable overviews.
-- **Declarative JSON plugin system:**
-  - Add core JSON definitions under `data/races/`, `data/classes/`, or `data/encounters/`.
-  - Drop toggleable JSON plugin bundles under `plugins/<bundle_id>/` (instantiated by `JsonPluginFactory` without per-supplement Python code). Built-in bundles include Basic Fantasy download supplements (`assassin`, `barbarian`, `druid`, `necromancer`, `rangers_paladins`, `gnome`), **B/X Race-as-Class** (`dwarf_bx` L1–12, `elf_bx` L1–10 with arcane spells, `halfling_bx` L1–8; enabled by default), optional **AD&D Hit Dice Rules** (`d12` barbarian, `d10` fighter/ranger, `d8` cleric/druid, `d6` thief/assassin/bard, `d4` mage/illusionist/necromancer; disabled by default and toggleable on **Data & Plugins**), and encounter packs (`frontier_folk`, `wilderness_tribes`, `border_raiders`).
-  - Optional Python hook plugins under `plugins/*.py` (e.g., `backgrounds_quirks.py`) for procedural origins, keepsakes, and quirks.
+- **Declarative JSON plugin & random-table system:**
+  - Add core JSON definitions under `data/races/`, `data/classes/`, `data/encounters/`, or `data/random_tables/`.
+  - Drop toggleable JSON plugin bundles under `plugins/<bundle_id>/` (instantiated by `JsonPluginFactory` without per-supplement Python code). Built-in bundles include Basic Fantasy download supplements (`assassin`, `barbarian`, `druid`, `necromancer`, `rangers_paladins`, `gnome`), **B/X Race-as-Class** (`dwarf_bx` L1–12, `elf_bx` L1–10 with arcane spells, `halfling_bx` L1–8; enabled by default), optional **AD&D Hit Dice Rules** (`d12` barbarian, `d10` fighter/ranger, `d8` cleric/druid, `d6` thief/assassin/bard, `d4` mage/illusionist/necromancer; disabled by default and toggleable on **Data & Plugins**), encounter packs (`frontier_folk`, `wilderness_tribes`, `border_raiders`), and **Origins & Curiosities (`backgrounds_quirks`)**—powered by `bfrpg/random_tables.py` (`RandomTableHandler`) with extended 24 Origins, 20 Keepsakes, 16 Quirks, and 12 Motives plus general-purpose `pocket_curiosities` tables (`[[NdS]]` dice expressions, weights, die ranges, and `chance_pct`).
+  - Functional Python hook plugin example (`plugins/class_familiars.py`): optionally summons a class-appropriate familiar with level-scaled HP and telepathic link range for eligible caster classes (Magic-User, Necromancer, Druid, Elf B/X, Fighter/Magic-User, Magic-User/Thief, and custom arcane/sylvan classes) via the generator UI (`Familiar (Casters)` checkbox / `Summon Familiar` / `Dismiss Familiar`) or `/api/character?include_familiar=true`.
   - See [docs/PLUGIN_ARCHITECTURE.md](docs/PLUGIN_ARCHITECTURE.md) for schemas and authoring instructions.
-- **Print & export (including native PDF):** Archival US Letter `@media print` character sheets, multi-page party packets, and encounter overviews, plus direct zero-dependency **PDF**, **JSON**, **Plain Text**, **self-contained HTML**, and **CSV** downloads.
+- **Print & export (including native PDF):** Archival US Letter `@media print` character sheets, optional Retinue & Stronghold Followers companion sheets, multi-page party packets, and encounter overviews, plus a pure-Python PDF 1.4 generator (`bfrpg/pdf.py`) and zero-dependency **PDF**, **JSON**, **Plain Text**, **self-contained HTML**, and **CSV** downloads (single-character `/export/csv?scope=character` or full roster).
 
 ## Running Standalone (Zero Node / JS)
 
@@ -43,9 +43,9 @@ Then open `http://localhost:3000` in any web browser (even with JavaScript disab
   - `BFRPG_STORAGE_BACKEND=sqlite` uses Python's built-in SQLite in WAL mode (`busy_timeout=10000`) for transactional single-node persistence.
   - Split `BFRPG_DATA_DIR` (read-only ConfigMap JSON rules) from `BFRPG_STORAGE_DIR` (writable persistent volume for characters, rosters, plugin toggles, and custom JSON overlays).
 
-## Container & Kubernetes (Docker + Helm)
+## Container, Kubernetes & CI/CD (Docker + Helm)
 
-Build the `uv`-packaged non-root image:
+Build and run the `uv`-packaged non-root image locally (or pull published images from `ghcr.io/mliermann/bfrpg-folio`):
 
 ```bash
 docker build -t bfrpg-folio:1.2.0 .
@@ -59,16 +59,22 @@ helm upgrade --install bfrpg ./charts/bfrpg-folio
 helm test bfrpg
 ```
 
-## JSON REST API
+`.github/workflows/build-and-publish.yml` runs `unittest`, lints `charts/bfrpg-folio`, builds the multi-arch/tagged Docker image to GHCR, and packages/publishes the OCI Helm chart and GitHub Release archive.
+
+## JSON REST API & Export Endpoints
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/api` | `GET` | API index and endpoint summary |
 | `/api/options` | `GET` | Active races, classes, roll methods, encounter types, and plugin states |
-| `/api/character` | `GET` / `POST` | Random or parameterized character generation (supports `seed`, `level`, `race_id`, `class_id`) |
-| `/api/party` | `GET` / `POST` | Balanced random party generation (supports `size`, `min_level`, `max_level`, `seed`) |
-| `/api/encounter` | `GET` / `POST` | Random or filtered human/humanoid encounter generation (supports `encounter_id`, `category`, `terrain`, `scale`, `seed`) |
+| `/api/character` | `GET` / `POST` | Random or parameterized character generation (`seed`, `level`, `race_id`, `class_id`, `roll_method`, `include_magic_items`, `include_retainers`, `retainer_count`, `include_familiar`) |
+| `/api/party` | `GET` / `POST` | Balanced random party generation (`size`, `min_level`, `max_level`, `roll_method`, `include_magic_items`, `seed`) |
+| `/api/encounter` | `GET` / `POST` | Random or filtered human/humanoid encounter generation (`encounter_id`, `category`, `terrain`, `scale`, `seed`) |
+| `/api/random_tables` | `GET` / `POST` | List active JSON random table sets or roll by `table_id`, `purpose`, and optional `seed` |
 | `/api/rosters` | `GET` / `POST` | List persisted saved rosters or persist a named roster from `members` or `character_ids` |
+| `/sheet`, `/export/{pdf,html,json,text,csv}` | `GET` | Single-character printable sheet and downloads (add `?scope=character` for single-character CSV; toggle companion sheet via `?retinue_sheet=1\|0`) |
+| `/export/{party,roster/party,saved_roster}/{pdf,html,json,text,csv}` | `GET` | Multi-character party & saved-roster packet exports (optional `?retinue_sheet=1\|0` companion sheets) |
+| `/export/encounter/{html,json,text}` | `GET` | Printable encounter overview, JSON, and Plain Text exports |
 | `/health` | `GET` | Health probe reporting active storage backend, saved character count, and saved roster count |
 | `/metrics` | `GET` | Prometheus-compatible metrics exposition (`text/plain; version=0.0.4`) |
 
@@ -85,14 +91,14 @@ The automated test suite uses Python's built-in `unittest` module (zero extra de
 python3 -m unittest discover -s tests -v
 ```
 
-Test modules under `tests/`:
-- `test_rules.py` — ability rolling, modifiers, post-L9 HP, B/X race-as-class caps & non-double-counted saves, starter packs, validation, and deterministic generation.
-- `test_plugins_and_data.py` — `JsonPluginFactory`, `PluginRegistry`, malformed bundle isolation, `adnd_hit_dice` overrides & race HD cap bypass, split ConfigMap/PVC storage overlay, and custom race/class/encounter CRUD.
+Test modules under `tests/` (77 tests total):
+- `test_rules.py` — ability rolling, modifiers, post-L9 HP, B/X race-as-class caps & non-double-counted saves, starter packs, retainer/stronghold follower eligibility & generation, validation, and deterministic generation.
+- `test_plugins_and_data.py` — `JsonPluginFactory`, `PluginRegistry`, `RandomTableHandler` (weighted/ranged/`[[NdS]]` dice/`{{ref}}` validation and character note hooks), extended JSON `backgrounds_quirks` & `pocket_curiosities` bundles, `class_familiars.py` Python hook eligibility/traditions/level-scaling/toggling, malformed bundle isolation, `adnd_hit_dice` overrides & race HD cap bypass, split ConfigMap/PVC storage overlay, and custom race/class/encounter/random-table CRUD.
 - `test_magic_items_and_party.py` — level-scaled magic item probabilities/profiles and balanced party role composition.
 - `test_encounters.py` — dice/HD helpers, reaction clamping, filtering, dungeon vs. wilderness distances, and encounter totals.
-- `test_exporters_and_storage.py` — JSON/Text/CSV exports, atomic JSON & SQLite WAL `Storage`, Saved Rosters CRUD, concurrent write safety, and zero-`<script>` HTML verification.
+- `test_exporters_and_storage.py` — JSON/Text/CSV/PDF exports, optional Retinue & Followers companion sheet rendering across all formats, atomic JSON & SQLite WAL `Storage`, Saved Rosters CRUD, concurrent write safety, and zero-`<script>` HTML verification.
 - `test_metrics_and_logging.py` — Prometheus text exposition, histogram buckets, JSON/logfmt formatting, and `/metrics` integration checks.
-- `test_server_api.py` — `PooledThreadingHTTPServer` concurrency bursts, `/api/rosters`, `/export/saved_roster/*`, JSON REST API, print CSS, and zero-`<script>` integration tests.
-- `test_packaging_and_helm.py` — `pyproject.toml` (`uv`), `Dockerfile`, `charts/bfrpg-folio/` template structure, ConfigMap/PV/PVC validation, and Helm test verification.
+- `test_server_api.py` — `PooledThreadingHTTPServer` concurrency bursts, `/api/rosters`, `/api/random_tables`, `include_familiar` & `/action/roll_background` familiar workflows, `/extensions` UI roll controls, `Select All` / `Clear` UI controls, PDF downloads, retainer/follower web actions, optional companion-sheet export toggles, `/export/saved_roster/*`, JSON REST API, print CSS, and zero-`<script>` integration tests.
+- `test_packaging_and_helm.py` — `pyproject.toml` (`uv`), `Dockerfile`, `charts/bfrpg-folio/` template structure, ConfigMap/PV/PVC validation, live `data/` parity, and Helm test verification.
 
-See [PROMPTS.md](PROMPTS.md) for the chronological prompt log and design decisions behind this project.
+See [README.md](README.md) for CI/published artifacts and [PROMPTS.md](PROMPTS.md) for the chronological prompt log, architectural decisions, and retrospective single-shot agentic blueprint.
