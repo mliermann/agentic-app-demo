@@ -42,7 +42,14 @@ class TestMetricsRegistry(unittest.TestCase):
         reg.inc_export("character", "json")
         reg.inc_plugin_reload()
 
-        text = reg.render_prometheus(game=server.GAME)
+        class MockGame:
+            races = {1: {}, 2: {}, 3: {}, 4: {}}
+            classes = {i: {} for i in range(15)}
+            encounters = {i: {} for i in range(19)}
+            registry = type("Reg", (), {"plugins_meta": [1] * 13})()
+            enabled_plugin_ids = set()
+
+        text = reg.render_prometheus(game=MockGame())
         self.assertIn("# TYPE bfrpg_http_requests_total counter", text)
         self.assertIn('bfrpg_http_requests_total{method="GET",path="/api/character",status="200"} 2', text)
         self.assertIn("# TYPE bfrpg_http_request_duration_seconds histogram", text)

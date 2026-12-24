@@ -18,6 +18,7 @@ All project documentation is located in the [`docs/`](docs/) subdirectory:
 - **[Developer Diary (`docs/DEV_DIARY.md`)](docs/DEV_DIARY.md)** — Architectural trade-offs, mathematical invariants, zero-JS HTML/form patterns, and design decisions behind Milestone 1.3 (house rules, guided advancement, slot encumbrance, offline typography, and ink-saver print theme).
 - **[Plugin Architecture (`docs/PLUGIN_ARCHITECTURE.md`)](docs/PLUGIN_ARCHITECTURE.md)** — Authoring guide, schema definitions, and runtime loading mechanics for declarative JSON plugin bundles and Python hooks.
 - **[Postmortem & Case Study (`docs/POSTMORTEM.md`)](docs/POSTMORTEM.md)** — Retrospective analysis of the agentic development process implementing text-documented rules and logic, detailing what went well and what did not, establishing best practices for agentic application engineering.
+- **[ADR 0001: Milestone 1.4 Plan (`docs/ADR-0001-milestone-1.4-supplements-and-funnel-play.md`)](docs/ADR-0001-milestone-1.4-supplements-and-funnel-play.md)** — Architectural decision record planning Milestone 1.4 (Level-0 funnel play, quasi-classes, cantrips, point-buy, gold shop, and monster-as-PC schema).
 
 ---
 

@@ -27,9 +27,16 @@ class TestServerHttpAndApi(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls._tmpdir = tempfile.TemporaryDirectory()
         cls._orig_storage = server.STORAGE
+        cls._orig_game = server.GAME
         cls._orig_logger = server.LOGGER
         cls._orig_max_workers = server.METRICS.max_workers
         server.STORAGE = Storage(Path(cls._tmpdir.name), backend="sqlite")
+        server.GAME = server.GameData(server.ROOT_DIR, data_dir=server.DATA_DIR, storage_dir=Path(cls._tmpdir.name))
+        from bfrpg.plugins import write_enabled_plugins, read_enabled_plugins
+        enabled = read_enabled_plugins(server.GAME.plugins_config)
+        enabled.discard("adnd_hit_dice")
+        write_enabled_plugins(server.GAME.plugins_config, enabled)
+        server.GAME.reload()
         server.LOGGER = configure_logger("bfrpg.test.api", fmt_mode="json", stream=io.StringIO())
         cls.httpd = server.PooledThreadingHTTPServer(("127.0.0.1", 0), server.FolioHandler, max_workers=24)
         server.METRICS.max_workers = 24
@@ -42,6 +49,8 @@ class TestServerHttpAndApi(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
         server.STORAGE = cls._orig_storage
+        server.GAME = cls._orig_game
+        server.GAME.reload()
         server.LOGGER = cls._orig_logger
         server.METRICS.max_workers = cls._orig_max_workers
         cls._tmpdir.cleanup()
