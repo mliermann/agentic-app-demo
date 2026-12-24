@@ -7,3 +7,5 @@ Uses agentic coding to create a scalable, Kubernetes-ready web application that 
 Documents the prompts used and decisions taken to produce this app, and documents the optimised prompt to recreate this app - see `PROMPTS.md`.
 
 See `APP-README.md` for documentation of app functionality.
+
+This app was generated using Google Gemini Helium and Hydrogen models; however, the prompt uses no specialised skills or features, and as such should be usable with any coding agent.
