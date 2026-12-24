@@ -64,6 +64,9 @@ def export_json(
             "hp": sheet["hp"],
             "ac": sheet["ac"],
             "ac_vs_large": sheet["ac_vs_large"],
+            "ac_desc": sheet["ac_desc"],
+            "ac_desc_vs_large": sheet["ac_desc_vs_large"],
+            "show_descending_ac": sheet["show_descending_ac"],
             "hit_die": sheet["hd_label"],
             "melee_attack_bonus": sheet["melee_ab"],
             "ranged_attack_bonus": sheet["ranged_ab"],
@@ -71,7 +74,12 @@ def export_json(
             "initiative_modifier": sheet["initiative_mod"],
             "movement_ft": sheet["move_ft"],
             "encumbrance": sheet["enc_tier"],
+            "encumbrance_mode": sheet["encumbrance_mode"],
             "total_weight_lbs": sheet["total_weight"],
+            "coin_weight_lbs": sheet["coin_weight"],
+            "total_slots": sheet["total_slots"],
+            "slots_light": sheet["slots_light"],
+            "slots_heavy": sheet["slots_heavy"],
             "remaining_gp": sheet["remaining_gp"],
             "xp_adjustment_pct": sheet["xp_pct"],
             "xp_for_next_level": sheet["xp_next"],
@@ -90,6 +98,8 @@ def export_json(
             "retainers": sheet["retinue_retainers"],
             "follower_eligible": sheet["follower_eligible"],
             "followers": sheet["retinue_followers"],
+            "house_rules": sheet["house_rules"],
+            "progression_log": sheet["progression_log"],
             "plugin_notes": sheet["plugin_notes"],
         },
     }
@@ -189,19 +199,31 @@ def export_text(
     lines.append(f"  Retainers: {s['retainers']} (Loyalty {s['loyalty']})")
     lines.append("-" * 68)
     lines.append("COMBAT")
+    ac_desc_note = f" [DAC {s['ac_desc']}]" if s["show_descending_ac"] else ""
     lines.append(
         f"  Hit Points: {s['hp']} ({s['hd_label']})    "
-        f"Armor Class: {s['ac']} (vs Large: {s['ac_vs_large']})"
+        f"Armor Class: {s['ac']}{ac_desc_note} (vs Large: {s['ac_vs_large']})"
     )
     lines.append(
         f"  Base AB: {fmt_mod(s['base_ab'])}    Melee AB: {fmt_mod(s['melee_ab'])}    "
         f"Ranged AB: {fmt_mod(s['ranged_ab'])}    Init: {fmt_mod(s['initiative_mod'])}"
     )
-    lines.append(f"  Movement: {s['move_ft']}' / round ({s['enc_tier']}, {s['total_weight']} lbs)")
+    if s["encumbrance_mode"] == "slots":
+        coin_txt = f", incl. {s['coin_slots']} coin slots" if s["include_coin_weight"] and s["coin_slots"] else ""
+        load_txt = f"{s['enc_tier']}, Slots {s['total_slots']}/{s['slots_light']} (heavy {s['slots_heavy']}{coin_txt})"
+    else:
+        coin_txt = f", incl. {s['coin_weight']} lbs coins" if s["include_coin_weight"] and s["coin_weight"] else ""
+        load_txt = f"{s['enc_tier']}, {s['total_weight']} lbs{coin_txt}"
+    lines.append(f"  Movement: {s['move_ft']}' / round ({load_txt})")
     lines.append("-" * 68)
     lines.append("SAVING THROWS (roll d20 >= target)")
     for sv in s["saves"]:
-        bonus_note = f" (base {sv['base']}, racial +{sv['bonus']})" if sv["bonus"] else ""
+        note_bits: list[str] = []
+        if sv["bonus"]:
+            note_bits.append(f"racial +{sv['bonus']}")
+        if sv.get("wis_bonus"):
+            note_bits.append(f"WIS {fmt_mod(sv['wis_bonus'])}")
+        bonus_note = f" (base {sv['base']}, {', '.join(note_bits)})" if note_bits else ""
         lines.append(f"  {sv['label']:<22} {sv['target']:>2}{bonus_note}")
     lines.append("-" * 68)
     lines.append("ARMOR & WEAPONS")
@@ -217,7 +239,10 @@ def export_text(
     lines.append(f"EQUIPMENT  (Gold remaining: {s['remaining_gp']} gp)")
     if s["gear"]:
         for g in s["gear"]:
-            lines.append(f"  - {g['name']} ({g['weight']} lbs)")
+            if s["encumbrance_mode"] == "slots":
+                lines.append(f"  - {g['name']} ({g.get('slots', 1)} slots / {g['weight']} lbs)")
+            else:
+                lines.append(f"  - {g['name']} ({g['weight']} lbs)")
     else:
         lines.append("  - None")
     if s["magic_items"]:
@@ -284,6 +309,23 @@ def export_text(
         lines.append("-" * 68)
         lines.append("NOTES")
         lines.append("  " + char["notes"])
+    hr = s["house_rules"]
+    hr_bits = [
+        f"enc={hr['encumbrance_mode']}",
+        f"strict={'on' if hr['strict_rules'] else 'off'}",
+    ]
+    if hr["max_hp_first"]:
+        hr_bits.append("max_hp_l1")
+    if hr["reroll_hp_1s"]:
+        hr_bits.append("reroll_hp_1s")
+    if hr["wis_mental_saves"]:
+        hr_bits.append("wis_mental_saves")
+    if hr["include_coin_weight"]:
+        hr_bits.append("coin_weight")
+    if hr["show_descending_ac"]:
+        hr_bits.append(f"dac_base={hr['dac_base']}")
+    lines.append("-" * 68)
+    lines.append("HOUSE RULES: " + ", ".join(hr_bits))
     lines.append("=" * 68)
     if include_retinue_sheet and has_retinue_data(s):
         retinue_txt = export_retinue_text_sheet(char, s)
@@ -352,12 +394,22 @@ def export_csv(
         "Magic_Items",
         "Retainers_Count",
         "Followers_Count",
+        "AC_Desc",
+        "Encumbrance_Mode",
+        "Total_Slots",
+        "House_Rules",
     ]
     if show_retinue_cols:
         headers.extend(["Retainers_Sheet", "Followers_Sheet"])
     writer.writerow(headers)
 
     for char, s in zip(characters, sheets):
+        hr = s["house_rules"]
+        hr_summary = (
+            f"enc={hr['encumbrance_mode']}; strict={hr['strict_rules']}; "
+            f"max_l1={hr['max_hp_first']}; reroll1={hr['reroll_hp_1s']}; "
+            f"wis_save={hr['wis_mental_saves']}; coin_wt={hr['include_coin_weight']}; dac={hr['show_descending_ac']}"
+        )
         row = [
             char.get("name", ""),
             s["race"]["name"],
@@ -381,6 +433,10 @@ def export_csv(
             "; ".join(mi["name"] for mi in s["magic_items"]),
             len(s["retinue_retainers"]),
             (s["retinue_followers"] or {}).get("total_count", 0),
+            s["ac_desc"],
+            s["encumbrance_mode"],
+            s["total_slots"],
+            hr_summary,
         ]
         if show_retinue_cols:
             row.extend([_format_retainers_csv_summary(s), _format_followers_csv_summary(s)])
@@ -406,10 +462,16 @@ def export_party_json(
                 "hp": sheet["hp"],
                 "ac": sheet["ac"],
                 "ac_vs_large": sheet["ac_vs_large"],
+                "ac_desc": sheet["ac_desc"],
+                "show_descending_ac": sheet["show_descending_ac"],
                 "hit_die": sheet["hd_label"],
                 "melee_attack_bonus": sheet["melee_ab"],
                 "ranged_attack_bonus": sheet["ranged_ab"],
                 "movement_ft": sheet["move_ft"],
+                "encumbrance": sheet["enc_tier"],
+                "encumbrance_mode": sheet["encumbrance_mode"],
+                "total_weight_lbs": sheet["total_weight"],
+                "total_slots": sheet["total_slots"],
                 "saving_throws": sheet["saves"],
                 "languages": sheet["languages"],
                 "thief_skills": sheet["thief_skills"],
@@ -419,6 +481,7 @@ def export_party_json(
                 "magic_item_chance_pct": sheet["magic_item_chance_pct"],
                 "retainers_count": len(sheet["retinue_retainers"]),
                 "followers_count": (sheet["retinue_followers"] or {}).get("total_count", 0),
+                "house_rules": sheet["house_rules"],
                 "plugin_notes": sheet["plugin_notes"],
             },
         }
@@ -437,6 +500,7 @@ def export_party_json(
             "min_level": party.get("min_level", 1),
             "max_level": party.get("max_level", 1),
             "roll_method": party.get("roll_method", "4d6_drop_lowest"),
+            "house_rules": party.get("house_rules", {}),
             "counts": party.get("counts", {}),
             "percentages": party.get("percentages", {}),
             "generated_at": party.get("generated_at", ""),

@@ -71,6 +71,7 @@ def generate_party(
     method: str = "4d6_drop_lowest",
     include_magic_items: bool = True,
     rng: random.Random | None = None,
+    house_rules: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Generate a balanced random adventuring party with full character sheets."""
     rng = rng or random.Random()
@@ -111,6 +112,7 @@ def generate_party(
             level=member_level,
             allowed_class_ids=[chosen_cid],
             include_magic_items=include_magic_items,
+            house_rules=house_rules,
         )
 
         # Avoid duplicate names inside the same party
@@ -137,6 +139,7 @@ def generate_party(
         "min_level": lo,
         "max_level": hi,
         "roll_method": method,
+        "house_rules": dict(house_rules or {}),
         "counts": counts,
         "percentages": percentages,
         "members": members,

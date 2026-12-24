@@ -96,7 +96,22 @@
     "leather_base_move": 30,
     "metal_base_move": 20,
     "heavy_load_penalty_ft": 10,
-    "strength_bonus_per_mod_lbs": 15
+    "strength_bonus_per_mod_lbs": 15,
+    "slots_light_base": 10,
+    "slots_heavy_base": 16,
+    "slots_per_str_mod": 2,
+    "coins_per_lb": 10,
+    "coins_per_slot": 100
+  },
+  "house_rule_defaults": {
+    "max_hp_first": false,
+    "reroll_hp_1s": false,
+    "wis_mental_saves": false,
+    "strict_rules": true,
+    "include_coin_weight": false,
+    "show_descending_ac": false,
+    "dac_base": 19,
+    "encumbrance_mode": "weight"
   },
   "starting_gold": {
     "dice": "3d6",

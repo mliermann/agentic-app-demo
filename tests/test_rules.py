@@ -11,6 +11,8 @@ from bfrpg.rules import (
     ABILITY_KEYS,
     ability_charisma_details,
     ability_mod,
+    advance_character_level,
+    apply_house_rules,
     apply_starter_pack,
     auto_assign_for_class,
     calculate_hp,
@@ -21,6 +23,8 @@ from bfrpg.rules import (
     fmt_mod,
     generate_random_name,
     get_spell_slots,
+    resolve_house_rules,
+    revert_character_level,
     roll_ability_set,
     roll_hit_points,
     roll_single_ability,
@@ -270,6 +274,140 @@ class TestHitPointsSpellsAndSheets(unittest.TestCase):
         self.assertEqual(fol["formula"], "3d6")
         self.assertEqual(fol["total_count"], sum(fol["dice"]))
         self.assertEqual(1 + sum(u["count"] for u in fol["units"]), fol["total_count"])
+
+
+class TestMilestone13HouseRulesAndAdvancement(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.game = GameData(ROOT_DIR)
+
+    def test_house_rules_resolution_legacy_fallback_and_reroll_1s(self) -> None:
+        defaults = resolve_house_rules(None, self.game)
+        self.assertTrue(defaults["strict_rules"])
+        self.assertEqual(defaults["dac_base"], 19)
+        self.assertEqual(defaults["encumbrance_mode"], "weight")
+
+        legacy_char = {"max_hp_first": True, "strict_rules": False}
+        hr = resolve_house_rules(legacy_char, self.game)
+        self.assertTrue(hr["max_hp_first"])
+        self.assertFalse(hr["strict_rules"])
+
+        applied = apply_house_rules(legacy_char, {"dac_base": 20, "encumbrance_mode": "slots"}, self.game)
+        self.assertEqual(applied["dac_base"], 20)
+        self.assertEqual(applied["encumbrance_mode"], "slots")
+        self.assertTrue(legacy_char["max_hp_first"])
+
+        # reroll_1s avoids 1s on all d4 HD rolls
+        _, rolls = roll_hit_points(level=9, hd=4, con_mod=0, max_first=False, rng=random.Random(17), reroll_1s=True)
+        self.assertEqual(len(rolls), 9)
+        self.assertTrue(all(r >= 2 for r in rolls), f"Expected no 1s in {rolls}")
+
+    def test_wis_mental_saves_dac_coin_weight_and_slot_encumbrance(self) -> None:
+        base_char = create_random_character(
+            self.game,
+            rng=random.Random(3),
+            level=3,
+            allowed_class_ids=["fighter"],
+            forced_race_id="human",
+            house_rules={
+                "wis_mental_saves": False,
+                "include_coin_weight": False,
+                "show_descending_ac": False,
+                "encumbrance_mode": "weight",
+            },
+        )
+        base_char["ability_scores"]["WIS"] = 18  # +3 mod
+        base_char["ability_scores"]["STR"] = 10  # 0 mod
+        base_char["armor_id"] = "leather"  # AC 13 base, 1 slot
+        base_char["shield_id"] = "none"
+        base_char["weapons"] = ["shortsword"]  # 1 slot
+        base_char["gear"] = ["backpack", "rations_iron"]  # 0 + 2 slots
+        base_char["starting_gold"] = 350  # remaining_gp > 200 after leather + shortsword + pack + rations
+
+        s_off = compute_sheet(base_char, self.game)
+        apply_house_rules(
+            base_char,
+            {
+                "wis_mental_saves": True,
+                "include_coin_weight": True,
+                "show_descending_ac": True,
+                "dac_base": 20,
+                "encumbrance_mode": "slots",
+            },
+            self.game,
+        )
+        s_on = compute_sheet(base_char, self.game)
+
+        # WIS mental saves apply +3 only to magic_wands & spells
+        wands_off = next(sv for sv in s_off["saves"] if sv["key"] == "magic_wands")
+        wands_on = next(sv for sv in s_on["saves"] if sv["key"] == "magic_wands")
+        death_off = next(sv for sv in s_off["saves"] if sv["key"] == "death_ray_poison")
+        death_on = next(sv for sv in s_on["saves"] if sv["key"] == "death_ray_poison")
+        self.assertEqual(wands_on["wis_bonus"], 3)
+        self.assertEqual(wands_on["target"], max(2, wands_off["target"] - 3))
+        self.assertEqual(death_on["target"], death_off["target"])
+
+        # Descending AC base 20
+        self.assertEqual(s_on["ac_desc"], 20 - s_on["ac"])
+
+        # Coin weight & slot math
+        self.assertGreater(s_on["coin_weight"], 0.0)
+        self.assertAlmostEqual(s_on["total_weight"], round(s_on["gear_weight"] + s_on["coin_weight"], 1))
+        self.assertEqual(s_on["encumbrance_mode"], "slots")
+        self.assertGreaterEqual(s_on["coin_slots"], 2)
+        self.assertEqual(s_on["total_slots"], s_on["item_slots"] + s_on["coin_slots"])
+
+    def test_strict_vs_relaxed_race_class_advisories(self) -> None:
+        dwarf = self.game.races["dwarf"]
+        mu = self.game.classes["magic_user"]
+        dummy = {"ability_scores": {k: 10 for k in ABILITY_KEYS}}
+        strict = validate_race_class(dummy, dwarf, mu, strict_rules=True)
+        self.assertFalse(strict["valid"])
+        self.assertTrue(len(strict["issues"]) >= 1)
+
+        relaxed = validate_race_class(dummy, dwarf, mu, strict_rules=False)
+        self.assertTrue(relaxed["valid"])
+        self.assertEqual(relaxed["issues"], [])
+        self.assertTrue(any("[Relaxed]" in msg for msg in relaxed["advisories"]))
+
+    def test_guided_level_up_and_revert_preserves_hp_and_spells(self) -> None:
+        mu = create_random_character(
+            self.game,
+            rng=random.Random(8),
+            level=1,
+            forced_race_id="human",
+            allowed_class_ids=["magic_user"],
+            house_rules={"max_hp_first": True, "reroll_hp_1s": True},
+        )
+        mu["ability_scores"]["CON"] = 10
+        initial_roll_0 = mu["hp_rolls"][0]
+        self.assertEqual(initial_roll_0, 4)
+
+        # Advance 1 -> 2 (retainer milestone + L1 spell slots increase)
+        ok2, msg2, sum2 = advance_character_level(mu, self.game, rng=random.Random(101))
+        self.assertTrue(ok2)
+        self.assertEqual(mu["level"], 2)
+        self.assertEqual(len(mu["hp_rolls"]), 2)
+        self.assertEqual(mu["hp_rolls"][0], initial_roll_0)
+        self.assertGreaterEqual(mu["hp_rolls"][1], 2)  # reroll_hp_1s enforced
+        self.assertGreaterEqual(mu["xp"], 2500)
+        self.assertTrue(any("Retainers" in m for m in sum2["milestones"]))
+        self.assertIn("2", [str(e["to_level"]) for e in mu["progression_log"]])
+
+        # Advance 2 -> 3 (unlocks 2nd-level spells)
+        ok3, _, sum3 = advance_character_level(mu, self.game, rng=random.Random(102))
+        self.assertTrue(ok3)
+        self.assertEqual(mu["level"], 3)
+        self.assertTrue(len(sum3["spells_added"]) >= 1)
+        spells_before_revert = list(mu["spells_known"])
+
+        # Revert 3 -> 2 restores XP and removes only level 3 auto-picked spells
+        ok_rev, _ = revert_character_level(mu, self.game)
+        self.assertTrue(ok_rev)
+        self.assertEqual(mu["level"], 2)
+        self.assertEqual(len(mu["hp_rolls"]), 2)
+        self.assertEqual(mu["hp_rolls"][0], initial_roll_0)
+        self.assertLess(len(mu["spells_known"]), len(spells_before_revert))
 
 
 if __name__ == "__main__":

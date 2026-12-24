@@ -126,8 +126,29 @@ def _truncate_text(text: str, max_width: float, font_key: str, size: float) -> s
 class _PdfCanvas:
     """Simple multi-page US Letter PDF 1.4 vector & text builder."""
 
-    def __init__(self, title: str = "Basic Fantasy Folio") -> None:
+    def __init__(self, title: str = "Basic Fantasy Folio", ink_saver: bool = False) -> None:
         self.title = title
+        self.ink_saver = bool(ink_saver)
+        if self.ink_saver:
+            self.clr_ink = (0.0, 0.0, 0.0)
+            self.clr_ink_2 = (0.12, 0.12, 0.12)
+            self.clr_muted = (0.28, 0.28, 0.28)
+            self.clr_accent = (0.0, 0.0, 0.0)
+            self.clr_rule = (0.25, 0.25, 0.25)
+            self.clr_rule_light = (0.62, 0.62, 0.62)
+            self.clr_bg_box: tuple[float, float, float] | None = None
+            self.clr_bg_alt: tuple[float, float, float] | None = None
+            self.clr_white: tuple[float, float, float] | None = None
+        else:
+            self.clr_ink = CLR_INK
+            self.clr_ink_2 = CLR_INK_2
+            self.clr_muted = CLR_MUTED
+            self.clr_accent = CLR_ACCENT
+            self.clr_rule = CLR_RULE
+            self.clr_rule_light = CLR_RULE_LIGHT
+            self.clr_bg_box = CLR_BG_BOX
+            self.clr_bg_alt = CLR_BG_ALT
+            self.clr_white = CLR_WHITE
         self.pages: list[list[bytes]] = []
         self._cur: list[bytes] = []
         self.new_page()
@@ -149,6 +170,8 @@ class _PdfCanvas:
         stroke: tuple[float, float, float] | None = None,
         line_width: float = 0.6,
     ) -> None:
+        if self.ink_saver:
+            fill = None
         y_bottom = PAGE_HEIGHT - y_top - h
         parts: list[str] = ["q"]
         if fill is not None:
@@ -173,13 +196,14 @@ class _PdfCanvas:
         y1_top: float,
         x2: float,
         y2_top: float,
-        color: tuple[float, float, float] = CLR_RULE,
+        color: tuple[float, float, float] | None = None,
         width: float = 0.6,
     ) -> None:
+        col = color if color is not None else self.clr_rule
         yb1 = PAGE_HEIGHT - y1_top
         yb2 = PAGE_HEIGHT - y2_top
         self._emit(
-            f"q {color[0]:.3f} {color[1]:.3f} {color[2]:.3f} RG {width:.2f} w "
+            f"q {col[0]:.3f} {col[1]:.3f} {col[2]:.3f} RG {width:.2f} w "
             f"{x1:.2f} {yb1:.2f} m {x2:.2f} {yb2:.2f} l S Q"
         )
 
@@ -190,12 +214,13 @@ class _PdfCanvas:
         txt: str,
         font_key: str = "sans",
         size: float = 9.0,
-        color: tuple[float, float, float] = CLR_INK,
+        color: tuple[float, float, float] | None = None,
         align: str = "left",
     ) -> None:
         s = "" if txt is None else str(txt)
         if not s:
             return
+        col = color if color is not None else self.clr_ink
         draw_x = x
         if align == "right":
             draw_x = x - _approx_text_width(s, font_key, size)
@@ -206,7 +231,7 @@ class _PdfCanvas:
         escaped = _pdf_escape(_to_winansi_bytes(s))
         prefix = (
             f"q BT /{font_id} {size:.2f} Tf "
-            f"{color[0]:.3f} {color[1]:.3f} {color[2]:.3f} rg "
+            f"{col[0]:.3f} {col[1]:.3f} {col[2]:.3f} rg "
             f"1 0 0 1 {draw_x:.2f} {yb:.2f} Tm ("
         ).encode("ascii")
         self._cur.append(prefix + escaped + b") Tj ET Q")
@@ -220,9 +245,10 @@ class _PdfCanvas:
         font_key: str = "sans",
         size: float = 8.5,
         leading: float = 11.0,
-        color: tuple[float, float, float] = CLR_INK_2,
+        color: tuple[float, float, float] | None = None,
         max_lines: int | None = None,
     ) -> float:
+        col = color if color is not None else self.clr_ink_2
         lines = _wrap_text(txt, max_width, font_key, size)
         if max_lines is not None and len(lines) > max_lines:
             lines = lines[:max_lines]
@@ -230,13 +256,13 @@ class _PdfCanvas:
         y = y_top
         for line in lines:
             if line:
-                self.text(x, y, line, font_key=font_key, size=size, color=color)
+                self.text(x, y, line, font_key=font_key, size=size, color=col)
             y += leading
         return y
 
     def section_title(self, x: float, y_top: float, w: float, title: str) -> float:
-        self.text(x, y_top, title.upper(), font_key="mono_bold", size=7.8, color=CLR_ACCENT)
-        self.line(x, y_top + 11.0, x + w, y_top + 11.0, color=CLR_RULE, width=0.7)
+        self.text(x, y_top, title.upper(), font_key="mono_bold", size=7.8, color=self.clr_accent)
+        self.line(x, y_top + 11.0, x + w, y_top + 11.0, color=self.clr_rule, width=0.7)
         return y_top + 15.0
 
     def to_bytes(self) -> bytes:
@@ -327,28 +353,31 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
     xp_box_w = 152.0
     title_w = CONTENT_WIDTH - xp_box_w - 12.0
     name = char.get("name") or "Unnamed Adventurer"
-    c.text(x0, y, _truncate_text(name, title_w, "serif_bold", 20.0), font_key="serif_bold", size=20.0, color=CLR_INK)
+    c.text(x0, y, _truncate_text(name, title_w, "serif_bold", 20.0), font_key="serif_bold", size=20.0, color=c.clr_ink)
     meta_line1 = f"{s['race']['name']} {s['cls']['name']}  |  Level {s['level']}  |  {char.get('alignment') or 'Neutral'}"
     meta_line2 = f"Player: {char.get('player') or '____________'}   Deity: {char.get('deity') or '____________'}"
-    c.text(x0, y + 25.0, _truncate_text(meta_line1, title_w, "sans_bold", 9.5), font_key="sans_bold", size=9.5, color=CLR_INK_2)
-    c.text(x0, y + 38.0, _truncate_text(meta_line2, title_w, "sans", 8.5), font_key="sans", size=8.5, color=CLR_MUTED)
+    c.text(x0, y + 25.0, _truncate_text(meta_line1, title_w, "sans_bold", 9.5), font_key="sans_bold", size=9.5, color=c.clr_ink_2)
+    c.text(x0, y + 38.0, _truncate_text(meta_line2, title_w, "sans", 8.5), font_key="sans", size=8.5, color=c.clr_muted)
 
     xp_x = x0 + CONTENT_WIDTH - xp_box_w
-    c.rect(xp_x, y, xp_box_w, 50.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.7)
+    c.rect(xp_x, y, xp_box_w, 50.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.7)
     next_xp = f"{s['xp_next']:,}" if s["xp_next"] is not None else "Max"
-    c.text(xp_x + 8, y + 5, f"XP:     {char.get('xp', 0):,}", font_key="mono", size=8.0, color=CLR_INK)
-    c.text(xp_x + 8, y + 16, f"Next:   {next_xp}", font_key="mono", size=8.0, color=CLR_INK)
-    c.text(xp_x + 8, y + 27, f"XP Adj: {fmt_mod(s['xp_pct'])}%", font_key="mono", size=8.0, color=CLR_INK)
-    c.text(xp_x + 8, y + 38, f"HD:     {s['hd_label']}", font_key="mono_bold", size=8.0, color=CLR_ACCENT)
+    c.text(xp_x + 8, y + 5, f"XP:     {char.get('xp', 0):,}", font_key="mono", size=8.0, color=c.clr_ink)
+    c.text(xp_x + 8, y + 16, f"Next:   {next_xp}", font_key="mono", size=8.0, color=c.clr_ink)
+    c.text(xp_x + 8, y + 27, f"XP Adj: {fmt_mod(s['xp_pct'])}%", font_key="mono", size=8.0, color=c.clr_ink)
+    c.text(xp_x + 8, y + 38, f"HD:     {s['hd_label']}", font_key="mono_bold", size=8.0, color=c.clr_accent)
 
     y += 56.0
-    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=CLR_ACCENT, width=1.4)
+    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=c.clr_accent, width=1.4)
     y += 10.0
 
     # ── Vital Stat Strip (5 boxes) ──
+    ac_disp = f"{s['ac']} [{s['ac_desc']}]" if s.get("show_descending_ac") else str(s["ac"])
+    if s["ac_vs_large"] != s["ac"]:
+        ac_disp += f" ({s['ac_vs_large']} lg)"
     vitals = [
         ("HIT POINTS", str(s["hp"])),
-        ("ARMOR CLASS", f"{s['ac']} ({s['ac_vs_large']} lg)" if s["ac_vs_large"] != s["ac"] else str(s["ac"])),
+        ("ARMOR CLASS", ac_disp),
         ("MELEE AB", fmt_mod(s["melee_ab"])),
         ("RANGED AB", fmt_mod(s["ranged_ab"])),
         ("MOVE / RND", f"{s['move_ft']}'"),
@@ -357,9 +386,10 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
     box_w = (CONTENT_WIDTH - gap * 4) / 5.0
     for idx, (lbl, val) in enumerate(vitals):
         bx = x0 + idx * (box_w + gap)
-        c.rect(bx, y, box_w, 36.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.6)
-        c.text(bx + box_w / 2.0, y + 6.0, val, font_key="serif_bold", size=14.0, color=CLR_INK, align="center")
-        c.text(bx + box_w / 2.0, y + 24.0, lbl, font_key="mono", size=6.8, color=CLR_MUTED, align="center")
+        c.rect(bx, y, box_w, 36.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.6)
+        v_size = 12.0 if len(val) > 7 else 14.0
+        c.text(bx + box_w / 2.0, y + 6.5, val, font_key="serif_bold", size=v_size, color=c.clr_ink, align="center")
+        c.text(bx + box_w / 2.0, y + 24.0, lbl, font_key="mono", size=6.8, color=c.clr_muted, align="center")
     y += 46.0
 
     # ── Main Two-Column Section ──
@@ -374,22 +404,27 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
     # Left Col: Ability Scores
     yl = c.section_title(x0, yl, left_w, "Ability Scores")
     for idx, k in enumerate(ABILITY_KEYS):
-        bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
-        c.rect(x0, yl, left_w, 17.0, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
-        c.text(x0 + 6, yl + 4.0, k, font_key="sans_bold", size=8.5, color=CLR_INK)
-        c.text(x0 + 106, yl + 4.0, str(s["scores"][k]), font_key="mono_bold", size=9.5, color=CLR_INK, align="right")
-        c.text(x0 + left_w - 8, yl + 4.0, f"({fmt_mod(s['mods'][k])})", font_key="mono", size=8.5, color=CLR_INK_2, align="right")
+        bg = c.clr_bg_alt if idx % 2 == 0 else c.clr_white
+        c.rect(x0, yl, left_w, 17.0, fill=bg, stroke=c.clr_rule_light, line_width=0.4)
+        c.text(x0 + 6, yl + 4.0, k, font_key="sans_bold", size=8.5, color=c.clr_ink)
+        c.text(x0 + 106, yl + 4.0, str(s["scores"][k]), font_key="mono_bold", size=9.5, color=c.clr_ink, align="right")
+        c.text(x0 + left_w - 8, yl + 4.0, f"({fmt_mod(s['mods'][k])})", font_key="mono", size=8.5, color=c.clr_ink_2, align="right")
         yl += 17.0
     yl += 10.0
 
     # Left Col: Saving Throws
     yl = c.section_title(x0, yl, left_w, "Saving Throws (d20 >= Target)")
     for idx, sv in enumerate(s["saves"]):
-        bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
-        c.rect(x0, yl, left_w, 17.0, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
-        bonus_txt = f" (+{sv['bonus']})" if sv["bonus"] else ""
-        c.text(x0 + 6, yl + 4.0, _truncate_text(sv["label"] + bonus_txt, left_w - 40, "sans", 8.0), font_key="sans", size=8.0, color=CLR_INK)
-        c.text(x0 + left_w - 8, yl + 4.0, str(sv["target"]), font_key="mono_bold", size=9.0, color=CLR_ACCENT, align="right")
+        bg = c.clr_bg_alt if idx % 2 == 0 else c.clr_white
+        c.rect(x0, yl, left_w, 17.0, fill=bg, stroke=c.clr_rule_light, line_width=0.4)
+        b_parts: list[str] = []
+        if sv.get("bonus"):
+            b_parts.append(f"+{sv['bonus']}R")
+        if sv.get("wis_bonus"):
+            b_parts.append(f"{fmt_mod(sv['wis_bonus'])}W")
+        bonus_txt = f" ({' '.join(b_parts)})" if b_parts else ""
+        c.text(x0 + 6, yl + 4.0, _truncate_text(sv["label"] + bonus_txt, left_w - 36, "sans", 8.0), font_key="sans", size=8.0, color=c.clr_ink)
+        c.text(x0 + left_w - 8, yl + 4.0, str(sv["target"]), font_key="mono_bold", size=9.0, color=c.clr_accent, align="right")
         yl += 17.0
     yl += 10.0
 
@@ -402,43 +437,49 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
         f"Languages: {', '.join(s['languages'])}",
     ]
     for dl in detail_lines:
-        yl = c.wrapped_block(x0, yl, left_w, dl, font_key="sans", size=8.0, leading=10.5, color=CLR_INK_2)
+        yl = c.wrapped_block(x0, yl, left_w, dl, font_key="sans", size=8.0, leading=10.5, color=c.clr_ink_2)
     yl += 8.0
 
     # Right Col: Armor & Weapons
     yr = c.section_title(right_x, yr, right_w, "Armor & Weapons")
     armor_line = f"Armor: {s['armor']['name']} (AC {s['armor']['ac']})  |  Shield: {s['shield']['name']} (+{s['shield']['ac_bonus']} AC)"
-    yr = c.wrapped_block(right_x, yr, right_w, armor_line, font_key="sans", size=8.3, leading=11.0, color=CLR_INK)
+    yr = c.wrapped_block(right_x, yr, right_w, armor_line, font_key="sans", size=8.3, leading=11.0, color=c.clr_ink)
     yr += 3.0
 
     # Weapons Table Header
-    c.rect(right_x, yr, right_w, 15.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
-    c.text(right_x + 5, yr + 3.5, "Weapon", font_key="sans_bold", size=7.8, color=CLR_INK)
-    c.text(right_x + 175, yr + 3.5, "AB", font_key="sans_bold", size=7.8, color=CLR_INK, align="right")
-    c.text(right_x + 255, yr + 3.5, "Damage", font_key="sans_bold", size=7.8, color=CLR_INK, align="right")
-    c.text(right_x + right_w - 6, yr + 3.5, "Range", font_key="sans_bold", size=7.8, color=CLR_INK, align="right")
+    c.rect(right_x, yr, right_w, 15.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
+    c.text(right_x + 5, yr + 3.5, "Weapon", font_key="sans_bold", size=7.8, color=c.clr_ink)
+    c.text(right_x + 175, yr + 3.5, "AB", font_key="sans_bold", size=7.8, color=c.clr_ink, align="right")
+    c.text(right_x + 255, yr + 3.5, "Damage", font_key="sans_bold", size=7.8, color=c.clr_ink, align="right")
+    c.text(right_x + right_w - 6, yr + 3.5, "Range", font_key="sans_bold", size=7.8, color=c.clr_ink, align="right")
     yr += 15.0
 
     weapons_list = s["weapons"] or [{"name": "Unarmed", "type": "melee", "damage": "1d2", "range": "Melee"}]
     for idx, w in enumerate(weapons_list[:8]):
         ab = s["ranged_ab"] if w.get("type") == "ranged" else s["melee_ab"]
         dmg_mod = fmt_mod(s["mods"]["STR"]) if w.get("type") == "melee" and s["mods"]["STR"] != 0 else ""
-        bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
-        c.rect(right_x, yr, right_w, 15.5, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
-        c.text(right_x + 5, yr + 3.5, _truncate_text(w["name"], 135, "sans_bold", 8.0), font_key="sans_bold", size=8.0, color=CLR_INK)
-        c.text(right_x + 175, yr + 3.5, fmt_mod(ab), font_key="mono", size=8.0, color=CLR_INK, align="right")
-        c.text(right_x + 255, yr + 3.5, f"{w['damage']}{dmg_mod}", font_key="mono", size=8.0, color=CLR_INK, align="right")
-        c.text(right_x + right_w - 6, yr + 3.5, _truncate_text(str(w.get("range") or "Melee"), 80, "sans", 7.8), font_key="sans", size=7.8, color=CLR_MUTED, align="right")
+        bg = c.clr_bg_alt if idx % 2 == 0 else c.clr_white
+        c.rect(right_x, yr, right_w, 15.5, fill=bg, stroke=c.clr_rule_light, line_width=0.4)
+        c.text(right_x + 5, yr + 3.5, _truncate_text(w["name"], 135, "sans_bold", 8.0), font_key="sans_bold", size=8.0, color=c.clr_ink)
+        c.text(right_x + 175, yr + 3.5, fmt_mod(ab), font_key="mono", size=8.0, color=c.clr_ink, align="right")
+        c.text(right_x + 255, yr + 3.5, f"{w['damage']}{dmg_mod}", font_key="mono", size=8.0, color=c.clr_ink, align="right")
+        c.text(right_x + right_w - 6, yr + 3.5, _truncate_text(str(w.get("range") or "Melee"), 80, "sans", 7.8), font_key="sans", size=7.8, color=c.clr_muted, align="right")
         yr += 15.5
     yr += 10.0
 
     # Right Col: Equipment & Treasure
     yr = c.section_title(right_x, yr, right_w, "Equipment & Treasure")
-    load_line = f"Gold Remaining: {s['remaining_gp']} gp  |  Load: {s['total_weight']} lbs ({s['enc_tier']}, light <= {s['light_limit']} lb)"
-    c.text(right_x, yr, load_line, font_key="sans_bold", size=8.0, color=CLR_INK)
+    if s.get("encumbrance_mode") == "slots":
+        coin_note = f" [incl. {s['coin_slots']} coin slots]" if s.get("include_coin_weight") and s.get("coin_slots") else ""
+        load_line = f"Gold: {s['remaining_gp']} gp  |  Slots: {s['total_slots']}/{s['slots_light']} ({s['enc_tier']}, heavy {s['slots_heavy']}){coin_note}"
+        gear_txt = ", ".join(f"{g['name']} ({g.get('slots', 1)}s)" for g in s["gear"]) or "None carried."
+    else:
+        coin_note = f" [incl. {s['coin_weight']} lb coins]" if s.get("include_coin_weight") and s.get("coin_weight") else ""
+        load_line = f"Gold: {s['remaining_gp']} gp  |  Load: {s['total_weight']} lbs ({s['enc_tier']}, light <= {s['light_limit']} lb){coin_note}"
+        gear_txt = ", ".join(f"{g['name']} ({g['weight']} lb)" for g in s["gear"]) or "None carried."
+    c.text(right_x, yr, _truncate_text(load_line, right_w, "sans_bold", 7.8), font_key="sans_bold", size=7.8, color=c.clr_ink)
     yr += 11.5
-    gear_txt = ", ".join(f"{g['name']} ({g['weight']} lb)" for g in s["gear"]) or "None carried."
-    yr = c.wrapped_block(right_x, yr, right_w, gear_txt, font_key="sans", size=8.0, leading=10.5, color=CLR_INK_2, max_lines=5)
+    yr = c.wrapped_block(right_x, yr, right_w, gear_txt, font_key="sans", size=8.0, leading=10.5, color=c.clr_ink_2, max_lines=5)
     yr += 8.0
 
     # Right Col: Magic Items
@@ -446,7 +487,7 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
         yr = c.section_title(right_x, yr, right_w, f"Magic Items ({s['magic_item_chance_pct']}%/slot at Level {s['level']})")
         for mi in s["magic_items"][:6]:
             desc = f" -- {mi['desc']}" if mi.get("desc") else ""
-            yr = c.wrapped_block(right_x + 4, yr, right_w - 4, f"* {mi['name']}{desc}", font_key="sans", size=8.0, leading=10.5, color=CLR_INK_2, max_lines=2)
+            yr = c.wrapped_block(right_x + 4, yr, right_w - 4, f"* {mi['name']}{desc}", font_key="sans", size=8.0, leading=10.5, color=c.clr_ink_2, max_lines=2)
         yr += 6.0
 
     # Bottom Full-Width Abilities / Spells / Notes (below max(yl, yr))
@@ -499,19 +540,19 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
         lines = _wrap_text(content, CONTENT_WIDTH, "sans", 8.0)
         needed = 18.0 + len(lines) * 10.5
         if yb + needed > footer_y - 6.0 and yb > MARGIN_TOP + 60.0:
-            c.text(x0, footer_y, "Basic Fantasy RPG · Character Sheet (continued on next page)", font_key="mono", size=7.2, color=CLR_MUTED)
+            c.text(x0, footer_y, "Basic Fantasy RPG · Character Sheet (continued on next page)", font_key="mono", size=7.2, color=c.clr_muted)
             c.new_page()
             yb = MARGIN_TOP
-            c.text(x0, yb, f"{name} — Abilities & Notes (continued)", font_key="serif_bold", size=12.0, color=CLR_INK)
+            c.text(x0, yb, f"{name} — Abilities & Notes (continued)", font_key="serif_bold", size=12.0, color=c.clr_ink)
             yb += 20.0
         yb = c.section_title(x0, yb, CONTENT_WIDTH, hdr)
-        yb = c.wrapped_block(x0, yb, CONTENT_WIDTH, content, font_key="sans", size=8.0, leading=10.5, color=CLR_INK_2)
+        yb = c.wrapped_block(x0, yb, CONTENT_WIDTH, content, font_key="sans", size=8.0, leading=10.5, color=c.clr_ink_2)
         yb += 7.0
 
     # Footer
-    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=CLR_RULE, width=0.5)
-    c.text(x0, footer_y, "Basic Fantasy RPG · Character Sheet", font_key="mono", size=7.5, color=CLR_MUTED)
-    c.text(x0 + CONTENT_WIDTH, footer_y, "Current HP: ______   GP: ______   SP: ______   CP: ______", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
+    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=c.clr_rule, width=0.5)
+    c.text(x0, footer_y, "Basic Fantasy RPG · Character Sheet", font_key="mono", size=7.5, color=c.clr_muted)
+    c.text(x0 + CONTENT_WIDTH, footer_y, "Current HP: ______   GP: ______   SP: ______   CP: ______", font_key="mono", size=7.5, color=c.clr_muted, align="right")
 
 
 def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: GameData) -> None:
@@ -537,8 +578,8 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
 
     # Header
     box_w = 160.0
-    c.text(x0, y, _truncate_text(title, CONTENT_WIDTH - box_w - 12, "serif_bold", 19.0), font_key="serif_bold", size=19.0, color=CLR_INK)
-    c.text(x0, y + 24.0, f"Party Overview & Summary Sheet  |  {size} Adventurers  |  {lvl_label}", font_key="sans_bold", size=9.5, color=CLR_INK_2)
+    c.text(x0, y, _truncate_text(title, CONTENT_WIDTH - box_w - 12, "serif_bold", 19.0), font_key="serif_bold", size=19.0, color=c.clr_ink)
+    c.text(x0, y + 24.0, f"Party Overview & Summary Sheet  |  {size} Adventurers  |  {lvl_label}", font_key="sans_bold", size=9.5, color=c.clr_ink_2)
     c.text(
         x0,
         y + 37.0,
@@ -547,17 +588,17 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
         f"{counts.get('specialist', 0)} Specialists ({pcts.get('specialist', 0)}%)",
         font_key="sans",
         size=8.3,
-        color=CLR_MUTED,
+        color=c.clr_muted,
     )
     rx = x0 + CONTENT_WIDTH - box_w
-    c.rect(rx, y, box_w, 48.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.7)
-    c.text(rx + 8, y + 5, f"Date:    {(party.get('generated_at') or '')[:10] or '-'}", font_key="mono", size=7.8, color=CLR_INK)
-    c.text(rx + 8, y + 16, f"Members: {size} ({lvl_label})", font_key="mono", size=7.8, color=CLR_INK)
-    c.text(rx + 8, y + 27, f"Sheets:  {size} following", font_key="mono", size=7.8, color=CLR_INK)
-    c.text(rx + 8, y + 38, f"Gold:    {total_gp} gp", font_key="mono_bold", size=7.8, color=CLR_ACCENT)
+    c.rect(rx, y, box_w, 48.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.7)
+    c.text(rx + 8, y + 5, f"Date:    {(party.get('generated_at') or '')[:10] or '-'}", font_key="mono", size=7.8, color=c.clr_ink)
+    c.text(rx + 8, y + 16, f"Members: {size} ({lvl_label})", font_key="mono", size=7.8, color=c.clr_ink)
+    c.text(rx + 8, y + 27, f"Sheets:  {size} following", font_key="mono", size=7.8, color=c.clr_ink)
+    c.text(rx + 8, y + 38, f"Gold:    {total_gp} gp", font_key="mono_bold", size=7.8, color=c.clr_accent)
 
     y += 54.0
-    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=CLR_ACCENT, width=1.4)
+    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=c.clr_accent, width=1.4)
     y += 10.0
 
     # 6 Summary Stat Boxes
@@ -573,9 +614,9 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
     sw = (CONTENT_WIDTH - sgap * 5) / 6.0
     for idx, (lbl, val) in enumerate(stats):
         bx = x0 + idx * (sw + sgap)
-        c.rect(bx, y, sw, 33.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
-        c.text(bx + sw / 2.0, y + 5.0, val, font_key="serif_bold", size=12.5, color=CLR_INK, align="center")
-        c.text(bx + sw / 2.0, y + 21.5, lbl, font_key="mono", size=6.5, color=CLR_MUTED, align="center")
+        c.rect(bx, y, sw, 33.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
+        c.text(bx + sw / 2.0, y + 5.0, val, font_key="serif_bold", size=12.5, color=c.clr_ink, align="center")
+        c.text(bx + sw / 2.0, y + 21.5, lbl, font_key="mono", size=6.5, color=c.clr_muted, align="center")
     y += 42.0
 
     # Company Manifest Table
@@ -591,11 +632,11 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
         ("Move", 34.0, "right"),
         ("STR/INT/WIS/DEX/CON/CHA", CONTENT_WIDTH - 438.0, "right"),
     ]
-    c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+    c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
     cx = x0
     for label, cw, align in cols:
         tx = (cx + cw - 4) if align == "right" else (cx + 4)
-        c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.4, color=CLR_INK, align=align)
+        c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.4, color=c.clr_ink, align=align)
         cx += cw
     y += 15.0
 
@@ -612,13 +653,13 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
             f"{s['move_ft']}'",
             f"{s['scores']['STR']}/{s['scores']['INT']}/{s['scores']['WIS']}/{s['scores']['DEX']}/{s['scores']['CON']}/{s['scores']['CHA']}",
         ]
-        bg = CLR_BG_ALT if idx % 2 == 1 else CLR_WHITE
-        c.rect(x0, y, CONTENT_WIDTH, 15.5, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+        bg = c.clr_bg_alt if idx % 2 == 1 else c.clr_white
+        c.rect(x0, y, CONTENT_WIDTH, 15.5, fill=bg, stroke=c.clr_rule_light, line_width=0.4)
         cx = x0
         for c_i, (val, (_, cw, align)) in enumerate(zip(row_vals, cols)):
             fk = "sans_bold" if c_i == 1 else ("mono" if c_i >= 3 else "sans")
             tx = (cx + cw - 4) if align == "right" else (cx + 4)
-            c.text(tx, y + 3.8, val, font_key=fk, size=7.4, color=CLR_INK, align=align)
+            c.text(tx, y + 3.8, val, font_key=fk, size=7.4, color=c.clr_ink, align=align)
             cx += cw
         y += 15.5
     y += 10.0
@@ -634,24 +675,24 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
             ("Dragon Breath", 76.0, "right"),
             ("Spells", CONTENT_WIDTH - 470.0, "right"),
         ]
-        c.rect(x0, y, CONTENT_WIDTH, 14.5, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+        c.rect(x0, y, CONTENT_WIDTH, 14.5, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
         cx = x0
         for label, cw, align in sv_cols:
             tx = (cx + cw - 4) if align == "right" else (cx + 4)
-            c.text(tx, y + 3.2, label, font_key="sans_bold", size=7.4, color=CLR_INK, align=align)
+            c.text(tx, y + 3.2, label, font_key="sans_bold", size=7.4, color=c.clr_ink, align=align)
             cx += cw
         y += 14.5
 
         for idx, (m, s) in enumerate(sheets, start=1):
             nm = m.get("name") or f"Member {idx}"
-            bg = CLR_BG_ALT if idx % 2 == 1 else CLR_WHITE
-            c.rect(x0, y, CONTENT_WIDTH, 14.5, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+            bg = c.clr_bg_alt if idx % 2 == 1 else c.clr_white
+            c.rect(x0, y, CONTENT_WIDTH, 14.5, fill=bg, stroke=c.clr_rule_light, line_width=0.4)
             vals = [_truncate_text(nm, 150, "sans_bold", 7.6)] + [str(sv["target"]) for sv in s["saves"][:5]]
             cx = x0
             for c_i, (val, (_, cw, align)) in enumerate(zip(vals, sv_cols)):
                 fk = "sans_bold" if c_i == 0 else "mono_bold"
                 tx = (cx + cw - 4) if align == "right" else (cx + 4)
-                c.text(tx, y + 3.5, val, font_key=fk, size=7.6, color=CLR_INK, align=align)
+                c.text(tx, y + 3.5, val, font_key=fk, size=7.6, color=c.clr_ink, align=align)
                 cx += cw
             y += 14.5
         y += 10.0
@@ -678,7 +719,7 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
         caps.append("Martial company -- no spell slots or magic items recorded.")
 
     y_left = c.section_title(x0, y_left, half_w, "Special Capabilities & Magic")
-    y_left = c.wrapped_block(x0, y_left, half_w, "\n".join(caps), font_key="sans", size=7.8, leading=10.2, color=CLR_INK_2, max_lines=10)
+    y_left = c.wrapped_block(x0, y_left, half_w, "\n".join(caps), font_key="sans", size=7.8, leading=10.2, color=c.clr_ink_2, max_lines=10)
 
     y_right = c.section_title(rx2, y_right, half_w, "Marching Order & Languages")
     order_txt = (
@@ -687,12 +728,12 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
         f"Rear Rank: {', '.join(rear_rank) or '-'}\n"
         f"Languages: {', '.join(all_langs) if all_langs else 'Common'}"
     )
-    c.wrapped_block(rx2, y_right, half_w, order_txt, font_key="sans", size=7.8, leading=10.5, color=CLR_INK_2, max_lines=10)
+    c.wrapped_block(rx2, y_right, half_w, order_txt, font_key="sans", size=7.8, leading=10.5, color=c.clr_ink_2, max_lines=10)
 
     footer_y = PAGE_HEIGHT - MARGIN_BOTTOM - 12.0
-    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=CLR_RULE, width=0.5)
-    c.text(x0, footer_y, "Basic Fantasy RPG · Party Overview & Summary Sheet", font_key="mono", size=7.5, color=CLR_MUTED)
-    c.text(x0 + CONTENT_WIDTH, footer_y, "Light: ______   Rations: ______   Treasure Share: ______", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
+    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=c.clr_rule, width=0.5)
+    c.text(x0, footer_y, "Basic Fantasy RPG · Party Overview & Summary Sheet", font_key="mono", size=7.5, color=c.clr_muted)
+    c.text(x0 + CONTENT_WIDTH, footer_y, "Light: ______   Rations: ______   Treasure Share: ______", font_key="mono", size=7.5, color=c.clr_muted, align="right")
 
 
 def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: GameData) -> None:
@@ -717,23 +758,23 @@ def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: Gam
         _truncate_text(f"{name} - Retinue & Followers", title_w, "serif_bold", 17.5),
         font_key="serif_bold",
         size=17.5,
-        color=CLR_INK,
+        color=c.clr_ink,
     )
     meta1 = f"Employer: Level {s['level']} {s['race']['name']} {s['cls']['name']}  |  {char.get('alignment') or 'Neutral'}"
     meta2 = f"CHA: {s['scores']['CHA']} ({fmt_mod(s['mods']['CHA'])})  |  Retainer Share: 1/2 XP & 15% Treasure"
-    c.text(x0, y + 23.0, _truncate_text(meta1, title_w, "sans_bold", 9.0), font_key="sans_bold", size=9.0, color=CLR_INK_2)
-    c.text(x0, y + 36.0, _truncate_text(meta2, title_w, "sans", 8.2), font_key="sans", size=8.2, color=CLR_MUTED)
+    c.text(x0, y + 23.0, _truncate_text(meta1, title_w, "sans_bold", 9.0), font_key="sans_bold", size=9.0, color=c.clr_ink_2)
+    c.text(x0, y + 36.0, _truncate_text(meta2, title_w, "sans", 8.2), font_key="sans", size=8.2, color=c.clr_muted)
 
     rx = x0 + CONTENT_WIDTH - box_w
-    c.rect(rx, y, box_w, 48.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.7)
-    c.text(rx + 8, y + 5, f"Max Retainers: {s['retainers']} (Lvl <= {s['max_retainer_level']})", font_key="mono", size=7.6, color=CLR_INK)
-    c.text(rx + 8, y + 16, f"Hired:         {len(ret_list)}", font_key="mono", size=7.6, color=CLR_INK)
-    c.text(rx + 8, y + 27, f"Base Loyalty:  {s['loyalty']} (2d6 <=)", font_key="mono", size=7.6, color=CLR_INK)
+    c.rect(rx, y, box_w, 48.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.7)
+    c.text(rx + 8, y + 5, f"Max Retainers: {s['retainers']} (Lvl <= {s['max_retainer_level']})", font_key="mono", size=7.6, color=c.clr_ink)
+    c.text(rx + 8, y + 16, f"Hired:         {len(ret_list)}", font_key="mono", size=7.6, color=c.clr_ink)
+    c.text(rx + 8, y + 27, f"Base Loyalty:  {s['loyalty']} (2d6 <=)", font_key="mono", size=7.6, color=c.clr_ink)
     fol_tot = (fol_bundle or {}).get("total_count", 0)
-    c.text(rx + 8, y + 38, f"Followers:     {fol_tot}", font_key="mono_bold", size=7.6, color=CLR_ACCENT)
+    c.text(rx + 8, y + 38, f"Followers:     {fol_tot}", font_key="mono_bold", size=7.6, color=c.clr_accent)
 
     y += 54.0
-    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=CLR_ACCENT, width=1.4)
+    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=c.clr_accent, width=1.4)
     y += 10.0
 
     # ── Vital Summary Strip (5 boxes) ──
@@ -748,18 +789,18 @@ def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: Gam
     bw = (CONTENT_WIDTH - gap * 4) / 5.0
     for idx, (lbl, val) in enumerate(vitals):
         bx = x0 + idx * (bw + gap)
-        c.rect(bx, y, bw, 34.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
-        c.text(bx + bw / 2.0, y + 5.5, val, font_key="serif_bold", size=12.5, color=CLR_INK, align="center")
-        c.text(bx + bw / 2.0, y + 22.0, lbl, font_key="mono", size=6.6, color=CLR_MUTED, align="center")
+        c.rect(bx, y, bw, 34.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
+        c.text(bx + bw / 2.0, y + 5.5, val, font_key="serif_bold", size=12.5, color=c.clr_ink, align="center")
+        c.text(bx + bw / 2.0, y + 22.0, lbl, font_key="mono", size=6.6, color=c.clr_muted, align="center")
     y += 44.0
 
     def ensure_space(needed_h: float) -> None:
         nonlocal y
         if y + needed_h > footer_y - 8.0 and y > MARGIN_TOP + 60.0:
-            c.text(x0, footer_y, "Basic Fantasy RPG · Retinue & Followers Sheet (continued)", font_key="mono", size=7.2, color=CLR_MUTED)
+            c.text(x0, footer_y, "Basic Fantasy RPG · Retinue & Followers Sheet (continued)", font_key="mono", size=7.2, color=c.clr_muted)
             c.new_page()
             y = MARGIN_TOP
-            c.text(x0, y, f"{name} - Retinue & Followers (continued)", font_key="serif_bold", size=12.0, color=CLR_INK)
+            c.text(x0, y, f"{name} - Retinue & Followers (continued)", font_key="serif_bold", size=12.0, color=c.clr_ink)
             y += 20.0
 
     # ── Hired Retainers Roster ──
@@ -776,19 +817,19 @@ def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: Gam
             ("Loy", 24.0, "right"),
             ("Cur HP", 46.0, "right"),
         ]
-        c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+        c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
         cx = x0
         for label, cw, align in ret_cols:
             tx = (cx + cw - 4) if align == "right" else (cx + 4)
-            c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.3, color=CLR_INK, align=align)
+            c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.3, color=c.clr_ink, align=align)
             cx += cw
         y += 15.0
 
         for idx, r in enumerate(ret_list):
             ensure_space(26.0)
             row_h = 24.0
-            bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
-            c.rect(x0, y, CONTENT_WIDTH, row_h, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+            bg = c.clr_bg_alt if idx % 2 == 0 else c.clr_white
+            c.rect(x0, y, CONTENT_WIDTH, row_h, fill=bg, stroke=c.clr_rule_light, line_width=0.4)
             nm = _truncate_text(str(r.get("name", "Retainer")), 110.0, "sans_bold", 7.8)
             dem = _truncate_text(str(r.get("demeanor", "")), 110.0, "sans", 6.8)
             rc = _truncate_text(f"{r.get('race_name', '')} {r.get('class_name', '')}", 96.0, "sans", 7.6)
@@ -798,20 +839,20 @@ def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: Gam
             ab_txt = f"{fmt_mod(int(r.get('melee_ab', 0)))}/{fmt_mod(int(r.get('ranged_ab', 0)))}"
             hp_txt = f"{r.get('hp', 1)} ({r.get('hd_label', '1d6')})"
 
-            c.text(x0 + 4, y + 3.2, nm, font_key="sans_bold", size=7.8, color=CLR_INK)
+            c.text(x0 + 4, y + 3.2, nm, font_key="sans_bold", size=7.8, color=c.clr_ink)
             if dem:
-                c.text(x0 + 4, y + 13.5, dem, font_key="sans", size=6.7, color=CLR_MUTED)
-            c.text(x0 + 122, y + 3.2, rc, font_key="sans", size=7.6, color=CLR_INK)
-            c.text(x0 + 122, y + 13.5, mv_txt, font_key="mono", size=6.6, color=CLR_MUTED)
-            c.text(x0 + 240, y + 5.0, str(r.get("level", 1)), font_key="mono", size=7.6, color=CLR_INK, align="right")
-            c.text(x0 + 288, y + 5.0, _truncate_text(hp_txt, 44.0, "mono", 7.2), font_key="mono", size=7.2, color=CLR_INK, align="right")
-            c.text(x0 + 312, y + 5.0, str(r.get("ac", 11)), font_key="mono_bold", size=7.8, color=CLR_INK, align="right")
-            c.text(x0 + 352, y + 5.0, ab_txt, font_key="mono", size=7.4, color=CLR_INK, align="right")
-            c.text(x0 + 360, y + 3.2, wpn, font_key="sans", size=7.4, color=CLR_INK)
+                c.text(x0 + 4, y + 13.5, dem, font_key="sans", size=6.7, color=c.clr_muted)
+            c.text(x0 + 122, y + 3.2, rc, font_key="sans", size=7.6, color=c.clr_ink)
+            c.text(x0 + 122, y + 13.5, mv_txt, font_key="mono", size=6.6, color=c.clr_muted)
+            c.text(x0 + 240, y + 5.0, str(r.get("level", 1)), font_key="mono", size=7.6, color=c.clr_ink, align="right")
+            c.text(x0 + 288, y + 5.0, _truncate_text(hp_txt, 44.0, "mono", 7.2), font_key="mono", size=7.2, color=c.clr_ink, align="right")
+            c.text(x0 + 312, y + 5.0, str(r.get("ac", 11)), font_key="mono_bold", size=7.8, color=c.clr_ink, align="right")
+            c.text(x0 + 352, y + 5.0, ab_txt, font_key="mono", size=7.4, color=c.clr_ink, align="right")
+            c.text(x0 + 360, y + 3.2, wpn, font_key="sans", size=7.4, color=c.clr_ink)
             if arm:
-                c.text(x0 + 360, y + 13.5, arm, font_key="sans", size=6.7, color=CLR_MUTED)
-            c.text(x0 + 490, y + 5.0, str(r.get("loyalty", s["loyalty"])), font_key="mono_bold", size=7.8, color=CLR_ACCENT, align="right")
-            c.text(x0 + CONTENT_WIDTH - 4, y + 5.5, "____", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
+                c.text(x0 + 360, y + 13.5, arm, font_key="sans", size=6.7, color=c.clr_muted)
+            c.text(x0 + 490, y + 5.0, str(r.get("loyalty", s["loyalty"])), font_key="mono_bold", size=7.8, color=c.clr_accent, align="right")
+            c.text(x0 + CONTENT_WIDTH - 4, y + 5.5, "____", font_key="mono", size=7.5, color=c.clr_muted, align="right")
             y += row_h
         y += 12.0
 
@@ -829,14 +870,14 @@ def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: Gam
         )
         lt = fb.get("lieutenant") or {}
         if lt:
-            c.rect(x0, y, CONTENT_WIDTH, 26.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+            c.rect(x0, y, CONTENT_WIDTH, 26.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
             lt_line = (
                 f"{lt.get('title', 'Lieutenant')}: {lt.get('name', '')} "
                 f"({lt.get('race_class', '')} Lvl {lt.get('level', 2)}) -- "
                 f"HP {lt.get('hp', 10)}, AC {lt.get('ac', 14)}, Attack {lt.get('attack', '+1')}, ML {lt.get('morale', 8)}"
             )
-            c.text(x0 + 6, y + 4.0, _truncate_text(lt_line, CONTENT_WIDTH - 12, "sans_bold", 8.2), font_key="sans_bold", size=8.2, color=CLR_INK)
-            c.text(x0 + 6, y + 15.0, f"Stronghold Garrison Commander  |  Roll {fb.get('formula', '')} = {fb.get('total_count', 0)} followers", font_key="sans", size=7.2, color=CLR_MUTED)
+            c.text(x0 + 6, y + 4.0, _truncate_text(lt_line, CONTENT_WIDTH - 12, "sans_bold", 8.2), font_key="sans_bold", size=8.2, color=c.clr_ink)
+            c.text(x0 + 6, y + 15.0, f"Stronghold Garrison Commander  |  Roll {fb.get('formula', '')} = {fb.get('total_count', 0)} followers", font_key="sans", size=7.2, color=c.clr_muted)
             y += 30.0
 
         if units:
@@ -849,19 +890,19 @@ def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: Gam
                 ("Equipment", 142.0, "left"),
                 ("Active", 56.0, "right"),
             ]
-            c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=CLR_BG_BOX, stroke=CLR_RULE, line_width=0.5)
+            c.rect(x0, y, CONTENT_WIDTH, 15.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
             cx = x0
             for label, cw, align in fol_cols:
                 tx = (cx + cw - 4) if align == "right" else (cx + 4)
-                c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.3, color=CLR_INK, align=align)
+                c.text(tx, y + 3.5, label, font_key="sans_bold", size=7.3, color=c.clr_ink, align=align)
                 cx += cw
             y += 15.0
 
             for idx, u in enumerate(units):
                 ensure_space(20.0)
                 row_h = 17.0
-                bg = CLR_BG_ALT if idx % 2 == 0 else CLR_WHITE
-                c.rect(x0, y, CONTENT_WIDTH, row_h, fill=bg, stroke=CLR_RULE_LIGHT, line_width=0.4)
+                bg = c.clr_bg_alt if idx % 2 == 0 else c.clr_white
+                c.rect(x0, y, CONTENT_WIDTH, row_h, fill=bg, stroke=c.clr_rule_light, line_width=0.4)
                 vals = [
                     _truncate_text(f"{u.get('count', 1)}x {u.get('role', 'Follower')}", 114.0, "sans_bold", 7.6),
                     f"{u.get('hd', '1d6')} ({u.get('hp_each', 4)})",
@@ -875,13 +916,13 @@ def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: Gam
                 for c_i, (val, (_, cw, align)) in enumerate(zip(vals, fol_cols)):
                     fk = "sans_bold" if c_i == 0 else ("mono" if c_i in (1, 2, 4, 6) else "sans")
                     tx = (cx + cw - 4) if align == "right" else (cx + 4)
-                    c.text(tx, y + 4.2, val, font_key=fk, size=7.4, color=CLR_INK, align=align)
+                    c.text(tx, y + 4.2, val, font_key=fk, size=7.4, color=c.clr_ink, align=align)
                     cx += cw
                 y += row_h
 
         if fb.get("upkeep"):
             y += 5.0
-            y = c.wrapped_block(x0, y, CONTENT_WIDTH, f"Upkeep: {fb['upkeep']}", font_key="sans", size=7.6, leading=10.0, color=CLR_MUTED)
+            y = c.wrapped_block(x0, y, CONTENT_WIDTH, f"Upkeep: {fb['upkeep']}", font_key="sans", size=7.6, leading=10.0, color=c.clr_muted)
         y += 8.0
 
     # ── Wages, Morale & Stronghold Ledger Lines ──
@@ -889,22 +930,23 @@ def _draw_retinue_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: Gam
         y = c.section_title(x0, y, CONTENT_WIDTH, "Wages, Loyalty Checks & Stronghold Ledger")
         while y + 16.0 < footer_y - 10.0:
             y += 15.0
-            c.line(x0, y, x0 + CONTENT_WIDTH, y, color=CLR_RULE_LIGHT, width=0.5)
+            c.line(x0, y, x0 + CONTENT_WIDTH, y, color=c.clr_rule_light, width=0.5)
 
     # Footer
-    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=CLR_RULE, width=0.5)
-    c.text(x0, footer_y, "Basic Fantasy RPG · Retinue & Followers Companion Sheet", font_key="mono", size=7.5, color=CLR_MUTED)
-    c.text(x0 + CONTENT_WIDTH, footer_y, "Monthly Upkeep: ______ gp   Morale Checks: ______   Share: ______", font_key="mono", size=7.5, color=CLR_MUTED, align="right")
+    c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=c.clr_rule, width=0.5)
+    c.text(x0, footer_y, "Basic Fantasy RPG · Retinue & Followers Companion Sheet", font_key="mono", size=7.5, color=c.clr_muted)
+    c.text(x0 + CONTENT_WIDTH, footer_y, "Monthly Upkeep: ______ gp   Morale Checks: ______   Share: ______", font_key="mono", size=7.5, color=c.clr_muted, align="right")
 
 
 def export_character_pdf(
     char: dict[str, Any],
     game: GameData,
     include_retinue_sheet: bool = True,
+    ink_saver: bool = False,
 ) -> bytes:
     """Render a standalone printable US Letter PDF character sheet (plus optional Retinue & Followers sheet)."""
     name = char.get("name") or "Character Sheet"
-    canvas = _PdfCanvas(title=f"{name} - Basic Fantasy Character Sheet")
+    canvas = _PdfCanvas(title=f"{name} - Basic Fantasy Character Sheet", ink_saver=ink_saver)
     _draw_character_sheet_on_canvas(canvas, char, game)
     if include_retinue_sheet:
         s = compute_sheet(char, game)
@@ -918,10 +960,11 @@ def export_party_pdf(
     party: dict[str, Any],
     game: GameData,
     include_retinue_sheet: bool = True,
+    ink_saver: bool = False,
 ) -> bytes:
     """Render a multi-page US Letter PDF party packet (Overview + 1+ pages per member, plus optional retinue sheets)."""
     title = party.get("name") or "Basic Fantasy RPG Party Packet"
-    canvas = _PdfCanvas(title=title)
+    canvas = _PdfCanvas(title=title, ink_saver=ink_saver)
     _draw_party_overview_on_canvas(canvas, party, game)
     for member in party.get("members", []):
         canvas.new_page()

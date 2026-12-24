@@ -472,6 +472,128 @@ class TestServerHttpAndApi(unittest.TestCase):
         self.assertEqual(code, 303)
         self.assertIn("kind=warn", loc)
 
+    def test_milestone_13_house_rules_level_up_strictness_ink_saver_and_api(self) -> None:
+        # 1. API options & house rule params on character/party
+        _, _, opts_raw = self._get("/api/options")
+        opts = json.loads(opts_raw)
+        self.assertIn("house_rule_defaults", opts)
+        self.assertTrue(opts["house_rule_defaults"]["strict_rules"])
+
+        _, _, c_raw = self._get(
+            "/api/character?class_id=fighter&race_id=human&level=3&max_hp_first=true"
+            "&reroll_hp_1s=true&wis_mental_saves=true&show_descending_ac=true"
+            "&dac_base=20&encumbrance_mode=slots&include_coin_weight=true&seed=17"
+        )
+        c_data = json.loads(c_raw)
+        comp = c_data["computed"]
+        self.assertTrue(comp["show_descending_ac"])
+        self.assertEqual(comp["ac_desc"], 20 - comp["ac"])
+        self.assertEqual(comp["encumbrance_mode"], "slots")
+        self.assertIn("total_slots", comp)
+        self.assertEqual(c_data["character"]["hp_rolls"][0], 8)
+        self.assertTrue(all(r >= 2 for r in c_data["character"]["hp_rolls"]))
+
+        # Invalid API house rule value returns 400
+        with self.assertRaises(urllib.error.HTTPError) as bad_enc:
+            urllib.request.urlopen(self.base_url + "/api/character?encumbrance_mode=metric", timeout=10)
+        self.assertEqual(bad_enc.exception.code, 400)
+        with self.assertRaises(urllib.error.HTTPError) as bad_dac:
+            urllib.request.urlopen(self.base_url + "/api/party?dac_base=18", timeout=10)
+        self.assertEqual(bad_dac.exception.code, 400)
+
+        # Party API propagates house rules cleanly
+        _, p_data = self._post_json(
+            "/api/party",
+            {"size": 3, "min_level": 1, "max_level": 2, "wis_mental_saves": True, "encumbrance_mode": "slots", "seed": 9},
+        )
+        self.assertTrue(p_data["party"]["house_rules"]["wis_mental_saves"])
+        self.assertEqual(p_data["party"]["house_rules"]["encumbrance_mode"], "slots")
+
+        # 2. Web House Rules toggle + strict enforcement vs relaxed advisory mode
+        code, loc = self._post_form_noredirect(
+            "/action/randomize_character", {"sid": "m13_sess_1", "level": "1", "roll_method": "4d6_drop_lowest"}
+        )
+        self.assertEqual(code, 303)
+        sid = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)["sid"][0]
+
+        # Enable max_hp_first, show_descending_ac, encumbrance_mode=slots, keep strict_rules=1
+        code, loc = self._post_form_noredirect(
+            "/action/update_house_rules",
+            {
+                "sid": sid,
+                "max_hp_first": "1",
+                "reroll_hp_1s": "1",
+                "wis_mental_saves": "1",
+                "strict_rules": "1",
+                "include_coin_weight": "1",
+                "show_descending_ac": "1",
+                "encumbrance_mode": "slots",
+                "dac_base": "19",
+            },
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc)
+
+        _, _, home_html = self._get(f"/?sid={sid}")
+        self.assertIn("AC [DAC]", home_html)
+        self.assertIn("Slots:", home_html)
+        self.assertNotIn("<script", home_html.lower())
+
+        # Strict rules block Dwarf selecting Magic-User
+        code, loc = self._post_form_noredirect(
+            "/action/update_race_class", {"sid": sid, "race_id": "dwarf", "class_id": "magic_user"}
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=warn", loc)
+        self.assertIn("Blocked+under+strict+rules", loc)
+
+        # Relax strict_rules -> allows Dwarf Magic-User with advisory + blocks/allows plate armor cleanly
+        self._post_form_noredirect(
+            "/action/update_house_rules",
+            {
+                "sid": sid,
+                "max_hp_first": "1",
+                "reroll_hp_1s": "1",
+                "wis_mental_saves": "1",
+                "include_coin_weight": "1",
+                "show_descending_ac": "1",
+                "encumbrance_mode": "slots",
+                "dac_base": "19",
+            },
+        )
+        code, loc = self._post_form_noredirect(
+            "/action/update_race_class", {"sid": sid, "race_id": "dwarf", "class_id": "magic_user"}
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("Advisory", loc)
+
+        # Switch back to Human Magic-User and test Guided Level Up + Undo
+        self._post_form_noredirect(
+            "/action/update_race_class", {"sid": sid, "race_id": "human", "class_id": "magic_user"}
+        )
+        code, loc = self._post_form_noredirect("/action/level_up", {"sid": sid})
+        self.assertEqual(code, 303)
+        self.assertIn("Advanced+to+Level+2", loc)
+        _, _, sheet_lvl2 = self._get(f"/sheet?sid={sid}&print_mode=ink_saver")
+        self.assertIn('class="ink-saver"', sheet_lvl2)
+        self.assertIn("Level 2", sheet_lvl2)
+        self.assertNotIn("<script", sheet_lvl2.lower())
+
+        code, loc = self._post_form_noredirect("/action/level_down", {"sid": sid})
+        self.assertEqual(code, 303)
+        self.assertIn("Reverted+to+Level+1", loc)
+
+        # 3. Ink-saver PDF and encounter HTML over HTTP
+        with urllib.request.urlopen(self.base_url + f"/export/pdf?sid={sid}&print_mode=ink_saver", timeout=10) as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertIn("application/pdf", resp.headers.get("Content-Type", ""))
+            self.assertTrue(resp.read().startswith(b"%PDF-1.4\n"))
+
+        st_enc, _, enc_ink = self._get(f"/export/encounter/html?sid={sid}&print_mode=ink_saver")
+        self.assertEqual(st_enc, 200)
+        self.assertIn('class="ink-saver"', enc_ink)
+        self.assertNotIn("<script", enc_ink.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

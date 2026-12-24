@@ -6,6 +6,7 @@ import concurrent.futures
 import csv
 import io
 import json
+import os
 import random
 import re
 import tempfile
@@ -27,7 +28,7 @@ from bfrpg.exporters import (
 )
 from bfrpg.party import build_party_from_members, generate_party
 from bfrpg.pdf import export_character_pdf, export_party_pdf
-from bfrpg.rules import create_random_character
+from bfrpg.rules import apply_house_rules, create_random_character
 from bfrpg.storage import Storage
 from bfrpg.templates import (
     render_encounter_print_html,
@@ -251,6 +252,82 @@ class TestExportersAndTemplates(unittest.TestCase):
         streams_pp_on = re.findall(rb"stream\n(.*?)\nendstream", ppdf_on, flags=re.DOTALL)
         streams_pp_off = re.findall(rb"stream\n(.*?)\nendstream", ppdf_off, flags=re.DOTALL)
         self.assertGreater(len(streams_pp_on), len(streams_pp_off))
+
+    def test_offline_fonts_ink_saver_and_house_rule_exports(self) -> None:
+        # Offline-safe fonts by default (no Google Fonts CDN) and opt-in via BFRPG_ENABLE_WEB_FONTS=1
+        orig_env = os.environ.get("BFRPG_ENABLE_WEB_FONTS")
+        try:
+            os.environ["BFRPG_ENABLE_WEB_FONTS"] = "0"
+            offline_html = render_generator_page(self.char, self.game, sid="font01")
+            self.assertNotIn("fonts.googleapis.com", offline_html)
+            self.assertNotIn("<script", offline_html.lower())
+
+            os.environ["BFRPG_ENABLE_WEB_FONTS"] = "1"
+            online_html = render_generator_page(self.char, self.game, sid="font01")
+            self.assertIn("fonts.googleapis.com", online_html)
+            self.assertNotIn("<script", online_html.lower())
+        finally:
+            if orig_env is None:
+                os.environ.pop("BFRPG_ENABLE_WEB_FONTS", None)
+            else:
+                os.environ["BFRPG_ENABLE_WEB_FONTS"] = orig_env
+
+        # Enable all display/rules variants on character copy and verify exports
+        hr_char = dict(self.char)
+        apply_house_rules(
+            hr_char,
+            {
+                "show_descending_ac": True,
+                "dac_base": 20,
+                "encumbrance_mode": "slots",
+                "include_coin_weight": True,
+                "wis_mental_saves": True,
+            },
+            self.game,
+        )
+        j_hr = json.loads(export_json(hr_char, self.game))
+        self.assertIn("ac_desc", j_hr["computed"])
+        self.assertEqual(j_hr["computed"]["encumbrance_mode"], "slots")
+        self.assertIn("total_slots", j_hr["computed"])
+        self.assertIn("house_rules", j_hr["computed"])
+
+        txt_hr = export_text(hr_char, self.game)
+        self.assertIn("[DAC ", txt_hr)
+        self.assertIn("Slots ", txt_hr)
+        self.assertIn("HOUSE RULES:", txt_hr)
+        self.assertIn("slots", txt_hr)
+
+        csv_hr = list(csv.reader(io.StringIO(export_csv([hr_char], self.game))))
+        self.assertIn("AC_Desc", csv_hr[0])
+        self.assertIn("Encumbrance_Mode", csv_hr[0])
+        self.assertIn("Total_Slots", csv_hr[0])
+        self.assertIn("House_Rules", csv_hr[0])
+
+        # Ink-saver HTML & PDF exports
+        ink_sheet = render_sheet_page(hr_char, self.game, sid="ink01", print_mode="ink_saver")
+        self.assertIn('class="ink-saver"', ink_sheet)
+        self.assertNotIn("emblem_crest", ink_sheet)
+        self.assertNotIn("<script", ink_sheet.lower())
+
+        ink_party = render_party_print_html(self.party, self.game, print_mode="ink_saver")
+        self.assertIn('class="ink-saver"', ink_party)
+
+        ink_enc = render_encounter_print_html(self.encounter, print_mode="ink_saver")
+        self.assertIn('class="ink-saver"', ink_enc)
+
+        ink_pdf = export_character_pdf(hr_char, self.game, ink_saver=True)
+        self.assertTrue(ink_pdf.startswith(b"%PDF-1.4\n"))
+        self.assertTrue(ink_pdf.rstrip().endswith(b"%%EOF"))
+        ink_streams = re.findall(rb"stream\n(.*?)\nendstream", ink_pdf, flags=re.DOTALL)
+        ink_txt = b"\n".join(zlib.decompress(s) for s in ink_streams).decode("cp1252", errors="replace")
+        self.assertIn(f"{j_hr['computed']['ac']} [{j_hr['computed']['ac_desc']}]", ink_txt)
+        self.assertIn("Slots:", ink_txt)
+        # No cream parchment fill RGB (0.988, 0.984, 0.969) in ink-saver PDF
+        self.assertNotIn("0.988 0.984 0.969 rg", ink_txt)
+
+        ink_party_pdf = export_party_pdf(self.party, self.game, ink_saver=True)
+        self.assertTrue(ink_party_pdf.startswith(b"%PDF-1.4\n"))
+        self.assertTrue(ink_party_pdf.rstrip().endswith(b"%%EOF"))
 
 
 class TestStorage(unittest.TestCase):

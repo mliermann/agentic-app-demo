@@ -53,9 +53,12 @@ from bfrpg.random_tables import RandomTableHandler
 from bfrpg.rules import (
     ABILITY_KEYS,
     ability_mod,
+    advance_character_level,
+    apply_house_rules,
     apply_starter_pack,
     auto_assign_for_class,
     calculate_hp,
+    check_equipment_restrictions,
     compute_sheet,
     create_default_character,
     create_random_character,
@@ -63,10 +66,14 @@ from bfrpg.rules import (
     generate_character_followers,
     generate_character_retainers,
     generate_random_name,
+    resolve_house_rules,
     retinue_eligibility,
+    revert_character_level,
     roll_ability_set,
     roll_hit_points,
+    roll_single_hp_die,
     roll_starting_gold,
+    validate_race_class,
 )
 from bfrpg.storage import Storage
 from bfrpg.styles import CSS
@@ -322,6 +329,55 @@ class FolioHandler(BaseHTTPRequestHandler):
             return bool(char["include_retinue_sheet"])
         return True
 
+    def _resolve_print_mode(self, qs: dict[str, list[str]]) -> str:
+        pm = self._first(qs, "print_mode", "").strip().lower()
+        if pm in ("ink_saver", "ink-saver", "inksaver"):
+            return "ink_saver"
+        if self._parse_bool(self._first(qs, "ink_saver", ""), default=False):
+            return "ink_saver"
+        return "standard"
+
+    def _parse_api_house_rules(self, params: dict[str, Any]) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        overrides: dict[str, Any] = {}
+        for key in (
+            "max_hp_first",
+            "reroll_hp_1s",
+            "wis_mental_saves",
+            "strict_rules",
+            "include_coin_weight",
+            "show_descending_ac",
+        ):
+            val = params.get(key)
+            if key == "show_descending_ac" and val is None:
+                val = params.get("show_dac")
+            if val not in (None, ""):
+                overrides[key] = self._parse_bool(val, default=False)
+
+        raw_enc = params.get("encumbrance_mode")
+        if raw_enc not in (None, ""):
+            enc_s = str(raw_enc).strip().lower()
+            if enc_s not in ("weight", "slots"):
+                return None, {
+                    "error": f"Invalid encumbrance_mode '{raw_enc}'.",
+                    "valid_encumbrance_modes": ["weight", "slots"],
+                }
+            overrides["encumbrance_mode"] = enc_s
+
+        raw_dac = params.get("dac_base")
+        if raw_dac not in (None, ""):
+            try:
+                dac_i = int(raw_dac)
+            except (TypeError, ValueError):
+                dac_i = -1
+            if dac_i not in (19, 20):
+                return None, {
+                    "error": f"Invalid dac_base '{raw_dac}'.",
+                    "valid_dac_bases": [19, 20],
+                }
+            overrides["dac_base"] = dac_i
+
+        return resolve_house_rules(None, GAME, overrides=overrides), None
+
     def _build_api_character_response(self, params: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         valid_methods = {m["id"] for m in GAME.rules.get("roll_methods", []) if m["id"] != "manual"}
         raw_method = str(params.get("roll_method") or params.get("method") or "4d6_drop_lowest").strip()
@@ -350,6 +406,10 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "valid_classes": sorted(GAME.classes.keys()),
                 }
             allowed_classes = [raw_class]
+
+        hr, hr_err = self._parse_api_house_rules(params)
+        if hr_err is not None or hr is None:
+            return 400, hr_err or {"error": "Invalid house rules."}
 
         level = clamp_int(params.get("level", 1), 1, 20, 1)
         include_magic = self._parse_bool(
@@ -398,6 +458,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             include_retainers=include_retainers,
             retainer_count=ret_cnt_override,
             include_optional_plugins=opt_plugins or None,
+            house_rules=hr,
         )
         s = compute_sheet(char, GAME)
         return 200, {
@@ -411,13 +472,21 @@ class FolioHandler(BaseHTTPRequestHandler):
                 "hit_die": s["hd_label"],
                 "ac": s["ac"],
                 "ac_vs_large": s["ac_vs_large"],
+                "ac_desc": s["ac_desc"],
+                "ac_desc_vs_large": s["ac_desc_vs_large"],
+                "show_descending_ac": s["show_descending_ac"],
                 "base_attack_bonus": s["base_ab"],
                 "melee_attack_bonus": s["melee_ab"],
                 "ranged_attack_bonus": s["ranged_ab"],
                 "initiative_modifier": s["initiative_mod"],
                 "movement_ft": s["move_ft"],
                 "encumbrance": s["enc_tier"],
+                "encumbrance_mode": s["encumbrance_mode"],
                 "total_weight_lbs": s["total_weight"],
+                "coin_weight_lbs": s["coin_weight"],
+                "total_slots": s["total_slots"],
+                "slots_light": s["slots_light"],
+                "slots_heavy": s["slots_heavy"],
                 "remaining_gp": s["remaining_gp"],
                 "xp_adjustment_pct": s["xp_pct"],
                 "xp_for_next_level": s["xp_next"],
@@ -438,6 +507,8 @@ class FolioHandler(BaseHTTPRequestHandler):
                 "retainers": s["retinue_retainers"],
                 "follower_eligible": s["follower_eligible"],
                 "followers": s["retinue_followers"],
+                "house_rules": s["house_rules"],
+                "progression_log": char.get("progression_log", []),
                 "plugin_notes": s["plugin_notes"],
             },
         }
@@ -466,6 +537,10 @@ class FolioHandler(BaseHTTPRequestHandler):
         else:
             rng = random.Random()
 
+        hr, hr_err = self._parse_api_house_rules(params)
+        if hr_err is not None or hr is None:
+            return 400, hr_err or {"error": "Invalid house rules."}
+
         party = generate_party(
             GAME,
             size=size,
@@ -473,6 +548,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             max_level=max_level,
             method=raw_method,
             include_magic_items=include_magic,
+            house_rules=hr,
             rng=rng,
         )
         members_out = []
@@ -492,9 +568,16 @@ class FolioHandler(BaseHTTPRequestHandler):
                         "hit_die": s["hd_label"],
                         "ac": s["ac"],
                         "ac_vs_large": s["ac_vs_large"],
+                        "ac_desc": s["ac_desc"],
+                        "show_descending_ac": s["show_descending_ac"],
                         "melee_attack_bonus": s["melee_ab"],
                         "ranged_attack_bonus": s["ranged_ab"],
                         "movement_ft": s["move_ft"],
+                        "encumbrance": s["enc_tier"],
+                        "encumbrance_mode": s["encumbrance_mode"],
+                        "total_weight_lbs": s["total_weight"],
+                        "coin_weight_lbs": s["coin_weight"],
+                        "total_slots": s["total_slots"],
                         "ability_scores": s["scores"],
                         "ability_modifiers": s["mods"],
                         "saving_throws": s["saves"],
@@ -504,6 +587,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                         "spell_slots": s["spell_slots"],
                         "magic_items": s["magic_items"],
                         "magic_item_chance_pct": s["magic_item_chance_pct"],
+                        "house_rules": s["house_rules"],
                         "plugin_notes": s["plugin_notes"],
                     },
                 }
@@ -521,6 +605,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                 "roll_method": party["roll_method"],
                 "counts": party["counts"],
                 "percentages": party["percentages"],
+                "house_rules": party.get("house_rules", hr),
                 "generated_at": party["generated_at"],
             },
             "summary": {
@@ -703,11 +788,11 @@ class FolioHandler(BaseHTTPRequestHandler):
             self._send_json(
                 {
                     "name": "Basic Fantasy Folio JSON API",
-                    "version": "1.2",
+                    "version": "1.3",
                     "endpoints": {
-                        "GET /api/options": "List valid races, classes, roll methods, alignments, magic item profiles, and encounter types.",
-                        "GET|POST /api/character": "Generate a random character (params: level 1-20, roll_method, race_id, class_id, include_magic_items, magic_chance_pct, include_retainers, retainer_count, include_familiar, seed).",
-                        "GET|POST /api/party": "Generate a balanced random party (params: size 3-10, min_level 1-6, max_level 1-6, roll_method, include_magic_items, seed).",
+                        "GET /api/options": "List valid races, classes, roll methods, alignments, house-rule defaults, magic item profiles, and encounter types.",
+                        "GET|POST /api/character": "Generate a random character (params: level 1-20, roll_method, race_id, class_id, include_magic_items, magic_chance_pct, include_retainers, retainer_count, include_familiar, max_hp_first, reroll_hp_1s, wis_mental_saves, strict_rules, include_coin_weight, show_descending_ac, dac_base, encumbrance_mode, seed).",
+                        "GET|POST /api/party": "Generate a balanced random party (params: size 3-10, min_level 1-6, max_level 1-6, roll_method, include_magic_items, max_hp_first, reroll_hp_1s, wis_mental_saves, include_coin_weight, show_descending_ac, dac_base, encumbrance_mode, seed).",
                         "GET|POST /api/encounter": "Generate a random humanoid encounter (params: encounter_id, category, terrain, scale, include_magic_items, seed).",
                         "GET|POST /api/random_tables": "List loaded JSON random tables or roll on a table set (params: table_id, purpose, roll, seed).",
                         "GET|POST /api/rosters": "List persisted saved rosters or persist a new named roster from saved character IDs or member objects.",
@@ -716,10 +801,10 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "magic_item_rule": "10% per level above 1 chance per class-appropriate item slot (L1=0%, L2=10%, L3=20%, L4=30%, ... capped at 100%).",
                     "examples": [
                         "/api/options",
-                        "/api/character?level=3&class_id=fighter&roll_method=4d6_drop_lowest",
-                        "/api/character?level=3&class_id=magic_user&include_familiar=true&seed=7",
+                        "/api/character?level=3&class_id=fighter&roll_method=4d6_drop_lowest&max_hp_first=true&show_descending_ac=true",
+                        "/api/character?level=3&class_id=magic_user&include_familiar=true&encumbrance_mode=slots&include_coin_weight=true&seed=7",
                         "/api/character?level=10&class_id=fighter&include_retainers=true&seed=42",
-                        "/api/party?size=5&min_level=1&max_level=4",
+                        "/api/party?size=5&min_level=1&max_level=4&wis_mental_saves=true",
                         "/api/encounter?category=humanoid&terrain=hills&scale=standard",
                         "/api/encounter?encounter_id=merchant_caravan&scale=large&seed=7",
                         "/api/random_tables",
@@ -779,6 +864,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "magic_item_profiles": GAME.magic_items.get("class_profiles", {}),
                     "magic_item_chance_per_level_above_1_pct": GAME.magic_items.get("chance_per_level_above_1_pct", 10),
                     "retinue_rules": GAME.rules.get("retinue_rules", {}),
+                    "house_rule_defaults": resolve_house_rules(None, GAME),
                     "random_tables": [
                         {
                             "id": rtid,
@@ -902,11 +988,13 @@ class FolioHandler(BaseHTTPRequestHandler):
             if char is None:
                 char = create_default_character(GAME)
             include_retinue = self._resolve_retinue_sheet(qs, char)
+            print_mode = self._resolve_print_mode(qs)
+            ink_saver = print_mode == "ink_saver"
             name = char.get("name") or "character"
             if path == "/export/pdf":
                 METRICS.inc_export("character", "pdf")
                 self._send(
-                    export_character_pdf(char, GAME, include_retinue_sheet=include_retinue),
+                    export_character_pdf(char, GAME, include_retinue_sheet=include_retinue, ink_saver=ink_saver),
                     "application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "pdf")}"'},
                 )
@@ -927,7 +1015,14 @@ class FolioHandler(BaseHTTPRequestHandler):
             else:
                 METRICS.inc_export("character", "html")
                 self._send(
-                    render_sheet_page(char, GAME, "", standalone=True, include_retinue_sheet=include_retinue),
+                    render_sheet_page(
+                        char,
+                        GAME,
+                        "",
+                        standalone=True,
+                        include_retinue_sheet=include_retinue,
+                        print_mode=print_mode,
+                    ),
                     "text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{safe_filename(name, "html")}"'},
                 )
@@ -957,13 +1052,15 @@ class FolioHandler(BaseHTTPRequestHandler):
                 )
                 return
             include_retinue = self._resolve_retinue_sheet(qs)
+            print_mode = self._resolve_print_mode(qs)
+            ink_saver = print_mode == "ink_saver"
             custom_name = self._first(qs, "name", "")[:80].strip()
             party = build_party_from_members(selected, GAME, name=custom_name)
             base_name = safe_filename(party.get("name") or f"bfrpg_roster_party_{len(selected)}", "x")[:-2]
             if path == "/export/roster/party/pdf":
                 METRICS.inc_export("roster_party", "pdf")
                 self._send(
-                    export_party_pdf(party, GAME, include_retinue_sheet=include_retinue),
+                    export_party_pdf(party, GAME, include_retinue_sheet=include_retinue, ink_saver=ink_saver),
                     "application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
                 )
@@ -991,7 +1088,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             else:
                 METRICS.inc_export("roster_party", "html")
                 self._send(
-                    render_party_print_html(party, GAME, include_retinue_sheet=include_retinue),
+                    render_party_print_html(party, GAME, include_retinue_sheet=include_retinue, print_mode=print_mode),
                     "text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.html"'},
                 )
@@ -1011,11 +1108,13 @@ class FolioHandler(BaseHTTPRequestHandler):
                 self._redir_with_notice("/roster", sid, "Saved roster not found.", "warn")
                 return
             include_retinue = self._resolve_retinue_sheet(qs)
+            print_mode = self._resolve_print_mode(qs)
+            ink_saver = print_mode == "ink_saver"
             base_name = safe_filename(roster.get("name") or f"bfrpg_saved_roster_{rid}", "x")[:-2]
             if path == "/export/saved_roster/pdf":
                 METRICS.inc_export("saved_roster", "pdf")
                 self._send(
-                    export_party_pdf(roster, GAME, include_retinue_sheet=include_retinue),
+                    export_party_pdf(roster, GAME, include_retinue_sheet=include_retinue, ink_saver=ink_saver),
                     "application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
                 )
@@ -1043,7 +1142,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             else:
                 METRICS.inc_export("saved_roster", "html")
                 self._send(
-                    render_party_print_html(roster, GAME, include_retinue_sheet=include_retinue),
+                    render_party_print_html(roster, GAME, include_retinue_sheet=include_retinue, print_mode=print_mode),
                     "text/html; charset=utf-8",
                 )
             return
@@ -1052,6 +1151,8 @@ class FolioHandler(BaseHTTPRequestHandler):
             sid, _, _ = self._get_or_create_session(qs)
             party = self._get_or_create_party(sid)
             include_retinue = self._resolve_retinue_sheet(qs)
+            print_mode = self._resolve_print_mode(qs)
+            ink_saver = print_mode == "ink_saver"
             if self._first(qs, "filter_selected", "") == "1":
                 members = party.get("members", [])
                 picked_indices = []
@@ -1069,7 +1170,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             if path == "/export/party/pdf":
                 METRICS.inc_export("party", "pdf")
                 self._send(
-                    export_party_pdf(party, GAME, include_retinue_sheet=include_retinue),
+                    export_party_pdf(party, GAME, include_retinue_sheet=include_retinue, ink_saver=ink_saver),
                     "application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.pdf"'},
                 )
@@ -1097,7 +1198,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             else:
                 METRICS.inc_export("party", "html")
                 self._send(
-                    render_party_print_html(party, GAME, include_retinue_sheet=include_retinue),
+                    render_party_print_html(party, GAME, include_retinue_sheet=include_retinue, print_mode=print_mode),
                     "text/html; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{base_name}.html"'},
                 )
@@ -1137,8 +1238,9 @@ class FolioHandler(BaseHTTPRequestHandler):
                 )
             else:
                 METRICS.inc_export("encounter", "html")
+                print_mode = self._resolve_print_mode(qs)
                 self._send(
-                    render_encounter_print_html(enc),
+                    render_encounter_print_html(enc, print_mode=print_mode),
                     "text/html; charset=utf-8",
                 )
             return
@@ -1171,6 +1273,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                 char = draft_char
             notice = self._extract_notice(qs)
             include_retinue = self._resolve_retinue_sheet(qs, char)
+            print_mode = self._resolve_print_mode(qs)
             self._send(
                 render_sheet_page(
                     char,
@@ -1180,6 +1283,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                     notice=notice,
                     export_query=export_query,
                     include_retinue_sheet=include_retinue,
+                    print_mode=print_mode,
                 )
             )
             return
@@ -1288,6 +1392,9 @@ class FolioHandler(BaseHTTPRequestHandler):
         rng = random.Random()
 
         if path in ("/action/new", "/action/randomize_character"):
+            active_hr = resolve_house_rules(char, GAME)
+            if "max_hp_first" in form:
+                active_hr["max_hp_first"] = self._first(form, "max_hp_first") == "1"
             cur_method = self._first(form, "roll_method", char.get("roll_method", "4d6_drop_lowest"))
             cur_level = clamp_int(self._first(form, "level", str(char.get("level", 1))), 1, 20, 1)
             include_ret = self._first(form, "include_retainers", "") == "1"
@@ -1303,6 +1410,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                 level=cur_level,
                 include_retainers=include_ret,
                 include_optional_plugins=opt_plugins or None,
+                house_rules=active_hr,
             )
             STORAGE.save_session(sid, char)
             METRICS.inc_character_generated("web")
@@ -1396,12 +1504,24 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path == "/action/update_race_class":
             rid = self._first(form, "race_id", char.get("race_id", "human"))
             cid = self._first(form, "class_id", char.get("class_id", "fighter"))
-            if rid in GAME.races:
-                char["race_id"] = rid
-            if cid in GAME.classes:
-                char["class_id"] = cid
-            race = GAME.races[char["race_id"]]
-            cls_data = GAME.classes[char["class_id"]]
+            hr = resolve_house_rules(char, GAME)
+            new_rid = rid if rid in GAME.races else char.get("race_id", "human")
+            new_cid = cid if cid in GAME.classes else char.get("class_id", "fighter")
+            race = GAME.races[new_rid]
+            cls_data = GAME.classes[new_cid]
+            elig = validate_race_class(char, race, cls_data, strict_rules=hr["strict_rules"])
+            if hr["strict_rules"] and not elig["valid"]:
+                reason = "; ".join(elig["issues"][:2])
+                self._redir_with_notice(
+                    "/",
+                    sid,
+                    f"Blocked under strict rules ({race['name']} {cls_data['name']}): {reason} Disable Strict rules in Campaign House Rules to allow advisory mode.",
+                    "warn",
+                    "#race-class",
+                )
+                return
+            char["race_id"] = new_rid
+            char["class_id"] = new_cid
             # Re-roll HP for new HD if switching race/class
             hd = effective_hit_die(race, cls_data)
             hp_after_9 = int(cls_data.get("hp_after_9", 2))
@@ -1410,15 +1530,86 @@ class FolioHandler(BaseHTTPRequestHandler):
                 int(char.get("level", 1)),
                 hd,
                 con_mod,
-                bool(char.get("max_hp_first")),
+                bool(hr["max_hp_first"]),
                 hp_after_9=hp_after_9,
                 rng=rng,
+                reroll_1s=bool(hr["reroll_hp_1s"]),
             )
             char["hp"] = hp
             char["hp_rolls"] = rolls
             char["hp_override"] = None
             STORAGE.save_session(sid, char)
-            self._redir_with_notice("/", sid, f"Updated to {race['name']} {cls_data['name']} (HP re-rolled on d{hd}).", "ok", "#race-class")
+            if elig.get("advisories"):
+                self._redir_with_notice(
+                    "/",
+                    sid,
+                    f"Updated to {race['name']} {cls_data['name']} (Advisory: {elig['advisories'][0]}; HP re-rolled on d{hd}).",
+                    "warn",
+                    "#race-class",
+                )
+            else:
+                self._redir_with_notice("/", sid, f"Updated to {race['name']} {cls_data['name']} (HP re-rolled on d{hd}).", "ok", "#race-class")
+            return
+
+        if path == "/action/update_house_rules":
+            updates = {
+                "max_hp_first": self._first(form, "max_hp_first") == "1",
+                "reroll_hp_1s": self._first(form, "reroll_hp_1s") == "1",
+                "wis_mental_saves": self._first(form, "wis_mental_saves") == "1",
+                "strict_rules": self._first(form, "strict_rules") == "1",
+                "include_coin_weight": self._first(form, "include_coin_weight") == "1",
+                "show_descending_ac": self._first(form, "show_descending_ac") == "1",
+                "encumbrance_mode": self._first(form, "encumbrance_mode", "weight"),
+                "dac_base": clamp_int(self._first(form, "dac_base", "19"), 19, 20, 19),
+            }
+            merged = apply_house_rules(char, updates, GAME)
+            race = GAME.races[char["race_id"]]
+            cls_data = GAME.classes[char["class_id"]]
+            hd = effective_hit_die(race, cls_data)
+            hp_after_9 = int(cls_data.get("hp_after_9", 2))
+            con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
+            lvl = int(char.get("level", 1))
+            rolls = list(char.get("hp_rolls") or [])
+            hp_changed = False
+            if merged["max_hp_first"] and rolls and rolls[0] != hd:
+                rolls[0] = hd
+                hp_changed = True
+            if merged["reroll_hp_1s"] and hd > 1 and rolls:
+                for idx, val in enumerate(rolls):
+                    if val == 1:
+                        rolls[idx] = roll_single_hp_die(hd, rng, reroll_1s=True)
+                        hp_changed = True
+            if hp_changed:
+                char["hp_rolls"] = rolls
+                char["hp"] = calculate_hp(lvl, hd, con_mod, rolls, hp_after_9=hp_after_9)
+            STORAGE.save_session(sid, char)
+            mode_label = "Slots" if merged["encumbrance_mode"] == "slots" else "Weight"
+            strict_label = "Strict" if merged["strict_rules"] else "Relaxed"
+            self._redir_with_notice(
+                "/",
+                sid,
+                f"Saved Campaign House Rules ({mode_label} encumbrance · {strict_label} rules · DAC base {merged['dac_base']}).",
+                "ok",
+                "#identity",
+            )
+            return
+
+        if path == "/action/level_up":
+            ok, msg, _ = advance_character_level(char, GAME, rng=rng)
+            STORAGE.save_session(sid, char)
+            origin = self._first(form, "from", "")
+            target = "/sheet" if origin == "sheet" else "/"
+            anchor = "" if origin == "sheet" else "#identity"
+            self._redir_with_notice(target, sid, msg, "ok" if ok else "warn", anchor)
+            return
+
+        if path == "/action/level_down":
+            ok, msg = revert_character_level(char, GAME)
+            STORAGE.save_session(sid, char)
+            origin = self._first(form, "from", "")
+            target = "/sheet" if origin == "sheet" else "/"
+            anchor = "" if origin == "sheet" else "#identity"
+            self._redir_with_notice(target, sid, msg, "info" if ok else "warn", anchor)
             return
 
         if path == "/action/update_identity":
@@ -1434,7 +1625,8 @@ class FolioHandler(BaseHTTPRequestHandler):
             old_lvl = int(char.get("level", 1))
             new_lvl = clamp_int(self._first(form, "level", "1"), 1, 20, 1)
             char["level"] = new_lvl
-            char["max_hp_first"] = self._first(form, "max_hp_first") == "1"
+            max_first = self._first(form, "max_hp_first") == "1"
+            hr = apply_house_rules(char, {"max_hp_first": max_first}, GAME)
             char["starting_gold"] = clamp_int(self._first(form, "starting_gold", "0"), 0, 999_999, 0)
             hp_ov = self._first(form, "hp_override", "").strip()
             char["hp_override"] = clamp_int(hp_ov, 1, 999, 1) if hp_ov else None
@@ -1447,7 +1639,10 @@ class FolioHandler(BaseHTTPRequestHandler):
                 hd_levels = min(new_lvl, 9)
                 rolls = list(char.get("hp_rolls") or [])
                 while len(rolls) < hd_levels:
-                    rolls.append(hd if (len(rolls) == 0 and char["max_hp_first"]) else rng.randint(1, hd))
+                    if len(rolls) == 0 and hr["max_hp_first"]:
+                        rolls.append(hd)
+                    else:
+                        rolls.append(roll_single_hp_die(hd, rng, reroll_1s=bool(hr["reroll_hp_1s"])))
                 char["hp_rolls"] = rolls[:hd_levels]
                 char["hp"] = calculate_hp(new_lvl, hd, con_mod, char["hp_rolls"], hp_after_9=hp_after_9)
             cls_data_cur = GAME.classes.get(char.get("class_id", "fighter"), {})
@@ -1499,13 +1694,22 @@ class FolioHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/action/roll_hp":
+            hr = resolve_house_rules(char, GAME)
             race = GAME.races[char["race_id"]]
             cls_data = GAME.classes[char["class_id"]]
             hd = effective_hit_die(race, cls_data)
             hp_after_9 = int(cls_data.get("hp_after_9", 2))
             con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
             lvl = int(char.get("level", 1))
-            hp, rolls = roll_hit_points(lvl, hd, con_mod, bool(char.get("max_hp_first")), hp_after_9=hp_after_9, rng=rng)
+            hp, rolls = roll_hit_points(
+                lvl,
+                hd,
+                con_mod,
+                bool(hr["max_hp_first"]),
+                hp_after_9=hp_after_9,
+                rng=rng,
+                reroll_1s=bool(hr["reroll_hp_1s"]),
+            )
             char["hp"] = hp
             char["hp_rolls"] = rolls
             char["hp_override"] = None
@@ -1592,20 +1796,68 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path == "/action/update_armor":
             aid = self._first(form, "armor_id", "none")
             shid = self._first(form, "shield_id", "none")
-            if aid in GAME.armor_map():
-                char["armor_id"] = aid
-            if shid in GAME.shield_map():
-                char["shield_id"] = shid
+            hr = resolve_house_rules(char, GAME)
+            cand_aid = aid if aid in GAME.armor_map() else char.get("armor_id", "none")
+            cand_shid = shid if shid in GAME.shield_map() else char.get("shield_id", "none")
+            race = GAME.races[char["race_id"]]
+            cls_data = GAME.classes[char["class_id"]]
+            armor_warnings = check_equipment_restrictions(
+                {"armor_id": cand_aid, "shield_id": cand_shid, "weapons": []},
+                race,
+                cls_data,
+                GAME,
+            )
+            if hr["strict_rules"] and armor_warnings:
+                self._redir_with_notice(
+                    "/",
+                    sid,
+                    f"Blocked under strict rules: {armor_warnings[0]} Disable Strict rules in Campaign House Rules to allow advisory mode.",
+                    "warn",
+                    "#equipment",
+                )
+                return
+            char["armor_id"] = cand_aid
+            char["shield_id"] = cand_shid
             STORAGE.save_session(sid, char)
-            self._redir_with_notice("/", sid, "Updated armor and shield.", "ok", "#equipment")
+            if armor_warnings:
+                self._redir_with_notice("/", sid, f"Updated armor and shield (Advisory: {armor_warnings[0]}).", "warn", "#equipment")
+            else:
+                self._redir_with_notice("/", sid, "Updated armor and shield.", "ok", "#equipment")
             return
 
         if path == "/action/add_weapon":
             wid = self._first(form, "weapon_id", "")
             if wid in GAME.weapon_map():
+                hr = resolve_house_rules(char, GAME)
+                race = GAME.races[char["race_id"]]
+                cls_data = GAME.classes[char["class_id"]]
+                weapon_warnings = check_equipment_restrictions(
+                    {"armor_id": "none", "shield_id": "none", "weapons": [wid]},
+                    race,
+                    cls_data,
+                    GAME,
+                )
+                if hr["strict_rules"] and weapon_warnings:
+                    self._redir_with_notice(
+                        "/",
+                        sid,
+                        f"Cannot equip {GAME.weapon_map()[wid]['name']} under strict rules: {weapon_warnings[0]}",
+                        "warn",
+                        "#equipment",
+                    )
+                    return
                 char.setdefault("weapons", []).append(wid)
                 STORAGE.save_session(sid, char)
-                self._redir_with_notice("/", sid, f"Added {GAME.weapon_map()[wid]['name']}.", "ok", "#equipment")
+                if weapon_warnings:
+                    self._redir_with_notice(
+                        "/",
+                        sid,
+                        f"Added {GAME.weapon_map()[wid]['name']} (Advisory: {weapon_warnings[0]}).",
+                        "warn",
+                        "#equipment",
+                    )
+                else:
+                    self._redir_with_notice("/", sid, f"Added {GAME.weapon_map()[wid]['name']}.", "ok", "#equipment")
                 return
             self._redir_with_notice("/", sid, "Unknown weapon.", "warn", "#equipment")
             return
@@ -1784,7 +2036,28 @@ class FolioHandler(BaseHTTPRequestHandler):
             min_lvl = clamp_int(self._first(form, "min_level", "1"), 1, 6, 1)
             max_lvl = clamp_int(self._first(form, "max_level", "3"), 1, 6, 3)
             method = self._first(form, "roll_method", "4d6_drop_lowest")
-            party = generate_party(GAME, size=size, min_level=min_lvl, max_level=max_lvl, method=method, rng=rng)
+            hr_updates: dict[str, Any] = {
+                "max_hp_first": self._first(form, "max_hp_first") == "1",
+                "reroll_hp_1s": self._first(form, "reroll_hp_1s") == "1",
+                "wis_mental_saves": self._first(form, "wis_mental_saves") == "1",
+                "include_coin_weight": self._first(form, "include_coin_weight") == "1",
+                "show_descending_ac": self._first(form, "show_descending_ac") == "1",
+                "encumbrance_mode": self._first(form, "encumbrance_mode", "weight"),
+            }
+            if "strict_rules" in form:
+                hr_updates["strict_rules"] = self._first(form, "strict_rules") == "1"
+            if "dac_base" in form:
+                hr_updates["dac_base"] = clamp_int(self._first(form, "dac_base", "19"), 19, 20, 19)
+            party_hr = resolve_house_rules(None, GAME, overrides=hr_updates)
+            party = generate_party(
+                GAME,
+                size=size,
+                min_level=min_lvl,
+                max_level=max_lvl,
+                method=method,
+                house_rules=party_hr,
+                rng=rng,
+            )
             STORAGE.save_party(sid, party)
             METRICS.inc_party_generated("web")
             c = party["counts"]

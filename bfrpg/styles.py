@@ -1376,4 +1376,142 @@ input:focus, select:focus, textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Milestone 1.3: House Rules, Level Controls & Ink-Saver Print Mode ── */
+.house-rules-details {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  padding: 10px 14px;
+  margin-top: 14px;
+}
+
+.house-rules-details summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+
+.house-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
+.level-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: var(--wash-subtle);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+
+.preview-advisory {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  padding: 7px 10px;
+  background: var(--wash-subtle);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  margin-bottom: 10px;
+}
+
+.prog-log-line {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  margin-top: 8px;
+  line-height: 1.45;
+}
+
+@media (max-width: 680px) {
+  .house-rules-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Ink-Saver Mode: pure white paper, sharp black/grey rules, zero fills */
+body.ink-saver,
+body.ink-saver .page-shell,
+body.ink-saver .char-sheet,
+body.ink-saver .party-overview-sheet,
+body.ink-saver .encounter-overview-sheet,
+body.ink-saver .cs-vital-box,
+body.ink-saver .cs-xp-box,
+body.ink-saver .cs-ab-row,
+body.ink-saver .cs-save-item,
+body.ink-saver .cs-block,
+body.ink-saver .po-vital-box,
+body.ink-saver .po-table th,
+body.ink-saver .po-table td,
+body.ink-saver .sheet-toolbar,
+body.ink-saver .lieutenant-box {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  box-shadow: none !important;
+}
+
+body.ink-saver .char-sheet {
+  border: 1.25px solid #000000 !important;
+}
+
+body.ink-saver .cs-header,
+body.ink-saver .party-overview-sheet .po-header,
+body.ink-saver .po-table th {
+  border-bottom-color: #000000 !important;
+}
+
+body.ink-saver .cs-block,
+body.ink-saver .cs-abilities,
+body.ink-saver .cs-xp-box,
+body.ink-saver .cs-vital-box,
+body.ink-saver .po-vital-box,
+body.ink-saver .lieutenant-box {
+  border-color: #000000 !important;
+}
+
+body.ink-saver .cs-block-title,
+body.ink-saver .cs-ab-row,
+body.ink-saver .cs-save-item,
+body.ink-saver .po-table td,
+body.ink-saver .cs-footer,
+body.ink-saver .po-rank-row {
+  border-color: #666666 !important;
+  color: #000000 !important;
+}
+
+body.ink-saver .cs-meta,
+body.ink-saver .cs-vital-lbl,
+body.ink-saver .po-vital-lbl,
+body.ink-saver .cs-save-lbl,
+body.ink-saver .cs-footer,
+body.ink-saver .cs-footer * {
+  color: #222222 !important;
+}
+
+body.ink-saver .ink-hide {
+  display: none !important;
+}
+
+body.ink-saver .cs-header.has-crest {
+  grid-template-columns: minmax(0, 1fr) 170px;
+}
+
+body.ink-saver .cs-notes-lines {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 23px,
+    #888888 24px
+  ) !important;
+}
 """
+

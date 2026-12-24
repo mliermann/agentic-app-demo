@@ -131,6 +131,24 @@ class TestPartyGenerator(unittest.TestCase):
         self.assertEqual(party["roll_method"], "saved_roster")
         self.assertEqual(party["counts"], {"fighter": 1, "spellcaster": 1, "specialist": 1})
 
+    def test_generate_party_propagates_house_rules(self) -> None:
+        hr = {
+            "max_hp_first": True,
+            "reroll_hp_1s": True,
+            "wis_mental_saves": True,
+            "include_coin_weight": True,
+            "show_descending_ac": True,
+            "encumbrance_mode": "slots",
+        }
+        party = generate_party(self.game, size=3, min_level=1, max_level=2, house_rules=hr, rng=random.Random(15))
+        self.assertTrue(party["house_rules"]["max_hp_first"])
+        self.assertTrue(party["house_rules"]["wis_mental_saves"])
+        self.assertEqual(party["house_rules"]["encumbrance_mode"], "slots")
+        for member in party["members"]:
+            self.assertTrue(member["max_hp_first"])
+            self.assertEqual(member["house_rules"]["encumbrance_mode"], "slots")
+            self.assertTrue(member["house_rules"]["show_descending_ac"])
+
 
 if __name__ == "__main__":
     unittest.main()

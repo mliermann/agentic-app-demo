@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 from typing import Any
 from urllib.parse import parse_qs, quote
 
@@ -30,6 +31,16 @@ def mod_class(val: int) -> str:
     return ""
 
 
+def _web_fonts_links() -> str:
+    if os.environ.get("BFRPG_ENABLE_WEB_FONTS", "0").strip().lower() in ("1", "true", "yes", "on"):
+        return (
+            '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+            '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
+            '  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:wght@600;700&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">'
+        )
+    return ""
+
+
 def layout(
     title: str,
     active_tab: str,
@@ -37,6 +48,7 @@ def layout(
     body_html: str,
     notice: tuple[str, str] | None = None,
     inline_css: bool = False,
+    body_class: str = "",
 ) -> str:
     sid_q = f"?sid={quote(sid)}" if sid else ""
     if inline_css:
@@ -52,18 +64,19 @@ def layout(
     def nav_cls(tab: str) -> str:
         return ' class="active"' if active_tab == tab else ""
 
+    fonts_html = _web_fonts_links()
+    body_cls_attr = f' class="{e(body_class)}"' if body_class else ""
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{e(title)} — Basic Fantasy Folio</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:wght@600;700&family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  {fonts_html}
   {style_tag}
 </head>
-<body>
+<body{body_cls_attr}>
   <header class="site-header">
     <div class="header-inner">
       <a href="/{sid_q}" class="brand">Basic Fantasy Folio</a>
@@ -117,19 +130,32 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
         f'<div class="mini-score"><span>{k}</span><span><strong>{s["scores"][k]}</strong> ({fmt_mod(s["mods"][k])})</span></div>'
         for k in ABILITY_KEYS
     )
-    mini_saves = "".join(
-        f'<div class="mini-save-row"><span>{e(sv["label"])}</span>'
-        f'<span class="mono"><strong>{sv["target"]}</strong>'
-        + (f' <span style="color:var(--ink-muted);font-size:0.78rem">({sv["base"]}–{sv["bonus"]})</span>' if sv["bonus"] else "")
-        + "</span></div>"
-        for sv in s["saves"]
-    )
+    mini_saves = []
+    for sv in s["saves"]:
+        note_bits: list[str] = []
+        if sv["bonus"]:
+            note_bits.append(f"+{sv['bonus']}R")
+        if sv.get("wis_bonus"):
+            note_bits.append(f"{fmt_mod(sv['wis_bonus'])}W")
+        note_span = (
+            f' <span style="color:var(--ink-muted);font-size:0.78rem">(base {sv["base"]}, {", ".join(note_bits)})</span>'
+            if note_bits
+            else ""
+        )
+        mini_saves.append(
+            f'<div class="mini-save-row"><span>{e(sv["label"])}</span>'
+            f'<span class="mono"><strong>{sv["target"]}</strong>{note_span}</span></div>'
+        )
+    mini_saves_html = "".join(mini_saves)
 
     warnings = list(s["eligibility"]["issues"]) + list(s["equip_warnings"])
+    advisories = list(s["eligibility"].get("advisories") or [])
     if warnings:
         status_html = "".join(f'<div class="preview-note">{e(w)}</div>' for w in warnings[:4])
         if len(warnings) > 4:
             status_html += f'<div class="preview-note">And {len(warnings) - 4} more rule notice(s).</div>'
+    elif advisories:
+        status_html = "".join(f'<div class="preview-advisory">{e(a)}</div>' for a in advisories[:3])
     else:
         status_html = '<div class="preview-ok">All core race, class, and gear requirements met.</div>'
 
@@ -197,6 +223,29 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
         </div>
         """
 
+    ac_val_html = f"{s['ac']} <span style=\"font-size:0.85rem;color:var(--ink-muted);\">[{s['ac_desc']}]</span>" if s["show_descending_ac"] else str(s["ac"])
+    ac_lbl_html = "AC [DAC]" if s["show_descending_ac"] else "AC"
+    if s["encumbrance_mode"] == "slots":
+        load_html = f"<strong>Slots:</strong> <span class=\"mono\">{s['total_slots']}/{s['slots_light']}</span> ({e(s['enc_tier'])})"
+    else:
+        load_html = f"<strong>Weight:</strong> <span class=\"mono\">{s['total_weight']} lbs</span> ({e(s['enc_tier'])})"
+
+    lvl_btns = ""
+    if s["level"] < s["max_level"] or s["level"] > 1:
+        up_html = (
+            f'<form method="post" action="/action/level_up" style="flex:1;"><input type="hidden" name="sid" value="{e(sid)}">'
+            f'<button type="submit" class="btn btn-accent btn-sm btn-block">+1 Level (L{s["level"] + 1})</button></form>'
+            if s["level"] < s["max_level"]
+            else ""
+        )
+        dn_html = (
+            f'<form method="post" action="/action/level_down"><input type="hidden" name="sid" value="{e(sid)}">'
+            f'<button type="submit" class="btn btn-subtle btn-sm" title="Step back 1 level">Undo</button></form>'
+            if s["level"] > 1
+            else ""
+        )
+        lvl_btns = f'<div style="display:flex;gap:6px;">{up_html}{dn_html}</div>'
+
     return f"""
     <aside class="preview-rail" aria-label="Live character summary">
       <div class="preview-title">{e(char.get('name') or 'Unnamed Adventurer')}</div>
@@ -209,7 +258,7 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
 
       <div class="stat-strip">
         <div class="stat-box"><div class="stat-val">{s['hp']}</div><div class="stat-lbl">HP ({e(s['hd_label'])})</div></div>
-        <div class="stat-box"><div class="stat-val">{s['ac']}</div><div class="stat-lbl">AC</div></div>
+        <div class="stat-box"><div class="stat-val">{ac_val_html}</div><div class="stat-lbl">{ac_lbl_html}</div></div>
         <div class="stat-box"><div class="stat-val">{fmt_mod(s['melee_ab'])}</div><div class="stat-lbl">Melee AB</div></div>
         <div class="stat-box"><div class="stat-val">{s['move_ft']}'</div><div class="stat-lbl">Move</div></div>
       </div>
@@ -218,13 +267,13 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
 
       <div class="mini-saves">
         <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--ink-muted);margin-bottom:2px;">SAVING THROWS (d20 &ge; target)</div>
-        {mini_saves}
+        {mini_saves_html}
       </div>
 
       {extra_block}
 
       <div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:6px;">
-        <strong>Gold:</strong> <span class="mono">{s['remaining_gp']} gp</span> left · <strong>Weight:</strong> <span class="mono">{s['total_weight']} lbs</span> ({e(s['enc_tier'])})
+        <strong>Gold:</strong> <span class="mono">{s['remaining_gp']} gp</span> left · {load_html}
       </div>
       <div style="font-size:0.8rem;color:var(--ink-2);">
         <strong>Languages:</strong> {e(', '.join(s['languages']))}
@@ -236,6 +285,7 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
           <input type="hidden" name="sid" value="{e(sid)}">
           <button type="submit" class="btn btn-primary btn-block">Save to Roster</button>
         </form>
+        {lvl_btns}
         {export_controls_html}
         <form method="post" action="/action/randomize_character">
           <input type="hidden" name="sid" value="{e(sid)}">
@@ -513,7 +563,7 @@ def _render_retinue_sheet_article(
         lt_html = ""
         if lt:
             lt_html = (
-                f'<div style="background:#F4F1EA;border:1px solid #D4CEC2;padding:7px 10px;margin-bottom:8px;font-size:0.82rem;">'
+                f'<div class="lieutenant-box" style="background:#F4F1EA;border:1px solid #D4CEC2;padding:7px 10px;margin-bottom:8px;font-size:0.82rem;">'
                 f'<strong>{e(lt.get("title", "Lieutenant"))}: {e(lt.get("name", ""))}</strong> '
                 f'({e(lt.get("race_class", ""))} Level {lt.get("level", 2)}) — '
                 f'HP <strong>{lt.get("hp", 10)}</strong> · AC <strong>{lt.get("ac", 14)}</strong> · '
@@ -743,35 +793,37 @@ def render_generator_page(
         """)
 
     # Armor, Shield, Weapons, Gear
+    enc_is_slots = s["encumbrance_mode"] == "slots"
     armor_opts = "".join(
         f'<option value="{e(a["id"])}"{" selected" if char.get("armor_id") == a["id"] else ""}>'
-        f'{e(a["name"])} (AC {a["ac"]}, {a["cost_gp"]} gp, {a["weight"]} lbs)</option>'
+        f'{e(a["name"])} (AC {a["ac"]}, {a["cost_gp"]} gp, {a.get("slots", 1) if enc_is_slots else a["weight"]} {"slots" if enc_is_slots else "lbs"})</option>'
         for a in game.equipment.get("armor", [])
     )
     shield_opts = "".join(
         f'<option value="{e(sh["id"])}"{" selected" if char.get("shield_id") == sh["id"] else ""}>'
-        f'{e(sh["name"])} (+{sh["ac_bonus"]} AC, {sh["cost_gp"]} gp, {sh["weight"]} lbs)</option>'
+        f'{e(sh["name"])} (+{sh["ac_bonus"]} AC, {sh["cost_gp"]} gp, {sh.get("slots", 1) if enc_is_slots else sh["weight"]} {"slots" if enc_is_slots else "lbs"})</option>'
         for sh in game.equipment.get("shields", [])
     )
     weapon_opts = "".join(
-        f'<option value="{e(w["id"])}">{e(w["name"])} ({w["damage"]}, {w["cost_gp"]} gp, {w["weight"]} lbs)</option>'
+        f'<option value="{e(w["id"])}">{e(w["name"])} ({w["damage"]}, {w["cost_gp"]} gp, {w.get("slots", 1) if enc_is_slots else w["weight"]} {"slots" if enc_is_slots else "lbs"})</option>'
         for w in game.equipment.get("weapons", [])
     )
     gear_opts = "".join(
-        f'<option value="{e(g["id"])}">{e(g["name"])} ({g["cost_gp"]} gp, {g["weight"]} lbs)</option>'
+        f'<option value="{e(g["id"])}">{e(g["name"])} ({g["cost_gp"]} gp, {g.get("slots", 1) if enc_is_slots else g["weight"]} {"slots" if enc_is_slots else "lbs"})</option>'
         for g in game.equipment.get("gear", [])
     )
 
     weapon_rows = []
     for idx, w in enumerate(s["weapons"]):
         ab = s["ranged_ab"] if w.get("type") == "ranged" else s["melee_ab"]
+        wt_cell = f"{w.get('slots', 1)} slots" if enc_is_slots else f"{w['weight']} lbs"
         weapon_rows.append(f"""
         <tr>
           <td><strong>{e(w['name'])}</strong> <span style="color:var(--ink-muted);font-size:0.82rem;">{e(w.get('notes', ''))}</span></td>
           <td class="num-col">{fmt_mod(ab)}</td>
           <td class="num-col">{e(w['damage'])}</td>
           <td class="num-col">{w['cost_gp']} gp</td>
-          <td class="num-col">{w['weight']} lbs</td>
+          <td class="num-col">{wt_cell}</td>
           <td style="text-align:right;">
             <form method="post" action="/action/remove_weapon" style="display:inline;">
               <input type="hidden" name="sid" value="{e(sid)}">
@@ -781,8 +833,9 @@ def render_generator_page(
           </td>
         </tr>
         """)
+    wt_col_hdr = "Slots" if enc_is_slots else "Wt"
     weapons_table = (
-        '<table class="data-table"><thead><tr><th>Weapon</th><th class="num-col">AB</th><th class="num-col">Damage</th><th class="num-col">Cost</th><th class="num-col">Wt</th><th></th></tr></thead><tbody>'
+        f'<table class="data-table"><thead><tr><th>Weapon</th><th class="num-col">AB</th><th class="num-col">Damage</th><th class="num-col">Cost</th><th class="num-col">{wt_col_hdr}</th><th></th></tr></thead><tbody>'
         + "".join(weapon_rows)
         + "</tbody></table>"
         if weapon_rows
@@ -791,11 +844,12 @@ def render_generator_page(
 
     gear_rows = []
     for idx, g in enumerate(s["gear"]):
+        g_wt_cell = f"{g.get('slots', 1)} slots" if enc_is_slots else f"{g['weight']} lbs"
         gear_rows.append(f"""
         <tr>
           <td>{e(g['name'])}</td>
           <td class="num-col">{g['cost_gp']} gp</td>
-          <td class="num-col">{g['weight']} lbs</td>
+          <td class="num-col">{g_wt_cell}</td>
           <td style="text-align:right;">
             <form method="post" action="/action/remove_gear" style="display:inline;">
               <input type="hidden" name="sid" value="{e(sid)}">
@@ -806,7 +860,7 @@ def render_generator_page(
         </tr>
         """)
     gear_table = (
-        '<table class="data-table"><thead><tr><th>Gear Item</th><th class="num-col">Cost</th><th class="num-col">Wt</th><th></th></tr></thead><tbody>'
+        f'<table class="data-table"><thead><tr><th>Gear Item</th><th class="num-col">Cost</th><th class="num-col">{wt_col_hdr}</th><th></th></tr></thead><tbody>'
         + "".join(gear_rows)
         + "</tbody></table>"
         if gear_rows
@@ -913,6 +967,69 @@ def render_generator_page(
 
     hp_rolls_display = ", ".join(str(r) for r in s["hp_rolls"])
     gold_dice_display = " + ".join(str(d) for d in (char.get("gold_dice") or []))
+    hr = s["house_rules"]
+    any_nondefault_hr = (
+        hr["max_hp_first"]
+        or hr["reroll_hp_1s"]
+        or hr["wis_mental_saves"]
+        or not hr["strict_rules"]
+        or hr["include_coin_weight"]
+        or hr["show_descending_ac"]
+        or hr["encumbrance_mode"] != "weight"
+    )
+    hr_summary_parts = [
+        "Strict Core" if hr["strict_rules"] else "Relaxed Rules",
+        "Slots Encumbrance" if hr["encumbrance_mode"] == "slots" else "Weight Encumbrance",
+    ]
+    if hr["max_hp_first"]:
+        hr_summary_parts.append("Max HP L1")
+    if hr["reroll_hp_1s"]:
+        hr_summary_parts.append("Reroll 1s")
+    if hr["wis_mental_saves"]:
+        hr_summary_parts.append("WIS Saves")
+    if hr["include_coin_weight"]:
+        hr_summary_parts.append("Coin Weight")
+    if hr["show_descending_ac"]:
+        hr_summary_parts.append(f"DAC ({hr['dac_base']})")
+
+    prog_log = s.get("progression_log") or []
+    prog_summary_html = ""
+    if prog_log:
+        recent = prog_log[-3:]
+        log_bits = []
+        for entry in recent:
+            die_txt = f"d{s['hd']}={entry['die_roll']}" if entry.get("die_roll") is not None else "flat"
+            sp_txt = f", +{len(entry['spells_added'])} spell" if entry.get("spells_added") else ""
+            log_bits.append(f"L{entry['from_level']}&rarr;L{entry['to_level']} ({die_txt}, +{entry['hp_gained']} HP{sp_txt})")
+        prog_summary_html = f'<div class="prog-log-line"><strong>Advancement Log:</strong> {" · ".join(log_bits)}</div>'
+
+    level_up_btn_html = (
+        f'<form method="post" action="/action/level_up" style="display:inline;">'
+        f'<input type="hidden" name="sid" value="{e(sid)}">'
+        f'<button type="submit" class="btn btn-accent btn-sm">Level Up (+1 to L{s["level"] + 1})</button></form>'
+        if s["level"] < s["max_level"]
+        else f'<span class="section-meta">Maximum class level (L{s["max_level"]}) reached</span>'
+    )
+    level_down_btn_html = (
+        f'<form method="post" action="/action/level_down" style="display:inline;">'
+        f'<input type="hidden" name="sid" value="{e(sid)}">'
+        f'<button type="submit" class="btn btn-subtle btn-sm">Undo Level (-1)</button></form>'
+        if s["level"] > 1
+        else ""
+    )
+    next_xp_note = f"Next level at {s['xp_next']:,} XP" if s["xp_next"] is not None else "At maximum level"
+    rules_mode_note = (
+        "Strict Core Rules enforced"
+        if hr["strict_rules"]
+        else "Relaxed House-Rule Mode (unmet core limits shown as advisories)"
+    )
+
+    if s["encumbrance_mode"] == "slots":
+        coin_str = f" (incl. {s['coin_slots']} coin slots)" if s["include_coin_weight"] and s["coin_slots"] else ""
+        equip_load_meta = f"Slots: <strong class=\"mono\">{s['total_slots']}/{s['slots_light']}</strong> (heavy &le; {s['slots_heavy']}, {e(s['enc_tier'])}, {s['move_ft']}' move){coin_str}"
+    else:
+        coin_str = f" (incl. {s['coin_weight']} lbs coins)" if s["include_coin_weight"] and s["coin_weight"] else ""
+        equip_load_meta = f"Load: <strong class=\"mono\">{s['total_weight']} lbs</strong> ({e(s['enc_tier'])}, {s['move_ft']}' move){coin_str}"
 
     body = f"""
     <section class="masthead">
@@ -983,7 +1100,7 @@ def render_generator_page(
         <section class="section-block" id="race-class">
           <div class="section-header">
             <h2>2. Race &amp; Class</h2>
-            <span class="section-meta">Core &amp; plugin options loaded from <span class="mono">data/</span> and <span class="mono">plugins/</span></span>
+            <span class="section-meta">{e(rules_mode_note)} · Loaded from <span class="mono">data/</span> &amp; <span class="mono">plugins/</span></span>
           </div>
           <form method="post" action="/action/update_race_class">
             <input type="hidden" name="sid" value="{e(sid)}">
@@ -1005,6 +1122,16 @@ def render_generator_page(
           <div class="section-header">
             <h2>3. Identity, Vitality &amp; Gold</h2>
             <span class="section-meta">Level {s['level']}{f" (capped at L{s['max_level']})" if s.get('requested_level', s['level']) > s.get('max_level', 20) else ""} · {e(s['hd_label'])}{f" ({e(s['hit_die_override_source'])})" if s.get('hit_die_override_source') else ""} · Starting wealth 3d6 × 10 gp</span>
+          </div>
+
+          <div class="level-controls-bar">
+            <div style="font-size:0.86rem;">
+              <strong>Guided Advancement:</strong> Level {s['level']} ({e(next_xp_note)})
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              {level_up_btn_html}
+              {level_down_btn_html}
+            </div>
           </div>
 
           <form method="post" action="/action/update_identity">
@@ -1059,7 +1186,7 @@ def render_generator_page(
               </div>
               <div class="field" style="justify-content:flex-end;">
                 <label class="checkbox-row" style="min-height:38px;">
-                  <input type="checkbox" name="max_hp_first" value="1"{" checked" if char.get("max_hp_first") else ""}>
+                  <input type="checkbox" name="max_hp_first" value="1"{" checked" if hr["max_hp_first"] else ""}>
                   <span>Max HP at Level 1</span>
                 </label>
               </div>
@@ -1079,6 +1206,57 @@ def render_generator_page(
             <span><strong>HP Rolls (L1–{s['hd_levels']}):</strong> <span class="mono">[{e(hp_rolls_display)}]</span> + CON {fmt_mod(s['mods']['CON'])}/die{f' + {s["flat_hp_bonus"]} flat (L10–{s["level"]}, no CON)' if s['flat_hp_bonus'] > 0 else ''} = <strong>{s['hp']} hp</strong></span>
             <span><strong>Gold Roll:</strong> <span class="mono">{f'({gold_dice_display}) × 10 = ' if gold_dice_display else ''}{char.get('starting_gold', 0)} gp</span></span>
           </div>
+          {prog_summary_html}
+
+          <details id="house-rules" class="house-rules-details"{" open" if any_nondefault_hr else ""}>
+            <summary>Campaign House Rules ({e(" · ".join(hr_summary_parts))})</summary>
+            <form method="post" action="/action/update_house_rules">
+              <input type="hidden" name="sid" value="{e(sid)}">
+              <div class="house-rules-grid">
+                <label class="checkbox-row">
+                  <input type="checkbox" name="max_hp_first" value="1"{" checked" if hr["max_hp_first"] else ""}>
+                  <span>Max Hit Die at Level 1</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" name="reroll_hp_1s" value="1"{" checked" if hr["reroll_hp_1s"] else ""}>
+                  <span>Reroll 1s on Hit Dice</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" name="wis_mental_saves" value="1"{" checked" if hr["wis_mental_saves"] else ""}>
+                  <span>Apply WIS Mod to Mental Saves (Wands, Paralysis, Spells)</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" name="strict_rules" value="1"{" checked" if hr["strict_rules"] else ""}>
+                  <span>Enforce Strict Core Race, Class &amp; Gear Restrictions</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" name="include_coin_weight" value="1"{" checked" if hr["include_coin_weight"] else ""}>
+                  <span>Include Coin Weight (10 gp/lb or 100 gp/slot)</span>
+                </label>
+                <label class="checkbox-row">
+                  <input type="checkbox" name="show_descending_ac" value="1"{" checked" if hr["show_descending_ac"] else ""}>
+                  <span>Display Classic Descending AC [DAC]</span>
+                </label>
+                <div class="field">
+                  <label for="hr_enc_mode">Encumbrance System</label>
+                  <select id="hr_enc_mode" name="encumbrance_mode">
+                    <option value="weight"{" selected" if hr["encumbrance_mode"] == "weight" else ""}>Standard Weight (lbs)</option>
+                    <option value="slots"{" selected" if hr["encumbrance_mode"] == "slots" else ""}>Slot-Based (Knave / OSE Variant)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="hr_dac_base">Descending AC Formula</label>
+                  <select id="hr_dac_base" name="dac_base">
+                    <option value="19"{" selected" if int(hr["dac_base"]) == 19 else ""}>BFRPG / Holmes (19 - AAC)</option>
+                    <option value="20"{" selected" if int(hr["dac_base"]) == 20 else ""}>Target-20 (20 - AAC)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="action-row" style="margin-top:12px;">
+                <button type="submit" class="btn btn-primary btn-sm">Apply House Rules</button>
+              </div>
+            </form>
+          </details>
 
           {plugin_bg_html}
         </section>
@@ -1087,7 +1265,7 @@ def render_generator_page(
         <section class="section-block" id="equipment">
           <div class="section-header">
             <h2>4. Equipment, Armor &amp; Languages</h2>
-            <span class="section-meta">Remaining: <strong class="mono">{s['remaining_gp']} gp</strong> · Load: <strong class="mono">{s['total_weight']} lbs</strong> ({e(s['enc_tier'])}, {s['move_ft']}' move)</span>
+            <span class="section-meta">Remaining: <strong class="mono">{s['remaining_gp']} gp</strong> · {equip_load_meta}</span>
           </div>
 
           <div class="action-row" style="margin-top:0;margin-bottom:18px;">
@@ -1181,10 +1359,12 @@ def render_sheet_page(
     notice: tuple[str, str] | None = None,
     export_query: str | None = None,
     include_retinue_sheet: bool = True,
+    print_mode: str = "standard",
 ) -> str:
     s = compute_sheet(char, game)
     sid_q = quote(sid)
     export_q = export_query or f"sid={sid_q}"
+    is_ink_saver = print_mode == "ink_saver"
 
     ab_rows = "".join(
         f'<div class="cs-ab-row">'
@@ -1195,14 +1375,24 @@ def render_sheet_page(
         for k in ABILITY_KEYS
     )
 
-    save_items = "".join(
-        f'<div class="cs-save-item">'
-        f'<div class="cs-save-num">{sv["target"]}</div>'
-        f'<div class="cs-save-lbl">{e(sv["label"])}'
-        + (f'<br><span style="color:#6B655B">base {sv["base"]}, +{sv["bonus"]}</span>' if sv["bonus"] else "")
-        + "</div></div>"
-        for sv in s["saves"]
-    )
+    save_item_parts = []
+    for sv in s["saves"]:
+        b_parts: list[str] = []
+        if sv["bonus"]:
+            b_parts.append(f"+{sv['bonus']}R")
+        if sv.get("wis_bonus"):
+            b_parts.append(f"{fmt_mod(sv['wis_bonus'])}W")
+        note_line = (
+            f'<br><span style="color:#6B655B">base {sv["base"]}, {" ".join(b_parts)}</span>'
+            if b_parts
+            else ""
+        )
+        save_item_parts.append(
+            f'<div class="cs-save-item">'
+            f'<div class="cs-save-num">{sv["target"]}</div>'
+            f'<div class="cs-save-lbl">{e(sv["label"])}{note_line}</div></div>'
+        )
+    save_items = "".join(save_item_parts)
 
     weapon_rows = "".join(
         f'<tr><td><strong>{e(w["name"])}</strong></td>'
@@ -1212,7 +1402,22 @@ def render_sheet_page(
         for w in s["weapons"]
     ) or '<tr><td colspan="4" style="color:#6B655B;">Unarmed (1d2 + STR modifier)</td></tr>'
 
-    gear_list = ", ".join(f'{g["name"]} ({g["weight"]} lb)' for g in s["gear"]) or "None carried"
+    if s["encumbrance_mode"] == "slots":
+        gear_list = ", ".join(f'{g["name"]} ({g.get("slots", 1)}s / {g["weight"]} lb)' for g in s["gear"]) or "None carried"
+        coin_txt = f" · Coins: {s['coin_slots']} slots" if s["include_coin_weight"] and s["coin_slots"] else ""
+        load_summary_html = (
+            f'<strong>Gold Remaining:</strong> <span class="mono">{s["remaining_gp"]} gp</span> · '
+            f'<strong>Slots:</strong> <span class="mono">{s["total_slots"]}/{s["slots_light"]}</span> '
+            f'({e(s["enc_tier"])}; heavy &le; {s["slots_heavy"]}){coin_txt}'
+        )
+    else:
+        gear_list = ", ".join(f'{g["name"]} ({g["weight"]} lb)' for g in s["gear"]) or "None carried"
+        coin_txt = f" · incl. {s['coin_weight']} lb coins" if s["include_coin_weight"] and s["coin_weight"] else ""
+        load_summary_html = (
+            f'<strong>Gold Remaining:</strong> <span class="mono">{s["remaining_gp"]} gp</span> · '
+            f'<strong>Load:</strong> <span class="mono">{s["total_weight"]} lbs</span> '
+            f'({e(s["enc_tier"])}; light &le; {s["light_limit"]} lb){coin_txt}'
+        )
 
     traits_li = "".join(f"<li>{e(t)}</li>" for t in s["race"].get("traits", []))
     feats_li = "".join(f"<li>{e(f)}</li>" for f in s["cls"].get("features", []))
@@ -1261,45 +1466,54 @@ def render_sheet_page(
     toolbar = ""
     if not standalone:
         include_ret_hidden = '<input type="hidden" name="include_retainers" value="1">' if char.get("include_retainers") else ""
+        parsed_q = parse_qs(export_q, keep_blank_values=False)
+        hidden_export_inputs = "".join(
+            f'<input type="hidden" name="{e(k)}" value="{e(vals[0])}">'
+            for k, vals in parsed_q.items()
+            if vals and k not in ("retinue_sheet", "include_retinue_sheet", "retinue_option", "scope", "print_mode")
+        )
+        ink_checked = " checked" if is_ink_saver else ""
+        retinue_toggle_html = ""
         if has_retinue:
-            parsed_q = parse_qs(export_q, keep_blank_values=False)
-            hidden_export_inputs = "".join(
-                f'<input type="hidden" name="{e(k)}" value="{e(vals[0])}">'
-                for k, vals in parsed_q.items()
-                if vals and k not in ("retinue_sheet", "include_retinue_sheet", "retinue_option", "scope")
-            )
             retinue_checked = " checked" if include_retinue_sheet else ""
-            export_toolbar_controls = f"""
-            <form method="get" action="/export/pdf" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-              {hidden_export_inputs}
-              <input type="hidden" name="scope" value="character">
+            retinue_toggle_html = f"""
               <input type="hidden" name="retinue_option" value="1">
               <label class="checkbox-row" style="font-size:0.84rem;white-space:nowrap;" title="Include a dedicated Retinue & Stronghold Followers companion sheet in view and exports">
                 <input type="checkbox" name="retinue_sheet" value="1"{retinue_checked}>
                 <span>Include Retinue &amp; Followers Sheet</span>
               </label>
-              <button type="submit" formaction="/sheet" class="btn btn-subtle btn-sm">Apply</button>
-              <button type="submit" formaction="/export/json" class="btn btn-subtle btn-sm">Download JSON</button>
-              <button type="submit" formaction="/export/text" class="btn btn-subtle btn-sm">Download Text</button>
-              <button type="submit" formaction="/export/csv" class="btn btn-subtle btn-sm">Download CSV</button>
-              <button type="submit" formaction="/export/html" class="btn btn-subtle btn-sm">Download Printable HTML</button>
-              <button type="submit" formaction="/export/pdf" class="btn btn-primary btn-sm">Download PDF</button>
-            </form>
             """
-        else:
-            export_toolbar_controls = f"""
-            <a href="/export/json?{export_q}" class="btn btn-subtle btn-sm">Download JSON</a>
-            <a href="/export/text?{export_q}" class="btn btn-subtle btn-sm">Download Text</a>
-            <a href="/export/csv?{export_q}&scope=character" class="btn btn-subtle btn-sm">Download CSV</a>
-            <a href="/export/html?{export_q}" class="btn btn-subtle btn-sm">Download Printable HTML</a>
-            <a href="/export/pdf?{export_q}" class="btn btn-primary btn-sm">Download PDF</a>
-            """
+        export_toolbar_controls = f"""
+        <form method="get" action="/export/pdf" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          {hidden_export_inputs}
+          <input type="hidden" name="scope" value="character">
+          {retinue_toggle_html}
+          <label class="checkbox-row" style="font-size:0.84rem;white-space:nowrap;" title="Remove shaded boxes, colors, and decorative imagery for low-ink B&W printing">
+            <input type="checkbox" name="print_mode" value="ink_saver"{ink_checked}>
+            <span>Ink-Saver Print</span>
+          </label>
+          <button type="submit" formaction="/sheet" class="btn btn-subtle btn-sm">Apply</button>
+          <button type="submit" formaction="/export/json" class="btn btn-subtle btn-sm">Download JSON</button>
+          <button type="submit" formaction="/export/text" class="btn btn-subtle btn-sm">Download Text</button>
+          <button type="submit" formaction="/export/csv" class="btn btn-subtle btn-sm">Download CSV</button>
+          <button type="submit" formaction="/export/html" class="btn btn-subtle btn-sm">Download Printable HTML</button>
+          <button type="submit" formaction="/export/pdf" class="btn btn-primary btn-sm">Download PDF</button>
+        </form>
+        """
+        level_up_sheet_btn = (
+            f'<form method="post" action="/action/level_up" style="display:inline;">'
+            f'<input type="hidden" name="sid" value="{e(sid)}"><input type="hidden" name="from" value="sheet">'
+            f'<button type="submit" class="btn btn-accent btn-sm">+1 Level</button></form>'
+            if s["level"] < s["max_level"]
+            else ""
+        )
         toolbar = f"""
         <div class="sheet-toolbar">
           <div style="font-size:0.9rem;color:var(--ink-2);">
             <strong>Print tip:</strong> Press <span class="mono">Ctrl+P</span> (or <span class="mono">Cmd+P</span>) to print or save as PDF.
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            {level_up_sheet_btn}
             <form method="post" action="/action/random_name" style="display:inline;">
               <input type="hidden" name="sid" value="{e(sid)}">
               <input type="hidden" name="from" value="sheet">
@@ -1319,13 +1533,20 @@ def render_sheet_page(
         </div>
         """
 
-    crest_src = "" if standalone else f'<img src="{CREST_IMG}" class="cs-crest" alt="Basic Fantasy emblem" referrerpolicy="no-referrer">'
-    header_grid_style = ' style="grid-template-columns:minmax(0,1fr) 170px;"' if standalone else ""
+    render_crest = (not standalone) and (not is_ink_saver)
+    crest_src = f'<img src="{CREST_IMG}" class="cs-crest ink-hide" alt="Basic Fantasy emblem" referrerpolicy="no-referrer">' if render_crest else ""
+    header_cls = "cs-header has-crest" if render_crest else "cs-header"
+    header_grid_style = "" if render_crest else ' style="grid-template-columns:minmax(0,1fr) 170px;"'
+
+    ac_vital_val = f"{s['ac']} [{s['ac_desc']}]" if s["show_descending_ac"] else str(s["ac"])
+    ac_vital_style = ' style="font-size:1.25rem;"' if s["show_descending_ac"] else ""
+    lg_suffix = f" ({s['ac_vs_large']} lg)" if s["ac_vs_large"] != s["ac"] else ""
+    ac_vital_lbl = f"AC [DAC]{lg_suffix}" if s["show_descending_ac"] else f"AC{lg_suffix}"
 
     sheet_html = f"""
     {toolbar}
     <article class="char-sheet">
-      <div class="cs-header"{header_grid_style}>
+      <div class="{header_cls}"{header_grid_style}>
         {crest_src}
         <div>
           <div class="cs-name">{e(char.get('name') or 'Unnamed Adventurer')}</div>
@@ -1362,14 +1583,14 @@ def render_sheet_page(
         <div>
           <div class="cs-vitals">
             <div class="cs-vital-box"><div class="cs-vital-val">{s['hp']}</div><div class="cs-vital-lbl">HIT POINTS</div></div>
-            <div class="cs-vital-box"><div class="cs-vital-val">{s['ac']}</div><div class="cs-vital-lbl">AC{f' ({s["ac_vs_large"]} lg)' if s['ac_vs_large'] != s['ac'] else ''}</div></div>
+            <div class="cs-vital-box"><div class="cs-vital-val"{ac_vital_style}>{ac_vital_val}</div><div class="cs-vital-lbl">{ac_vital_lbl}</div></div>
             <div class="cs-vital-box"><div class="cs-vital-val">{fmt_mod(s['melee_ab'])}</div><div class="cs-vital-lbl">MELEE AB</div></div>
             <div class="cs-vital-box"><div class="cs-vital-val">{fmt_mod(s['ranged_ab'])}</div><div class="cs-vital-lbl">RANGED AB</div></div>
             <div class="cs-vital-box"><div class="cs-vital-val">{s['move_ft']}'</div><div class="cs-vital-lbl">MOVE / RND</div></div>
           </div>
 
           <div class="cs-block">
-            <div class="cs-block-title">SAVING THROWS (roll 1d20 &ge; target; racial bonuses already applied)</div>
+            <div class="cs-block-title">SAVING THROWS (roll 1d20 &ge; target; modifiers applied)</div>
             <div class="cs-saves-grid">{save_items}</div>
           </div>
 
@@ -1387,7 +1608,7 @@ def render_sheet_page(
           <div class="cs-block">
             <div class="cs-block-title">EQUIPMENT &amp; TREASURE</div>
             <div style="font-size:0.84rem;margin-bottom:6px;">
-              <strong>Gold Remaining:</strong> <span class="mono">{s['remaining_gp']} gp</span> · <strong>Load:</strong> <span class="mono">{s['total_weight']} lbs</span> ({e(s['enc_tier'])}; light &le; {s['light_limit']} lb)
+              {load_summary_html}
             </div>
             <div style="font-size:0.84rem;color:#3A3630;">{e(gear_list)}</div>
           </div>
@@ -1420,6 +1641,7 @@ def render_sheet_page(
     {f'<div class="retinue-sheet-page">{_render_retinue_sheet_article(char, game, s)}</div>' if (has_retinue and include_retinue_sheet) else ''}
     """
 
+    body_cls = "ink-saver" if is_ink_saver else ""
     if standalone:
         return f"""<!doctype html>
 <html lang="en">
@@ -1428,12 +1650,12 @@ def render_sheet_page(
   <title>{e(char.get('name') or 'Character')} — Basic Fantasy Character Sheet</title>
   <style>{CSS}</style>
 </head>
-<body style="background:#FFFFFF;padding:16px;">
+<body{f' class="{body_cls}"' if body_cls else ''} style="background:#FFFFFF;padding:16px;">
   {sheet_html}
 </body>
 </html>
 """
-    return layout("Character Sheet", "sheet", sid, sheet_html, notice)
+    return layout("Character Sheet", "sheet", sid, sheet_html, notice, body_class=body_cls)
 
 
 def render_roster_page(
@@ -1517,6 +1739,10 @@ def render_roster_page(
             <a href="/roster?sid={sid_q}&select=all" class="btn btn-subtle btn-sm">Select All</a>
             <a href="/roster?sid={sid_q}" class="btn btn-subtle btn-sm">Clear</a>
             {roster_retinue_opt}
+            <label class="checkbox-row" style="font-size:0.84rem;white-space:nowrap;">
+              <input type="checkbox" name="print_mode" value="ink_saver">
+              <span>Ink-Saver Print</span>
+            </label>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <button type="submit" formmethod="post" formaction="/action/save_roster" class="btn btn-accent btn-sm">Save Roster</button>
@@ -1947,9 +2173,14 @@ def render_extensions_page(
     return layout("Data & Plugins", "extensions", sid, body, notice)
 
 
-def _render_sheet_article(char: dict[str, Any], game: GameData, standalone: bool = True) -> str:
+def _render_sheet_article(
+    char: dict[str, Any],
+    game: GameData,
+    standalone: bool = True,
+    print_mode: str = "standard",
+) -> str:
     """Reusable inner character-sheet article HTML used for single exports and party print packets."""
-    full = render_sheet_page(char, game, "", standalone=True, include_retinue_sheet=False)
+    full = render_sheet_page(char, game, "", standalone=True, include_retinue_sheet=False, print_mode=print_mode)
     start = full.find('<article class="char-sheet">')
     end = full.rfind("</article>")
     if start != -1 and end != -1:
@@ -2055,6 +2286,8 @@ def render_party_page(
         else ""
     )
 
+    party_hr = party.get("house_rules") or {}
+
     body = f"""
     <section class="masthead" style="grid-template-columns:minmax(0,1.45fr) minmax(0,0.85fr);">
       <div>
@@ -2063,7 +2296,9 @@ def render_party_page(
         <p class="masthead-lead">Roll a balanced adventuring company ready for dungeon delves—targeting 40–60% fighters and frontliners, 20–30% spellcasters, and the remainder thieves and specialists across core and enabled supplement classes.</p>
         <div class="masthead-actions">
           <a href="/export/party/pdf?sid={sid_q}" class="btn btn-primary">Download PDF Packet</a>
-          <a href="/export/party/html?sid={sid_q}" class="btn btn-subtle">Download Printable HTML</a>
+          <a href="/export/party/pdf?sid={sid_q}&print_mode=ink_saver" class="btn btn-subtle">PDF (Ink-Saver)</a>
+          <a href="/export/party/html?sid={sid_q}" class="btn btn-subtle">Printable HTML</a>
+          <a href="/export/party/html?sid={sid_q}&print_mode=ink_saver" class="btn btn-subtle">HTML (Ink-Saver)</a>
           <a href="/export/party/json?sid={sid_q}" class="btn btn-subtle">Export JSON</a>
           <a href="/export/party/text?sid={sid_q}" class="btn btn-subtle">Export Text</a>
           <a href="/export/party/csv?sid={sid_q}" class="btn btn-subtle">Export CSV</a>
@@ -2096,6 +2331,40 @@ def render_party_page(
         <div class="field">
           <label for="party_roll_method">Rolling Method</label>
           <select id="party_roll_method" name="roll_method">{method_opts}</select>
+        </div>
+        <div class="field-full">
+          <details class="house-rules-details">
+            <summary>Party Campaign House Rules (HP L1, Reroll 1s, WIS Saves, Coin Weight, DAC, Slots)</summary>
+            <div class="house-rules-grid">
+              <label class="checkbox-row">
+                <input type="checkbox" name="max_hp_first" value="1"{" checked" if party_hr.get("max_hp_first") else ""}>
+                <span>Max Hit Die at Level 1</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" name="reroll_hp_1s" value="1"{" checked" if party_hr.get("reroll_hp_1s") else ""}>
+                <span>Reroll 1s on Hit Dice</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" name="wis_mental_saves" value="1"{" checked" if party_hr.get("wis_mental_saves") else ""}>
+                <span>WIS Modifier on Mental Saves</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" name="include_coin_weight" value="1"{" checked" if party_hr.get("include_coin_weight") else ""}>
+                <span>Include Coin Weight</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" name="show_descending_ac" value="1"{" checked" if party_hr.get("show_descending_ac") else ""}>
+                <span>Show Descending AC [DAC]</span>
+              </label>
+              <div class="field">
+                <label for="party_enc_mode">Encumbrance</label>
+                <select id="party_enc_mode" name="encumbrance_mode">
+                  <option value="weight"{" selected" if party_hr.get("encumbrance_mode", "weight") == "weight" else ""}>Weight (lbs)</option>
+                  <option value="slots"{" selected" if party_hr.get("encumbrance_mode") == "slots" else ""}>Item Slots</option>
+                </select>
+              </div>
+            </div>
+          </details>
         </div>
         <div class="field-full action-row" style="margin-top:4px;">
           <button type="submit" class="btn btn-primary">Generate New Party</button>
@@ -2136,6 +2405,10 @@ def render_party_page(
           <a href="/party?sid={sid_q}&select=all#manifest" class="btn btn-subtle btn-sm">Select All</a>
           <a href="/party?sid={sid_q}&select=none#manifest" class="btn btn-subtle btn-sm">Clear</a>
           {party_retinue_opt}
+          <label class="checkbox-row" style="font-size:0.84rem;white-space:nowrap;">
+            <input type="checkbox" name="print_mode" value="ink_saver">
+            <span>Ink-Saver Print</span>
+          </label>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
           <button type="submit" class="btn btn-primary btn-sm">Export Selected PDF</button>
@@ -2374,16 +2647,19 @@ def render_party_print_html(
     party: dict[str, Any],
     game: GameData,
     include_retinue_sheet: bool = True,
+    print_mode: str = "standard",
 ) -> str:
     """Standalone multi-page printable HTML packet (overview sheet + character sheets + optional retinue sheets)."""
     counts = party.get("counts", {})
     pcts = party.get("percentages", {})
     title = party.get("name", "Basic Fantasy RPG Party Packet")
+    is_ink_saver = print_mode == "ink_saver"
+    body_cls = ' class="ink-saver"' if is_ink_saver else ""
     overview_html = f'<div class="party-sheet-page">{_render_party_overview_sheet(party, game)}</div>'
     pages = [overview_html]
     retinue_sheets_count = 0
     for member in party.get("members", []):
-        article = _render_sheet_article(member, game, standalone=True)
+        article = _render_sheet_article(member, game, standalone=True, print_mode=print_mode)
         pages.append(f'<div class="party-sheet-page">{article}</div>')
         if include_retinue_sheet:
             ms = compute_sheet(member, game)
@@ -2406,7 +2682,7 @@ def render_party_print_html(
   <title>{e(title)}</title>
   <style>{CSS}</style>
 </head>
-<body style="background:#FFFFFF;padding:16px;">
+<body{body_cls} style="background:#FFFFFF;padding:16px;">
   <div class="sheet-toolbar">
     <div>
       <strong>{e(title)}</strong><br>
@@ -2417,7 +2693,7 @@ def render_party_print_html(
         {counts.get('specialist', 0)} Thieves &amp; Specialists ({pcts.get('specialist', 0)}%)
       </span>
     </div>
-    <span class="mono" style="font-size:0.82rem;color:var(--ink-muted);">Press Ctrl+P / Cmd+P to print 1 sheet per page</span>
+    <span class="mono" style="font-size:0.82rem;color:var(--ink-muted);">{'Ink-Saver B&W Mode · ' if is_ink_saver else ''}Press Ctrl+P / Cmd+P to print 1 sheet per page</span>
   </div>
   {''.join(pages)}
 </body>
@@ -2593,6 +2869,7 @@ def render_encounters_page(
         <p class="masthead-lead">Roll wandering mercenary bands, merchant caravans, pilgrims, refugees, vagabonds, soldiers, raiders, explorers, or orc, goblin, and humanoid warbands—complete with B/X reaction rolls, morale, stat blocks, motives, and a printable Referee overview.</p>
         <div class="masthead-actions">
           <a href="/export/encounter/html?sid={sid_q}" class="btn btn-primary">Printable Overview</a>
+          <a href="/export/encounter/html?sid={sid_q}&print_mode=ink_saver" class="btn btn-subtle">Ink-Saver Print</a>
           <a href="/export/encounter/json?sid={sid_q}" class="btn btn-subtle">Export JSON</a>
           <a href="/export/encounter/text?sid={sid_q}" class="btn btn-subtle">Export Text</a>
           <a href="/extensions{sid_q}" class="btn btn-subtle">Manage Encounter Plugins</a>
@@ -2726,11 +3003,13 @@ def render_encounters_page(
     return layout("Humanoid Encounters", "encounters", sid, body, notice)
 
 
-def render_encounter_print_html(encounter: dict[str, Any]) -> str:
+def render_encounter_print_html(encounter: dict[str, Any], print_mode: str = "standard") -> str:
     """Standalone archival US Letter printable encounter overview sheet."""
     title = encounter.get("title", encounter.get("type_name", "Encounter Overview"))
     rx = encounter.get("reaction") or {}
     sp = encounter.get("surprise") or {}
+    is_ink_saver = print_mode == "ink_saver"
+    body_cls = ' class="ink-saver"' if is_ink_saver else ""
 
     unit_rows = []
     for u in encounter.get("units", []):
@@ -2813,7 +3092,7 @@ def render_encounter_print_html(encounter: dict[str, Any]) -> str:
   <title>{e(title)} — Basic Fantasy Encounter Overview</title>
   <style>{CSS}</style>
 </head>
-<body style="background:#FFFFFF;padding:16px;">
+<body{body_cls} style="background:#FFFFFF;padding:16px;">
   <div class="sheet-toolbar">
     <div>
       <strong>{e(title)}</strong><br>
@@ -2821,7 +3100,7 @@ def render_encounter_print_html(encounter: dict[str, Any]) -> str:
         {e(encounter.get('type_name', ''))} · {encounter.get('total_individuals', 0)} Individuals · {e(encounter.get('terrain_label', ''))} · Reaction {rx.get('total', '—')} ({e(rx.get('label', 'Neutral'))})
       </span>
     </div>
-    <span class="mono" style="font-size:0.82rem;color:var(--ink-muted);">Press Ctrl+P / Cmd+P to print</span>
+    <span class="mono" style="font-size:0.82rem;color:var(--ink-muted);">{'Ink-Saver B&W Mode · ' if is_ink_saver else ''}Press Ctrl+P / Cmd+P to print</span>
   </div>
   <article class="char-sheet party-overview-sheet encounter-overview-sheet">
     <div class="po-header">
