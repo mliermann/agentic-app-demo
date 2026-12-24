@@ -1,26 +1,48 @@
-# Agentic coding demo
+# Basic Fantasy Folio — Agentic Coding Demo
 
 ## Description
 
-Uses agentic coding to create a scalable, Kubernetes-ready web application that implements domain logic - in this case, character-creation rules for TTRPG rulesets such as Basic Fantasy RPG and B/X Dungeons & Dragons.
+Basic Fantasy Folio is a scalable, Kubernetes-ready web application and JSON REST API implementing complex tabletop roleplaying game (TTRPG) business rules and logic—specifically character generation, multi-class supplements, B/X race-as-class rules, level-scaled magic items, human and humanoid encounters, slot encumbrance, retainers, and stronghold followers for **Basic Fantasy RPG** and **B/X Dungeons & Dragons**.
 
-Documents the prompts used and decisions taken to produce this app, and documents the optimised prompt to recreate this app - see `PROMPTS.md`.
+The application is built entirely with Python 3.11+ standard library modules (`dependencies = []`), runs a server-rendered zero-JavaScript web UI via HTTP GET and `POST-Redirect-GET` `303` forms with `?sid=` query sessions, features a pure-Python vector PDF 1.4 canvas engine, and supports multi-replica Kubernetes deployments.
 
-See `APP-README.md` for documentation of app functionality.
+---
 
-This app was generated using Google Gemini Helium and Hydrogen models; however, the prompt uses no specialised skills or features, and as such should be usable with any coding agent.
+## Documentation
 
-## CI and published artifacts
+All project documentation is located in the [`docs/`](docs/) subdirectory:
 
-The GitHub Actions workflow runs the test suite and validates the Helm chart on
-pull requests to `main`. Pushes to `main` publish the Docker image to
-`ghcr.io/mliermann/bfrpg-folio` and the chart to
-`oci://ghcr.io/mliermann/charts/bfrpg-folio`.
+- **[Application Guide (`docs/APP-README.md`)](docs/APP-README.md)** — Comprehensive documentation of features, web interface views, JSON REST API endpoints, multi-backend storage (`json` vs. `sqlite`), Prometheus metrics, and test suite execution.
+- **[Prompts & Design Decisions (`docs/PROMPTS.md`)](docs/PROMPTS.md)** — Chronological record of prompts used to build this project (#1–#21), core architectural decisions, a decisions retrospective on rules/extensibility challenges, and the optimal agentic prompt blueprint.
+- **[Product Roadmap (`docs/ROADMAP.md`)](docs/ROADMAP.md)** — Research findings across Basic Fantasy downloads and OSR variants, architectural audit, and implementation roadmap (Milestones v1.3 through v2.0).
+- **[Developer Diary (`docs/DEV_DIARY.md`)](docs/DEV_DIARY.md)** — Architectural trade-offs, mathematical invariants, zero-JS HTML/form patterns, and design decisions behind Milestone 1.3 (house rules, guided advancement, slot encumbrance, offline typography, and ink-saver print theme).
+- **[Plugin Architecture (`docs/PLUGIN_ARCHITECTURE.md`)](docs/PLUGIN_ARCHITECTURE.md)** — Authoring guide, schema definitions, and runtime loading mechanics for declarative JSON plugin bundles and Python hooks.
+- **[Postmortem & Case Study (`docs/POSTMORTEM.md`)](docs/POSTMORTEM.md)** — Retrospective analysis of the agentic development process implementing text-documented rules and logic, detailing what went well and what did not, establishing best practices for agentic application engineering.
 
-Pushing a version tag such as `v1.2.0` publishes versioned image and chart
-packages and creates a GitHub release with the packaged chart attached. Install
-a released chart with:
+---
+
+## Quick Start & Local Development
+
+Run the server locally on port `3000`:
 
 ```sh
-helm install bfrpg oci://ghcr.io/mliermann/charts/bfrpg-folio --version 1.2.0
+python3 server.py --host 0.0.0.0 --port 3000
+```
+
+Run the complete zero-dependency test suite:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## CI and Published Artifacts
+
+The GitHub Actions workflow (`.github/workflows/build-and-publish.yml`) runs the test suite and validates the Helm chart on pull requests to `main`. Pushes to `main` publish the Docker image to `ghcr.io/mliermann/bfrpg-folio` and the chart to `oci://ghcr.io/mliermann/charts/bfrpg-folio`.
+
+Pushing a version tag such as `v1.3.0` publishes versioned image and chart packages and creates a GitHub release with the packaged chart attached. Install a released chart with:
+
+```sh
+helm install bfrpg oci://ghcr.io/mliermann/charts/bfrpg-folio --version 1.3.0
 ```
