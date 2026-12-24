@@ -150,7 +150,7 @@ This document records the chronological prompts used to build **Basic Fantasy Fo
 - Designed an archival print-friendly aesthetic with dedicated `@media print` CSS formatted for US Letter so individual character sheets, multi-page party packets (with cover summary), and encounter overviews print cleanly straight from the browser with zero JavaScript.
 
 ### 11. Zero-Dependency Automated Test Suite (`tests/`)
-- Built an expanding standard-library `unittest` suite (`python3 -m unittest discover -s tests -v`, growing across milestones to 68 tests) to preserve the zero-pip-package constraint.
+- Built an expanding standard-library `unittest` suite (`python3 -m unittest discover -s tests -v`, growing across milestones to 77 tests) to preserve the zero-pip-package constraint.
 - Covered core rules, B/X race-as-class math & retainer/follower rules (`test_rules.py`), `JsonPluginFactory` validation & `adnd_hit_dice` overrides + split ConfigMap/PVC overlays (`test_plugins_and_data.py`), level-scaled magic items & party balancing (`test_magic_items_and_party.py`), encounter generation (`test_encounters.py`), JSON/Text/CSV/PDF exporters, optional retinue companion sheets, JSON & SQLite storage, concurrency & zero-`<script>` HTML views (`test_exporters_and_storage.py`), Prometheus metrics & structured logging (`test_metrics_and_logging.py`), end-to-end pooled HTTP/REST API bursts, Select All controls, and retinue web/API workflows (`test_server_api.py`), and `uv`/Docker/Helm chart validation & live `data/` parity (`test_packaging_and_helm.py`).
 - Isolated all write-path tests (`Storage`, custom CRUD, plugin config toggles, and server tests) inside `tempfile.TemporaryDirectory` so running tests never mutates live `data/` files or active sessions.
 
@@ -199,6 +199,70 @@ This document records the chronological prompts used to build **Basic Fantasy Fo
 - **Optional, Class-Aware Hook Interface (`bfrpg/plugins.py`, `bfrpg/rules.py`):** Extended `PluginRegistry.register_background_roller` with `optional`, `opt_in_label`, `clear_label`, and `eligible_fn` options plus signature-inspecting helpers (`invoke_background_roller`, `invoke_note_hook`, `is_roller_eligible`) so `.py` hook plugins can inspect `(character, game)` while remaining 100% backward compatible with 1-arg/2-arg callbacks.
 - **Built-In `.py` Hook Reference (`plugins/class_familiars.py`):** Added an enabled-by-default Python hook plugin providing tradition-matched familiars (`arcane` for Magic-User, Elf B/X, Fighter/Magic-User, Magic-User/Thief, and custom arcane casters; `necromantic` for Necromancer; `sylvan` for Druid) with caster-level-scaled familiar HP and telepathic link range (`120' + 60'/level`), cleanly excluding Clerics and martial/specialist classes.
 - **UI & API Integration:** Rendered generic opt-in checkboxes (`Familiar (Casters)`), targeted `Summon Familiar` / `Dismiss Familiar` buttons in Section 3 only for eligible classes, and added `?include_familiar=true` / `include_optional_plugins` support on `/api/character` alongside documentation updates and unit/integration tests (77 tests total).
+
+---
+
+## Decisions Retrospective: Reversals, Challenges & Prompt Gaps
+
+Looking back across Prompts #1–#21, several architectural and rules decisions had to be fundamentally reworked, challenged, or repaired after subsequent prompts introduced new capabilities or operational realities. Almost every costly refactor traced back to one of three prompt defects: **ambiguity in extension boundaries**, **missing authoritative domain/rules context**, or **missing long-term architectural and deployment context**.
+
+### 1. Per-Supplement Python Plugins -> Declarative JSON Bundles (`Prompts #1, #3 -> #6`)
+- **Initial decision:** Prompt #1 asked broadly for *"expanding data files, adding a plugin system, or updating JSON config files,"* and Prompt #3 asked to *"add plugins for some of the additional classes."* Without a prescribed boundary between data and code, the supplement classes initially took shape as dedicated Python modules per supplement.
+- **Why it was challenged & reversed:** Each new class supplement repeated near-identical table structures inside Python code, coupling static tabletop rules to executable modules and making non-programmer authoring impossible. Prompt #6 reversed this by requiring all classes and races to be pure JSON bundles loaded by a single generic `JsonPluginFactory`.
+- **Prompt gap:** *Ambiguity & missing long-term extensibility context.* Saying "add plugins" without stating that content schemas (classes, races, encounters, hit dice) must be declarative data while Python modules are reserved strictly for behavioral logic invites code duplication on the first pass.
+
+### 2. Static Tables Baked Into `.py` Hook Plugins -> `RandomTableHandler` + Class-Aware Hook Contract (`Prompts #6 -> #20 -> #21`)
+- **Initial decision:** After Prompt #6 separated JSON bundles from `.py` hooks, the *Origins & Curiosities* plugin (`plugins/backgrounds_quirks.py`) remained a Python file with hardcoded lists (`ORIGINS`, `KEEPSAKES`, `QUIRKS`) registered via a minimal one-argument `fn(rng)` background roller hook.
+- **Why it turned out wrong:** Two distinct flaws surfaced in sequence:
+  1. **Conflating random data with code:** Baking static roll tables into `.py` defeated extensibility—users could not add new weighted/ranged random tables or inspect them via the UI/API. Prompt #20 forced a clean split: creating `RandomTableHandler` (`bfrpg/random_tables.py`), migrating `backgrounds_quirks` to a schema-validated JSON bundle (`plugins/backgrounds_quirks/`), and exposing `/api/random_tables` plus **Data & Plugins** table rolling/CRUD.
+  2. **Under-designed Python hook interface:** Once `backgrounds_quirks.py` moved to JSON, zero `.py` hook plugins remained, and adding a real stateful hook (`plugins/class_familiars.py` in Prompt #21) revealed that the original `register_background_roller(fn(rng))` signature could not check a character's class or level, support optional opt-in checkboxes, or provide targeted summon/dismiss actions. `bfrpg/plugins.py` had to be upgraded with signature inspection `(rng, character, game)`, `optional`, `opt_in_label`, `clear_label`, and `eligible_fn`.
+- **Prompt gap:** *Category ambiguity & short-term hook design.* Early prompts did not distinguish **declarative random tables** from **character-aware procedural hooks**, nor anticipate that hooks would later inspect character state and expose opt-in UI controls.
+
+### 3. Level-1 Assumptions & Unstated Cross-Edition Rule Interactions (`Prompts #1–#3 -> #4, #9`)
+- **Initial decision:** Prompt #1 centered on ability rolling, race/class selection, and single character export without specifying full Level 1–20 progressions, level caps, or variant ruleset precedence.
+- **Why it caused silent bugs later:** When Prompt #4 added Levels 1–20 and Prompt #9 added B/X race-as-class and AD&D Hit Dice overrides, two hidden assumptions broke:
+  - **Double-subtracted racial saves:** Core BFRPG applies racial save modifiers dynamically on top of class save tables, whereas B/X Dwarf and Halfling save tables already bake those bonuses in. Without explicit override metadata, B/X characters received double bonuses, and levels above `max_level` risked falling back to Level 1 until `ignore_racial_save_bonuses: true` and `max_level` clamping were added.
+  - **Silently clamped Hit Dice:** `effective_hit_die()` enforced each race's `max_hit_die` (e.g., Human `d8`), which silently downgraded AD&D `d10` Fighters/Rangers and `d12` Barbarians back to `d8` until `ignore_race_hd_cap: true` was introduced and applied post-merge.
+- **Prompt gap:** *Missing long-term domain & invariant context.* Tabletop rulesets interact non-orthogonally (race caps vs. class overrides; baked-in B/X bonuses vs. additive BFRPG bonuses). Without declaring full 1–20 scaling and override precedence upfront, initial code hardcodes single-ruleset assumptions.
+
+### 4. Over-Compressed Blueprint Prompt Lacking Authoritative Sources (`Prompt #14 -> #15`)
+- **Initial decision:** When consolidating the project history into an Optimal Single-Shot Prompt in Prompt #14, the blueprint focused on architecture and endpoints while omitting the exact SRD URL (`https://bfsrd.opengamingnetwork.com/`), supplement archive (`https://basicfantasy.org/downloads.html`), and B/X web-research instructions from Prompts #1, #3, #7, and #8.
+- **Why it was challenged:** Prompt #15 correctly flagged that without explicit canonical references, another agent executing the blueprint prompt from scratch could invent plausible-looking but non-canonical XP thresholds, Thief skills, magic items, or encounter compositions.
+- **Prompt gap:** *Loss of domain grounding during prompt abstraction.* An agentic blueprint must treat authoritative source URLs and research verification steps as first-class constraints, not disposable background chatter.
+
+### 5. "No JS / Native Python" Under-Specified Against Rich UX & Direct PDF Export (`Prompts #1, #5 -> #16, #18`)
+- **Initial decision:** Prompt #1 phrased the UI constraint conditionally (*"a web UI that, if possible, runs in native Python and does not require Node, JS, or similar"*) alongside basic printing. Standard multi-select UX (`Select All`), direct PDF download, and conditional export toggles were not mentioned until Prompts #16 and #18.
+- **Why it required non-obvious rework:** Maintaining a strict zero-`<script>`, zero-pip-dependency architecture meant every late UX convenience required server-side engineering rather than a few lines of DOM JavaScript or `weasyprint`:
+  - `Select All` / `Clear` had to be implemented as stateless query-driven server roundtrips (`?select=all|none`).
+  - Direct PDF export required authoring a pure-Python stdlib PDF 1.4 Flate/Type1 vector renderer (`bfrpg/pdf.py`) rather than relying on browser `window.print()` or third-party PDF wheels.
+  - Conditional companion sheets required dual-parameter HTML `<form>` semantics (`retinue_option=1` + `retinue_sheet=1`) and explicit `include_retinue_sheet=False` guards inside `_render_sheet_article()` so party packets would not leak duplicate companion sheets.
+- **Prompt gap:** *Hard constraints stated without the full interaction & export matrix.* When prohibiting client-side JS and external packages, the prompt must enumerate batch selection, binary PDF output, and conditional print options upfront so the HTTP/form contract and rendering pipeline are designed for them from day one.
+
+### 6. Single-Node Local `data/` Files vs. Multi-Replica Kubernetes Topology (`Prompts #1 -> #13`)
+- **Initial decision:** Early persistence stored sessions, saved characters, `plugins_config.json`, and custom JSON inside a single local writable `data/` directory under an ordinary `HTTPServer`.
+- **Why it broke under container & Helm requirements:** Prompt #13's shift to high concurrency, `uv` Docker packaging, and a 3-replica Helm chart with per-pod ConfigMaps and shared PVCs exposed three structural flaws at once:
+  1. **Concurrency model:** Unbounded or single-threaded request handling had to be replaced with `PooledThreadingHTTPServer` (`ThreadPoolExecutor`, bounded backlog/timeouts) and `RLock` synchronization around `GameData` reloads.
+  2. **Database locking over RWX storage:** SQLite WAL mode is fast in single-container Docker (`Dockerfile`), but SQLite `-shm` shared-memory files can corrupt or deadlock across pods sharing a `ReadWriteMany` Kubernetes PVC—requiring dual selectable backends (`sqlite` vs. `json` with `os.replace` + `fcntl.flock`).
+  3. **Read-only ConfigMaps vs. runtime mutations:** Mounting `data/` from Kubernetes ConfigMaps is read-only, which broke in-place edits to `plugins_config.json` and custom JSON additions—forcing the `BFRPG_DATA_DIR` (read-only) vs. `BFRPG_STORAGE_DIR` (PVC-backed seeding + `custom_data/`) split.
+- **Prompt gap:** *Missing operational & deployment target context.* Designing file layout without knowing whether the app targets a single local folder or multi-pod containers guarantees storage and config-mount rework later.
+
+### 7. Incremental Sub-Features Without Export-Matrix or Repo-Doc Boundaries (`Prompts #17 -> #18`, `Prompts #10/#14 -> #19`)
+- **Initial decision:** Prompt #17 requested generating retainers and stronghold followers *"during character generation"* without mentioning exports; Prompt #18 then required an optional Retinue & Followers companion sheet across **every** character export option. Similarly, early repo docs mixed end-user instructions, prompt history, and deployment docs until CI/GHCR/Helm publishing triggered the split between `README.md` (repo/CI/chart distribution) and `APP-README.md` (application/API/operations).
+- **Why it caused retroactive touches across modules:** Adding a companion sub-resource only to generation/UI meant `bfrpg/exporters.py`, `bfrpg/pdf.py`, `bfrpg/templates.py`, `bfrpg/styles.py`, and `server.py` all had to be revisited across 5 formats (PDF, HTML, JSON, Text, CSV) plus Party and Saved Roster packets.
+- **Prompt gap:** *Vertical feature slicing without a horizontal lifecycle checklist.* Any new character sub-entity (magic items, random tables, familiars, retainers) affects generation, persistence, REST API serialization, and **all** export formats simultaneously.
+
+---
+
+### Blueprint Synthesis: Prompt Design Rules for This Class of Application
+
+| Prompt Defect | Consequence Observed in This Project | Blueprint Principle for the Optimal Prompt |
+|---|---|---|
+| **Ambiguous extension mechanism** ("add plugins") | Per-supplement `.py` boilerplate; static random tables baked into Python | Explicitly partition **declarative JSON bundles** (`JsonPluginFactory`), **generic random tables** (`RandomTableHandler`), and **stateful `.py` hooks** with full character-context signatures |
+| **Omitted canonical sources** (abstract domain wording) | Risk of invented XP, save, magic-item, or encounter tables | Pin exact authoritative URLs (SRD, supplement downloads) and require verification searches for supplemental tables |
+| **Single-level / single-ruleset framing** | Double-applied racial save bonuses; clamped AD&D Hit Dice overrides | Specify Level 1–20 scaling, post-9th-level flat HP, and explicit rule-precedence flags upfront |
+| **Partial constraint & UX specification** ("native Python" + late PDF/Select All) | Late retrofits for `?select=all`, pure-stdlib `pdf.py`, and zero-JS export checkboxes | Pair strict runtime constraints (stdlib-only, zero `<script>`, no cookies) with the complete export and batch-UI matrix on day one |
+| **Missing deployment topology** (local files assumed) | Read-only ConfigMap vs. writable storage collision; SQLite RWX lock hazard | Declare `BFRPG_DATA_DIR` vs. `BFRPG_STORAGE_DIR`, dual `sqlite`/`json` backends, and bounded thread pools at project inception |
+| **Generation-only feature prompts** (no export/doc matrix) | Retrofitting 5 exporters + party packets for retainers; splitting `README.md`/`APP-README.md` | Require every character sub-feature to define schema, REST params, UI toggle, and all 5 export representations together |
 
 ---
 
