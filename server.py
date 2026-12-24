@@ -2113,12 +2113,69 @@ class FolioHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/action/update_languages":
-            int_mod = ability_mod(char["ability_scores"]["INT"], GAME)
+            race = GAME.races.get(char.get("race_id", "human")) or next(iter(GAME.races.values()))
+            int_score = int(char["ability_scores"]["INT"])
+            int_mod = ability_mod(int_score, GAME)
             slots = max(0, int_mod)
-            selected = form.get("bonus_languages", [])[:slots]
-            char["bonus_languages"] = selected
+
+            if self._first(form, "clear_inactive") == "1":
+                char["bonus_languages"] = list(compute_sheet(char, GAME).get("bonus_languages_active") or [])
+                STORAGE.save_session(sid, char)
+                self._redir_with_notice("/", sid, "Cleared inactive saved bonus language(s).", "ok", "#bonus-languages")
+                return
+
+            if slots == 0:
+                self._redir_with_notice(
+                    "/",
+                    sid,
+                    f"No bonus language slots available at INT {int_score} (requires INT 13+).",
+                    "warn",
+                    "#bonus-languages",
+                )
+                return
+
+            base_keys = {str(l).strip().casefold() for l in race.get("base_languages", ["Common"]) if str(l).strip()}
+            allowed_map = {
+                str(l).strip().casefold(): str(l).strip()
+                for l in GAME.rules.get("bonus_languages", [])
+                if str(l).strip()
+            }
+            valid_selected: list[str] = []
+            seen_keys: set[str] = set()
+            ignored: list[str] = []
+            for raw_lang in form.get("bonus_languages", []):
+                clean = str(raw_lang).strip()
+                key = clean.casefold()
+                if not clean or key in seen_keys:
+                    continue
+                if key in base_keys or key not in allowed_map:
+                    ignored.append(clean)
+                    continue
+                valid_selected.append(allowed_map[key])
+                seen_keys.add(key)
+
+            if len(valid_selected) > slots:
+                picked = ", ".join(valid_selected)
+                self._redir_with_notice(
+                    "/",
+                    sid,
+                    f"Selected {len(valid_selected)} bonus language(s) ({picked}), but INT {int_score} allows only {slots}. Uncheck extra language(s) before saving.",
+                    "warn",
+                    "#bonus-languages",
+                )
+                return
+
+            char["bonus_languages"] = valid_selected
             STORAGE.save_session(sid, char)
-            self._redir_with_notice("/", sid, f"Saved {len(selected)} bonus language(s) (INT allows {slots}).", "ok", "#equipment")
+            if valid_selected:
+                msg = f"Saved {len(valid_selected)}/{slots} bonus language(s): {', '.join(valid_selected)}."
+            else:
+                msg = f"Cleared bonus languages (0/{slots} INT slots used)."
+            kind = "ok"
+            if ignored:
+                msg += f" Ignored innate/unavailable: {', '.join(ignored)}."
+                kind = "warn"
+            self._redir_with_notice("/", sid, msg, kind, "#bonus-languages")
             return
 
         if path == "/action/roll_retainers":

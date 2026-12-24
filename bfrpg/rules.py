@@ -1400,10 +1400,27 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
                 xp_pct += int(rule["pct"])
                 break
 
-    # Languages
-    base_langs = list(race.get("base_languages", ["Common"]))
+    # Languages (deduplicated, preserving order; innate languages never consume bonus slots)
+    base_langs: list[str] = []
+    base_lang_keys: set[str] = set()
+    for lang in race.get("base_languages", ["Common"]):
+        clean = str(lang).strip()
+        key = clean.casefold()
+        if clean and key not in base_lang_keys:
+            base_langs.append(clean)
+            base_lang_keys.add(key)
     bonus_lang_slots = max(0, mods["INT"])
-    chosen_bonus_langs = [l for l in char.get("bonus_languages", []) if l not in base_langs][:bonus_lang_slots]
+    raw_bonus_langs: list[str] = []
+    seen_bonus_keys: set[str] = set()
+    for lang in char.get("bonus_languages") or []:
+        clean = str(lang).strip()
+        key = clean.casefold()
+        if not clean or key in base_lang_keys or key in seen_bonus_keys:
+            continue
+        raw_bonus_langs.append(clean)
+        seen_bonus_keys.add(key)
+    chosen_bonus_langs = raw_bonus_langs[:bonus_lang_slots]
+    inactive_bonus_langs = raw_bonus_langs[bonus_lang_slots:]
     languages = base_langs + chosen_bonus_langs
 
     # Equipment totals, coin weight & encumbrance (lbs vs slots)
@@ -1588,6 +1605,8 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
         "xp_pct": xp_pct,
         "languages": languages,
         "base_languages": base_langs,
+        "bonus_languages_active": chosen_bonus_langs,
+        "bonus_languages_inactive": inactive_bonus_langs,
         "bonus_lang_slots": bonus_lang_slots,
         "spent_gp": round(spent_gp, 1),
         "remaining_gp": remaining_gp,

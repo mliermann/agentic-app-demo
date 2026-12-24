@@ -780,6 +780,108 @@ class TestServerHttpAndApi(unittest.TestCase):
         self.assertIn("Level+1", loc)
         self.assertNotIn("Level+2", loc)
 
+    def test_bonus_languages_retention_and_summary(self) -> None:
+        st, _, html = self._get("/")
+        self.assertEqual(st, 200)
+        m = re.search(r"sid=([a-zA-Z0-9_-]{6,48})", html)
+        self.assertIsNotNone(m)
+        sid = m.group(1)  # type: ignore[union-attr]
+
+        # Set Human with INT 16 (+2 slots)
+        self._post_form_noredirect(
+            "/action/update_abilities",
+            {"sid": sid, "ab_STR": "12", "ab_INT": "16", "ab_WIS": "12", "ab_DEX": "12", "ab_CON": "12", "ab_CHA": "12"},
+        )
+        self._post_form_noredirect(
+            "/action/update_race_class",
+            {"sid": sid, "race_id": "human", "class_id": "fighter"},
+        )
+        # Clear any randomly rolled bonus languages first
+        code, loc = self._post_form_noredirect("/action/update_languages", [("sid", sid)])
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc)
+
+        _, _, html_open = self._get(f"/?sid={sid}")
+        self.assertIn("2 bonus slots open", html_open)
+        self.assertIn("<strong>0/2</strong>", html_open)
+
+        # Save 2 valid bonus languages (including apostrophe escaping)
+        code, loc = self._post_form_noredirect(
+            "/action/update_languages",
+            [
+                ("sid", sid),
+                ("bonus_languages", "Elvish"),
+                ("bonus_languages", "Sailor's Cant"),
+            ],
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc)
+        self.assertIn("#bonus-languages", loc)
+
+        _, _, html_saved = self._get(f"/?sid={sid}")
+        self.assertIn("Common, Elvish, Sailor&#x27;s Cant", html_saved)
+        self.assertIn("bonus: Elvish, Sailor&#x27;s Cant, 2/2", html_saved)
+        self.assertIn('value="Elvish" checked', html_saved)
+        self.assertIn('value="Sailor&#x27;s Cant" checked', html_saved)
+
+        # Over-limit submission warns and preserves previous selection (no silent drop)
+        code, loc = self._post_form_noredirect(
+            "/action/update_languages",
+            [
+                ("sid", sid),
+                ("bonus_languages", "Alignment Tongue"),
+                ("bonus_languages", "Dwarvish"),
+                ("bonus_languages", "Elvish"),
+            ],
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=warn", loc)
+        _, _, html_kept = self._get(f"/?sid={sid}")
+        self.assertIn("bonus: Elvish, Sailor&#x27;s Cant, 2/2", html_kept)
+
+        # Submitting innate/unknown language alongside 1 valid saves valid and warns
+        code, loc = self._post_form_noredirect(
+            "/action/update_languages",
+            [
+                ("sid", sid),
+                ("bonus_languages", "Common"),
+                ("bonus_languages", "BogusTongue"),
+                ("bonus_languages", "Dwarvish"),
+            ],
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=warn", loc)
+        _, _, html_one = self._get(f"/?sid={sid}")
+        self.assertIn("bonus: Dwarvish, 1/2", html_one)
+        self.assertIn("1 open", html_one)
+
+        # Lowering INT to 12 shows inactive note, disables checkboxes, warns on POST, and Clear Inactive cleans up
+        self._post_form_noredirect(
+            "/action/update_abilities",
+            {"sid": sid, "ab_STR": "12", "ab_INT": "12", "ab_WIS": "12", "ab_DEX": "12", "ab_CON": "12", "ab_CHA": "12"},
+        )
+        _, _, html_low = self._get(f"/?sid={sid}")
+        self.assertIn("1 saved inactive (INT 12)", html_low)
+        self.assertIn("Clear Inactive Languages", html_low)
+        self.assertIn('value="Dwarvish" checked disabled', html_low)
+
+        code, loc = self._post_form_noredirect(
+            "/action/update_languages",
+            [("sid", sid), ("bonus_languages", "Elvish")],
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=warn", loc)
+
+        code, loc = self._post_form_noredirect(
+            "/action/update_languages",
+            [("sid", sid), ("clear_inactive", "1")],
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("kind=ok", loc)
+        _, _, html_cleared = self._get(f"/?sid={sid}")
+        self.assertNotIn("saved inactive", html_cleared)
+        self.assertNotIn("Clear Inactive Languages", html_cleared)
+
 
 if __name__ == "__main__":
     unittest.main()

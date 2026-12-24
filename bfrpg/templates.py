@@ -124,6 +124,37 @@ def _render_dice_breakdown(info: dict[str, Any] | None) -> str:
     return f"Dice: {' '.join(parts)}{suffix}"
 
 
+def _render_preview_languages_line(s: dict[str, Any]) -> str:
+    """Render languages with explicit bonus language selection, open slot, and inactive status."""
+    bonus_active = list(s.get("bonus_languages_active") or [])
+    bonus_inactive = list(s.get("bonus_languages_inactive") or [])
+    bonus_slots = int(s.get("bonus_lang_slots", 0))
+    open_slots = max(0, bonus_slots - len(bonus_active))
+
+    parts = [f'<strong>Languages:</strong> {e(", ".join(s["languages"]))}']
+    if bonus_active:
+        parts.append(
+            f'<span style="color:var(--ink-muted);">(bonus: {e(", ".join(bonus_active))}, '
+            f'{len(bonus_active)}/{bonus_slots})</span>'
+        )
+        if open_slots > 0:
+            parts.append(
+                f'<a href="#bonus-languages" style="color:var(--accent);text-decoration:none;font-weight:600;">'
+                f'· {open_slots} open</a>'
+            )
+    elif bonus_slots > 0:
+        parts.append(
+            f'<a href="#bonus-languages" style="color:var(--accent);text-decoration:none;font-weight:600;">'
+            f'({open_slots} bonus slot{"s" if open_slots != 1 else ""} open)</a>'
+        )
+    if bonus_inactive:
+        parts.append(
+            f'<span style="color:var(--warn);">· {len(bonus_inactive)} saved inactive '
+            f'(INT {s["scores"]["INT"]})</span>'
+        )
+    return " ".join(parts)
+
+
 def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> str:
     sid_q = quote(sid)
     mini_scores = "".join(
@@ -276,7 +307,7 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
         <strong>Gold:</strong> <span class="mono">{s['remaining_gp']} gp</span> left · {load_html}
       </div>
       <div style="font-size:0.8rem;color:var(--ink-2);">
-        <strong>Languages:</strong> {e(', '.join(s['languages']))}
+        {_render_preview_languages_line(s)}
       </div>
       {retinue_line}
 
@@ -871,15 +902,62 @@ def render_generator_page(
     )
 
     # Bonus Languages checklist
-    bonus_slots = s["bonus_lang_slots"]
-    chosen_langs = set(char.get("bonus_languages", []))
-    base_langs = set(s["base_languages"])
-    lang_boxes = "".join(
-        f'<label class="checkbox-row"><input type="checkbox" name="bonus_languages" value="{e(l)}"'
-        f'{" checked" if l in chosen_langs else ""}><span>{e(l)}</span></label>'
-        for l in game.rules.get("bonus_languages", [])
-        if l not in base_langs
-    )
+    bonus_slots = int(s["bonus_lang_slots"])
+    active_bonus = list(s.get("bonus_languages_active") or [])
+    inactive_bonus = list(s.get("bonus_languages_inactive") or [])
+    active_bonus_keys = {l.casefold() for l in active_bonus}
+    inactive_bonus_keys = {l.casefold() for l in inactive_bonus}
+    base_lang_keys = {l.casefold() for l in s["base_languages"]}
+    lang_box_parts: list[str] = []
+    for l in game.rules.get("bonus_languages", []):
+        l_key = l.casefold()
+        if l_key in base_lang_keys:
+            continue
+        is_active = l_key in active_bonus_keys
+        is_inactive = l_key in inactive_bonus_keys
+        checked_attr = " checked" if (is_active or is_inactive) else ""
+        disabled_attr = " disabled" if bonus_slots == 0 else ""
+        inactive_tag = ' <span style="color:var(--warn);font-size:0.78rem;">(inactive)</span>' if is_inactive else ""
+        row_style = ' style="opacity:0.65;cursor:not-allowed;"' if bonus_slots == 0 else ""
+        lang_box_parts.append(
+            f'<label class="checkbox-row"{row_style}><input type="checkbox" name="bonus_languages" value="{e(l)}"'
+            f'{checked_attr}{disabled_attr}><span>{e(l)}{inactive_tag}</span></label>'
+        )
+    lang_boxes = "".join(lang_box_parts)
+    if bonus_slots == 0:
+        lang_meta = (
+            f'Innate: {e(", ".join(s["base_languages"]))} · '
+            f'INT bonus slots: <strong>0</strong> (requires INT 13+)'
+        )
+        lang_hint_html = (
+            f'<p class="section-meta" style="margin-top:8px;">INT {s["scores"]["INT"]} grants 0 bonus language slots '
+            f'(+1 at 13–15, +2 at 16–17, +3 at 18).</p>'
+        )
+        if inactive_bonus:
+            lang_hint_html += (
+                f'<p class="section-meta" style="margin-top:4px;color:var(--warn);">'
+                f'Saved but currently inactive: {e(", ".join(inactive_bonus))}.</p>'
+            )
+            lang_actions_html = (
+                '<div class="action-row">'
+                '<button type="submit" name="clear_inactive" value="1" class="btn btn-subtle btn-sm">Clear Inactive Languages</button>'
+                '</div>'
+            )
+        else:
+            lang_actions_html = ""
+    else:
+        lang_meta = (
+            f'Innate: {e(", ".join(s["base_languages"]))} · '
+            f'Bonus slots used: <strong>{len(active_bonus)}/{bonus_slots}</strong>'
+        )
+        lang_hint_html = ""
+        if inactive_bonus:
+            lang_hint_html = (
+                f'<p class="section-meta" style="margin-top:8px;color:var(--warn);">'
+                f'Saved over INT {s["scores"]["INT"]} limit (inactive until you uncheck others or raise INT): '
+                f'{e(", ".join(inactive_bonus))}.</p>'
+            )
+        lang_actions_html = '<div class="action-row"><button type="submit" class="btn btn-subtle">Save Languages</button></div>'
 
     # Spells checklist (all unlocked spell levels 1-6)
     spells_section = ""
@@ -1331,14 +1409,15 @@ def render_generator_page(
           </form>
 
           <hr class="divider">
-          <form method="post" action="/action/update_languages">
+          <form id="bonus-languages" method="post" action="/action/update_languages">
             <input type="hidden" name="sid" value="{e(sid)}">
             <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
               <h3 style="font-size:1.08rem;">Bonus Languages</h3>
-              <span class="section-meta">Innate: {e(', '.join(s['base_languages']))} · INT bonus slots: <strong>{bonus_slots}</strong></span>
+              <span class="section-meta">{lang_meta}</span>
             </div>
             <div class="check-grid">{lang_boxes}</div>
-            <div class="action-row"><button type="submit" class="btn btn-subtle">Save Languages</button></div>
+            {lang_hint_html}
+            {lang_actions_html}
           </form>
         </section>
 

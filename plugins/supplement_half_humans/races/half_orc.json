@@ -19,7 +19,7 @@
   "xp_bonus_pct": 5,
   "base_languages": [
     "Common",
-    "Orcish"
+    "Orc"
   ],
   "saving_throw_bonuses": {
     "death_ray_poison": 0,

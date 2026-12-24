@@ -526,6 +526,37 @@ class TestLevelZeroFunnel(unittest.TestCase):
         self.assertEqual(bundle["count"], 4)
         self.assertEqual(len(bundle["members"]), 4)
 
+    def test_bonus_languages_dedup_and_slot_limits(self) -> None:
+        char = create_random_character(
+            self.game,
+            rng=random.Random(7),
+            method="3d6_order",
+            level=1,
+            forced_race_id="elf",
+        )
+        char["ability_scores"]["INT"] = 16  # +2 slots
+        # Includes innate ("Common", "elvish"), duplicate ("Dwarvish"), and extra beyond 2 slots
+        char["bonus_languages"] = ["Common", "elvish", "Dwarvish", "Dwarvish", "Goblin", "Dragon"]
+        s = compute_sheet(char, self.game)
+        self.assertEqual(s["base_languages"], ["Common", "Elvish"])
+        self.assertEqual(s["bonus_lang_slots"], 2)
+        self.assertEqual(s["bonus_languages_active"], ["Dwarvish", "Goblin"])
+        self.assertEqual(s["bonus_languages_inactive"], ["Dragon"])
+        self.assertEqual(s["languages"], ["Common", "Elvish", "Dwarvish", "Goblin"])
+
+        # Lowering INT to 12 leaves saved languages inactive rather than silently deleting them
+        char["ability_scores"]["INT"] = 12
+        s_low = compute_sheet(char, self.game)
+        self.assertEqual(s_low["bonus_lang_slots"], 0)
+        self.assertEqual(s_low["bonus_languages_active"], [])
+        self.assertEqual(s_low["bonus_languages_inactive"], ["Dwarvish", "Goblin", "Dragon"])
+        self.assertEqual(s_low["languages"], ["Common", "Elvish"])
+
+        # Legacy None bonus_languages does not crash
+        char["bonus_languages"] = None
+        s_none = compute_sheet(char, self.game)
+        self.assertEqual(s_none["languages"], ["Common", "Elvish"])
+
 
 if __name__ == "__main__":
     unittest.main()
