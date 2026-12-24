@@ -50,7 +50,7 @@ jobs:
         env:
           DOCKER_METADATA_SHORT_SHA_LENGTH: 12
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/${{ github.repository_owner }}/bfrpg-folio
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}

@@ -14,7 +14,7 @@ This app was generated using Google Gemini Helium and Hydrogen models; however, 
 
 The GitHub Actions workflow runs the test suite and validates the Helm chart on
 pull requests to `main`. Pushes to `main` publish the Docker image to
-`ghcr.io/mliermann/agentic-app-demo` and the chart to
+`ghcr.io/mliermann/bfrpg-folio` and the chart to
 `oci://ghcr.io/mliermann/charts/bfrpg-folio`.
 
 Pushing a version tag such as `v1.2.0` publishes versioned image and chart
