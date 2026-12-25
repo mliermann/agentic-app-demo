@@ -1,14 +1,22 @@
 {
   "enabled_plugins": [
+    "adnd_hit_dice",
     "backgrounds_quirks",
     "bx_race_as_class",
     "class_familiars",
+    "encounter_border_raiders",
     "encounter_frontier_folk",
     "encounter_wilderness_tribes",
     "supplement_assassin",
     "supplement_barbarian",
+    "supplement_cantrips",
+    "supplement_dokkalfar",
     "supplement_druid",
+    "supplement_gnome",
+    "supplement_half_humans",
     "supplement_necromancer",
-    "supplement_rangers_paladins"
+    "supplement_quasi_classes",
+    "supplement_rangers_paladins",
+    "supplement_secondary_skills"
   ]
 }
