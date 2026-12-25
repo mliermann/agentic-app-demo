@@ -1,0 +1,21 @@
+{
+  "id": "archer",
+  "name": "Archer",
+  "source": "Plugin: Quasi-Classes Supplement (Curated)",
+  "description": "Dedicated bowman specializing in aimed volleys and extended missile combat without changing base class Hit Dice or saving throws.",
+  "allowed_base_classes": ["fighter", "thief"],
+  "ability_min": { "DEX": 13 },
+  "ability_max": {},
+  "xp_surcharge_pct": 10,
+  "bonus_weapons": ["longbow", "shortbow", "crossbow_light"],
+  "allowed_armor_additions": [],
+  "equipment_restrictions_override": {
+    "allow_shield": null,
+    "ignore_weapon_restriction_for_bonus": true
+  },
+  "features": [
+    "Missile Mastery: Gains +1 to hit with chosen bow or crossbow at short range.",
+    "Called Shot: May spend a full round aiming to treat target cover as one step lighter.",
+    "Rapid Reload: Experienced archers may loose two arrows per round at short range against stationary targets (GM adjudication)."
+  ]
+}

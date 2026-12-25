@@ -1,0 +1,21 @@
+{
+  "id": "militia",
+  "name": "Militia",
+  "source": "Plugin: Quasi-Classes Supplement (Curated)",
+  "description": "Border levy, town watchman, or seasoned yeoman drilled in formation spearwork and practical watch duties.",
+  "allowed_base_classes": ["fighter"],
+  "ability_min": {},
+  "ability_max": {},
+  "xp_surcharge_pct": 5,
+  "bonus_weapons": ["spear", "crossbow_light", "club", "sling"],
+  "allowed_armor_additions": ["leather"],
+  "equipment_restrictions_override": {
+    "allow_shield": true,
+    "ignore_weapon_restriction_for_bonus": true
+  },
+  "features": [
+    "Shield Wall Drill: Standing adjacent to an armed ally grants +1 AC against frontal melee attacks.",
+    "Watchman's Eye: +1 bonus to avoid surprise while standing guard or patrolling familiar territory.",
+    "Polearm Readiness: May brace a spear or polearm to strike charging foes first in the initiative order."
+  ]
+}

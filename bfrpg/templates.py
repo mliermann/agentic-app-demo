@@ -155,6 +155,145 @@ def _render_preview_languages_line(s: dict[str, Any]) -> str:
     return " ".join(parts)
 
 
+def _format_qc_ability_reqs(qc: dict[str, Any]) -> str:
+    parts: list[str] = []
+    for ab, val in (qc.get("ability_min") or {}).items():
+        parts.append(f"{ab} {val}+")
+    for ab, val in (qc.get("ability_max") or {}).items():
+        parts.append(f"{ab} ≤{val}")
+    return ", ".join(parts)
+
+
+def _render_quasi_class_selector(char: dict[str, Any], s: dict[str, Any], game: GameData) -> str:
+    """Render optional quasi-class overlay selector when plugins load overlays or a char retains one."""
+    raw_qcid = str(char.get("quasi_class_id") or "").strip().lower()
+    if not game.quasi_classes and not raw_qcid:
+        return ""
+
+    is_peon = bool(s.get("is_peon"))
+    options: list[str] = [
+        f'<option value=""{" selected" if not raw_qcid else ""}>None (Standard Base Class)</option>'
+    ]
+    if raw_qcid and raw_qcid not in game.quasi_classes:
+        options.append(
+            f'<option value="{e(raw_qcid)}" selected>'
+            f'{e(raw_qcid)} (plugin disabled — showing base class)</option>'
+        )
+
+    for qc in sorted(game.quasi_classes.values(), key=lambda x: str(x.get("name", "")).casefold()):
+        qcid = str(qc["id"])
+        surcharge = int(qc.get("xp_surcharge_pct", 0))
+        meta_bits: list[str] = [f"+{surcharge}% XP req." if surcharge > 0 else "No XP surcharge"]
+        allowed = [str(c).replace("_", " ").title() for c in (qc.get("allowed_base_classes") or [])]
+        if allowed:
+            meta_bits.append("/".join(allowed))
+        reqs = _format_qc_ability_reqs(qc)
+        if reqs:
+            meta_bits.append(reqs)
+        sel = " selected" if raw_qcid == qcid else ""
+        options.append(
+            f'<option value="{e(qcid)}"{sel}>{e(qc["name"])} ({e(" · ".join(meta_bits))})</option>'
+        )
+
+    disabled_attr = " disabled" if is_peon else ""
+    peon_note = (
+        '<div class="field-hint" style="margin-top:6px;color:var(--ink-muted);">'
+        'Quasi-class overlays can be selected here after graduating to Level 1.'
+        '</div>'
+        if is_peon
+        else '<div class="field-hint" style="margin-top:6px;color:var(--ink-muted);">'
+        'Optional overlay: keeps base class Hit Dice, saves, and attack bonuses while inflating '
+        'XP required per level by the flat surcharge.'
+        '</div>'
+    )
+
+    detail_html = ""
+    active_qc = s.get("quasi_class")
+    missing_qcid = s.get("quasi_class_missing_id")
+    if missing_qcid:
+        detail_html = (
+            f'<div style="margin-top:8px;padding:8px 10px;border-left:3px solid var(--warn);'
+            f'background:var(--surface-alt);font-size:0.84rem;color:var(--warn);">'
+            f'Stored quasi-class <span class="mono">{e(missing_qcid)}</span> is not currently loaded; '
+            f'showing base class values.</div>'
+        )
+    elif active_qc:
+        bits: list[str] = []
+        if active_qc.get("description"):
+            bits.append(f'<div>{e(active_qc["description"])}</div>')
+        extras: list[str] = []
+        bonus_weapons = [str(w).replace("_", " ").title() for w in (active_qc.get("bonus_weapons") or [])]
+        if bonus_weapons:
+            extras.append(f'<strong>Bonus Weapons:</strong> {e(", ".join(bonus_weapons))}')
+        armor_adds = [str(a).title() for a in (active_qc.get("allowed_armor_additions") or [])]
+        if armor_adds:
+            extras.append(f'<strong>Armor Additions:</strong> {e(", ".join(armor_adds))}')
+        ov = active_qc.get("equipment_restrictions_override") or {}
+        if ov.get("allow_shield") is True:
+            extras.append('<strong>Shield:</strong> Allowed')
+        elif ov.get("allow_shield") is False:
+            extras.append('<strong>Shield:</strong> Disallowed')
+        if extras:
+            bits.append(f'<div style="margin-top:4px;font-size:0.82rem;color:var(--ink-muted);">{" · ".join(extras)}</div>')
+        qc_feats = s.get("quasi_class_features") or []
+        if qc_feats:
+            li_html = "".join(f"<li>{e(ft)}</li>" for ft in qc_feats)
+            bits.append(f'<ul style="margin:6px 0 0 18px;padding:0;font-size:0.82rem;">{li_html}</ul>')
+        if bits:
+            detail_html = (
+                f'<div style="margin-top:8px;padding:8px 12px;border-left:3px solid var(--accent);'
+                f'background:var(--surface-alt);font-size:0.85rem;">{"".join(bits)}</div>'
+            )
+
+    return f"""
+            <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+              <label class="field-label" for="quasi_class_id" style="display:block;margin-bottom:6px;">
+                Quasi-Class Overlay <span style="font-weight:400;color:var(--ink-muted);">(Optional)</span>
+              </label>
+              <select id="quasi_class_id" name="quasi_class_id"{disabled_attr} style="max-width:520px;width:100%;">
+                {''.join(options)}
+              </select>
+              {peon_note}
+              {detail_html}
+            </div>"""
+
+
+def _render_extensions_quasi_classes_table(game: GameData) -> str:
+    """Render read-only table of loaded quasi-class overlays on /extensions."""
+    if not game.quasi_classes:
+        return ""
+    rows: list[str] = []
+    for qc in sorted(game.quasi_classes.values(), key=lambda x: str(x.get("name", "")).casefold()):
+        allowed = [str(c).replace("_", " ").title() for c in (qc.get("allowed_base_classes") or [])]
+        allowed_label = ", ".join(allowed) if allowed else "Any"
+        reqs = _format_qc_ability_reqs(qc) or "None"
+        surcharge = int(qc.get("xp_surcharge_pct", 0))
+        source = str(qc.get("source") or "Plugin")
+        rows.append(
+            f"<tr>"
+            f"<td><strong>{e(qc['name'])}</strong></td>"
+            f"<td class=\"mono\">{e(qc['id'])}</td>"
+            f"<td>{e(allowed_label)}</td>"
+            f"<td>{e(reqs)}</td>"
+            f"<td class=\"num-col\">+{surcharge}%</td>"
+            f"<td>{e(source)}</td>"
+            f"</tr>"
+        )
+    return f"""
+    <section class="section-block" style="margin-bottom:24px;">
+      <div class="section-header">
+        <h2>Loaded Quasi-Classes ({len(game.quasi_classes)})</h2>
+        <span class="section-meta">Read-only discovery from <span class="mono">plugins/&lt;id&gt;/quasi_classes/*.json</span> and optional <span class="mono">custom_data/quasi_classes/*.json</span>.</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>ID</th><th>Allowed Base Classes</th><th>Ability Req.</th><th class="num-col">XP Surcharge</th><th>Source</th></tr></thead>
+          <tbody>{''.join(rows)}</tbody>
+        </table>
+      </div>
+    </section>"""
+
+
 def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> str:
     sid_q = quote(sid)
     mini_scores = "".join(
@@ -202,8 +341,16 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
     if s["magic_items"]:
         mi_names = ", ".join(mi["name"] for mi in s["magic_items"])
         extra_block += f'<div style="font-size:0.8rem;color:var(--accent);margin-bottom:10px;"><strong>Magic Items ({s["magic_item_chance_pct"]}%/slot):</strong> {e(mi_names)}</div>'
+    if s.get("quasi_class_features"):
+        extra_block += (
+            f'<div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:10px;">'
+            f'<strong>Quasi-Class ({e(s["quasi_class_name"])}):</strong> '
+            f'{len(s["quasi_class_features"])} feature{"s" if len(s["quasi_class_features"]) != 1 else ""} '
+            f'(+{int(s.get("xp_surcharge_pct", 0))}% XP req.)</div>'
+        )
     if s["xp_next"] is not None:
-        xp_line = f'{s["xp_next"]:,} XP for Level {s["level"] + 1} ({fmt_mod(s["xp_pct"])}% XP adj.)'
+        qc_note = f' +{int(s["xp_surcharge_pct"])}% QC' if s.get("xp_surcharge_pct") else ""
+        xp_line = f'{s["xp_next"]:,} XP for Level {s["level"] + 1}{qc_note} ({fmt_mod(s["xp_pct"])}% XP adj.)'
     else:
         xp_line = f'XP adjustment: {fmt_mod(s["xp_pct"])}%'
 
@@ -281,7 +428,7 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
     <aside class="preview-rail" aria-label="Live character summary">
       <div class="preview-title">{e(char.get('name') or 'Unnamed Adventurer')}</div>
       <div class="preview-sub">
-        Level {s['level']} · {e(s['race']['name'])} · {e(s['cls']['name'])}<br>
+        Level {s['level']} · {e(s['race']['name'])} · {e(s.get('class_display_name', s['cls']['name']))}<br>
         {e(char.get('alignment') or 'Unspecified')} · {e(xp_line)}
       </div>
 
@@ -1191,6 +1338,8 @@ def render_generator_page(
             <div class="field-label" style="margin-bottom:8px;">Select Class</div>
             <div class="choice-list">{''.join(class_items)}</div>
 
+            {_render_quasi_class_selector(char, s, game)}
+
             <div class="action-row">
               <button type="submit" class="btn btn-primary">Apply Race &amp; Class</button>
               <span class="section-meta">Hit die adjusts automatically for Elf/Halfling caps (max d6).</span>
@@ -1503,6 +1652,10 @@ def render_sheet_page(
 
     traits_li = "".join(f"<li>{e(t)}</li>" for t in s["race"].get("traits", []))
     feats_li = "".join(f"<li>{e(f)}</li>" for f in s["cls"].get("features", []))
+    qc_feats_li = "".join(
+        f"<li><strong>[{e(s['quasi_class_name'])}]</strong> {e(f)}</li>"
+        for f in (s.get("quasi_class_features") or [])
+    )
 
     thief_block = ""
     if s["thief_skills"]:
@@ -1633,13 +1786,13 @@ def render_sheet_page(
         <div>
           <div class="cs-name">{e(char.get('name') or 'Unnamed Adventurer')}</div>
           <div class="cs-meta">
-            <strong>{e(s['race']['name'])} {e(s['cls']['name'])}</strong> · Level {s['level']} · {e(char.get('alignment') or '—')}<br>
+            <strong>{e(s['race']['name'])} {e(s.get('class_display_name', s['cls']['name']))}</strong> · Level {s['level']} · {e(char.get('alignment') or '—')}<br>
             Player: {e(char.get('player') or '____________')} · Deity: {e(char.get('deity') or '____________')}
           </div>
         </div>
         <div class="cs-xp-box">
           XP: {char.get('xp', 0):,}<br>
-          Next: {f'{s["xp_next"]:,}' if s['xp_next'] is not None else '—'}<br>
+          Next: {f'{s["xp_next"]:,}' if s['xp_next'] is not None else '—'}{f' (+{int(s["xp_surcharge_pct"])}% QC)' if s.get('xp_surcharge_pct') else ''}<br>
           XP Adj.: {fmt_mod(s['xp_pct'])}%<br>
           HD: {e(s['hd_label'])}
         </div>
@@ -1701,7 +1854,7 @@ def render_sheet_page(
       <div class="cs-two-col">
         <div class="cs-block">
           <div class="cs-block-title">RACIAL &amp; CLASS ABILITIES</div>
-          <ul class="bullet-list" style="font-size:0.83rem;">{traits_li}{feats_li}</ul>
+          <ul class="bullet-list" style="font-size:0.83rem;">{traits_li}{feats_li}{qc_feats_li}</ul>
         </div>
         <div>
           {thief_block}
@@ -2173,6 +2326,8 @@ def render_extensions_page(
         </table>
       </section>
     </div>
+
+    {_render_extensions_quasi_classes_table(game)}
 
     <section class="section-block" style="margin-bottom:24px;">
       <div class="section-header">
@@ -3191,7 +3346,7 @@ def render_encounters_page(
           <a href="/export/encounter/html?sid={sid_q}&print_mode=ink_saver" class="btn btn-subtle">Ink-Saver Print</a>
           <a href="/export/encounter/json?sid={sid_q}" class="btn btn-subtle">Export JSON</a>
           <a href="/export/encounter/text?sid={sid_q}" class="btn btn-subtle">Export Text</a>
-          <a href="/extensions{sid_q}" class="btn btn-subtle">Manage Encounter Plugins</a>
+          <a href="/extensions?sid={sid_q}" class="btn btn-subtle">Manage Encounter Plugins</a>
         </div>
       </div>
       <div class="masthead-art">

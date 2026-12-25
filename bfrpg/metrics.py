@@ -256,6 +256,9 @@ class MetricsRegistry:
             header("bfrpg_loaded_classes", "gauge", "Number of currently loaded character classes.")
             lines.append(f"bfrpg_loaded_classes {len(getattr(game, 'classes', {}) or {})}")
 
+            header("bfrpg_loaded_quasi_classes", "gauge", "Number of currently loaded quasi-class overlays.")
+            lines.append(f"bfrpg_loaded_quasi_classes {len(getattr(game, 'quasi_classes', {}) or {})}")
+
             header("bfrpg_loaded_encounters", "gauge", "Number of currently loaded encounter archetypes.")
             lines.append(f"bfrpg_loaded_encounters {len(getattr(game, 'encounters', {}) or {})}")
 

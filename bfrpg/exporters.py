@@ -60,6 +60,17 @@ def export_json(
         "computed": {
             "race": sheet["race"]["name"],
             "class": sheet["cls"]["name"],
+            "class_display_name": sheet["class_display_name"],
+            "quasi_class": (
+                {
+                    "id": sheet["quasi_class"]["id"],
+                    "name": sheet["quasi_class"]["name"],
+                    "xp_surcharge_pct": sheet["xp_surcharge_pct"],
+                    "features": sheet["quasi_class_features"],
+                }
+                if sheet.get("quasi_class")
+                else None
+            ),
             "level": sheet["level"],
             "hp": sheet["hp"],
             "ac": sheet["ac"],
@@ -83,6 +94,9 @@ def export_json(
             "remaining_gp": sheet["remaining_gp"],
             "xp_adjustment_pct": sheet["xp_pct"],
             "xp_for_next_level": sheet["xp_next"],
+            "base_xp_for_next_level": sheet["base_xp_next"],
+            "xp_surcharge_pct": sheet["xp_surcharge_pct"],
+            "quasi_class_features": sheet["quasi_class_features"],
             "ability_modifiers": sheet["mods"],
             "saving_throws": sheet["saves"],
             "languages": sheet["languages"],
@@ -188,6 +202,10 @@ def export_text(
         f"Race: {s['race']['name']}    Class: {s['cls']['name']}    Level: {s['level']}    "
         f"Alignment: {char.get('alignment') or '—'}"
     )
+    if s.get("quasi_class"):
+        lines.append(
+            f"Quasi-Class: {s['quasi_class']['name']} (+{int(s.get('xp_surcharge_pct', 0))}% XP required)"
+        )
     lines.append(
         f"XP: {char.get('xp', 0)}    Next Level: {s['xp_next'] if s['xp_next'] is not None else '—'}    "
         f"XP Bonus: {fmt_mod(s['xp_pct'])}%    Player: {char.get('player') or '—'}"
@@ -277,6 +295,8 @@ def export_text(
         lines.append(f"  * {t}")
     for f in s["cls"].get("features", []):
         lines.append(f"  * {f}")
+    for qf in s.get("quasi_class_features") or []:
+        lines.append(f"  * [{s['quasi_class_name']}] {qf}")
     if s["retinue_retainers"]:
         lines.append("-" * 68)
         lines.append(f"RETAINERS ({len(s['retinue_retainers'])}/{s['retainers']} max · Loyalty {s['loyalty']} · 1/2 XP & 15% share)")
@@ -398,6 +418,8 @@ def export_csv(
         "Encumbrance_Mode",
         "Total_Slots",
         "House_Rules",
+        "Quasi_Class",
+        "XP_Surcharge_Pct",
     ]
     if show_retinue_cols:
         headers.extend(["Retainers_Sheet", "Followers_Sheet"])
@@ -437,6 +459,8 @@ def export_csv(
             s["encumbrance_mode"],
             s["total_slots"],
             hr_summary,
+            s.get("quasi_class_name") or "",
+            int(s.get("xp_surcharge_pct", 0)),
         ]
         if show_retinue_cols:
             row.extend([_format_retainers_csv_summary(s), _format_followers_csv_summary(s)])
@@ -457,6 +481,9 @@ def export_party_json(
             "computed": {
                 "race": sheet["race"]["name"],
                 "class": sheet["cls"]["name"],
+                "class_display_name": sheet["class_display_name"],
+                "quasi_class": sheet.get("quasi_class_name"),
+                "xp_surcharge_pct": int(sheet.get("xp_surcharge_pct", 0)),
                 "role": member.get("party_role", ""),
                 "level": sheet["level"],
                 "hp": sheet["hp"],

@@ -9,6 +9,7 @@ import json
 import os
 import random
 import re
+import shutil
 import tempfile
 import unittest
 import zlib
@@ -28,6 +29,7 @@ from bfrpg.exporters import (
 )
 from bfrpg.party import build_party_from_members, generate_party
 from bfrpg.pdf import export_character_pdf, export_party_pdf
+from bfrpg.plugins import read_enabled_plugins, write_enabled_plugins
 from bfrpg.rules import apply_house_rules, create_random_character
 from bfrpg.storage import Storage
 from bfrpg.templates import (
@@ -328,6 +330,68 @@ class TestExportersAndTemplates(unittest.TestCase):
         ink_party_pdf = export_party_pdf(self.party, self.game, ink_saver=True)
         self.assertTrue(ink_party_pdf.startswith(b"%PDF-1.4\n"))
         self.assertTrue(ink_party_pdf.rstrip().endswith(b"%%EOF"))
+
+    def test_quasi_class_exports_and_legacy_compat(self) -> None:
+        # Legacy character missing quasi_class_id key exports cleanly
+        legacy = dict(self.char)
+        legacy.pop("quasi_class_id", None)
+        j_leg = json.loads(export_json(legacy, self.game))
+        self.assertIsNone(j_leg["computed"]["quasi_class"])
+        self.assertEqual(j_leg["computed"]["xp_surcharge_pct"], 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copytree(
+                ROOT_DIR / "data",
+                work / "data",
+                ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+            )
+            shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+            cfg = work / "data" / "plugins_config.json"
+            enabled = read_enabled_plugins(cfg)
+            enabled.add("supplement_quasi_classes")
+            write_enabled_plugins(cfg, enabled)
+            qc_game = GameData(work)
+
+            qc_char = create_random_character(
+                qc_game, rng=random.Random(19), forced_race_id="human", allowed_class_ids=["fighter"], level=1
+            )
+            qc_char["ability_scores"]["DEX"] = 14
+            qc_char["quasi_class_id"] = "archer"
+
+            j_qc = json.loads(export_json(qc_char, qc_game))
+            self.assertEqual(j_qc["computed"]["quasi_class"]["id"], "archer")
+            self.assertEqual(j_qc["computed"]["xp_surcharge_pct"], 10)
+            self.assertEqual(j_qc["computed"]["xp_for_next_level"], int(round(j_qc["computed"]["base_xp_for_next_level"] * 1.10)))
+
+            txt_qc = export_text(qc_char, qc_game)
+            self.assertIn("Quasi-Class: Archer (+10% XP required)", txt_qc)
+            self.assertIn("[Archer]", txt_qc)
+
+            csv_rows = list(csv.reader(io.StringIO(export_csv([qc_char], qc_game))))
+            self.assertIn("Quasi_Class", csv_rows[0])
+            self.assertIn("XP_Surcharge_Pct", csv_rows[0])
+            qc_col = csv_rows[0].index("Quasi_Class")
+            pct_col = csv_rows[0].index("XP_Surcharge_Pct")
+            self.assertEqual(csv_rows[1][qc_col], "Archer")
+            self.assertEqual(csv_rows[1][pct_col], "10")
+
+            qc_party = {"id": "p_qc", "name": "Bowmen", "members": [qc_char], "house_rules": {}}
+            pj = json.loads(export_party_json(qc_party, qc_game))
+            self.assertEqual(pj["members"][0]["computed"]["quasi_class"], "Archer")
+
+            pdf_bytes = export_character_pdf(qc_char, qc_game)
+            self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4\n"))
+            streams = re.findall(rb"stream\n(.*?)\nendstream", pdf_bytes, flags=re.DOTALL)
+            pdf_txt = b"\n".join(zlib.decompress(s) for s in streams).decode("cp1252", errors="replace")
+            self.assertIn("Archer", pdf_txt)
+            self.assertIn("+10% QC", pdf_txt)
+
+            party_pdf = export_party_pdf(qc_party, qc_game)
+            self.assertTrue(party_pdf.startswith(b"%PDF-1.4\n"))
+            p_streams = re.findall(rb"stream\n(.*?)\nendstream", party_pdf, flags=re.DOTALL)
+            p_txt = b"\n".join(zlib.decompress(s) for s in p_streams).decode("cp1252", errors="replace")
+            self.assertIn("Archer", p_txt)
 
 
 class TestStorage(unittest.TestCase):

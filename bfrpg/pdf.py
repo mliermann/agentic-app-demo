@@ -354,7 +354,7 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
     title_w = CONTENT_WIDTH - xp_box_w - 12.0
     name = char.get("name") or "Unnamed Adventurer"
     c.text(x0, y, _truncate_text(name, title_w, "serif_bold", 20.0), font_key="serif_bold", size=20.0, color=c.clr_ink)
-    meta_line1 = f"{s['race']['name']} {s['cls']['name']}  |  Level {s['level']}  |  {char.get('alignment') or 'Neutral'}"
+    meta_line1 = f"{s['race']['name']} {s.get('class_display_name', s['cls']['name'])}  |  Level {s['level']}  |  {char.get('alignment') or 'Neutral'}"
     meta_line2 = f"Player: {char.get('player') or '____________'}   Deity: {char.get('deity') or '____________'}"
     c.text(x0, y + 25.0, _truncate_text(meta_line1, title_w, "sans_bold", 9.5), font_key="sans_bold", size=9.5, color=c.clr_ink_2)
     c.text(x0, y + 38.0, _truncate_text(meta_line2, title_w, "sans", 8.5), font_key="sans", size=8.5, color=c.clr_muted)
@@ -362,8 +362,10 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
     xp_x = x0 + CONTENT_WIDTH - xp_box_w
     c.rect(xp_x, y, xp_box_w, 50.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.7)
     next_xp = f"{s['xp_next']:,}" if s["xp_next"] is not None else "Max"
+    if s.get("xp_surcharge_pct") and s["xp_next"] is not None:
+        next_xp += f" (+{int(s['xp_surcharge_pct'])}% QC)"
     c.text(xp_x + 8, y + 5, f"XP:     {char.get('xp', 0):,}", font_key="mono", size=8.0, color=c.clr_ink)
-    c.text(xp_x + 8, y + 16, f"Next:   {next_xp}", font_key="mono", size=8.0, color=c.clr_ink)
+    c.text(xp_x + 8, y + 16, f"Next:   {next_xp}", font_key="mono", size=7.6 if s.get("xp_surcharge_pct") else 8.0, color=c.clr_ink)
     c.text(xp_x + 8, y + 27, f"XP Adj: {fmt_mod(s['xp_pct'])}%", font_key="mono", size=8.0, color=c.clr_ink)
     c.text(xp_x + 8, y + 38, f"HD:     {s['hd_label']}", font_key="mono_bold", size=8.0, color=c.clr_accent)
 
@@ -495,6 +497,7 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
     bottom_blocks: list[tuple[str, str]] = []
 
     traits = list(s["race"].get("traits", [])) + list(s["cls"].get("features", []))
+    traits.extend(f"[{s['quasi_class_name']}] {qf}" for qf in (s.get("quasi_class_features") or []))
     if traits:
         bottom_blocks.append(("Racial & Class Abilities", "\n".join(f"* {t}" for t in traits)))
     if s["thief_skills"]:
@@ -645,7 +648,7 @@ def _draw_party_overview_on_canvas(c: _PdfCanvas, party: dict[str, Any], game: G
         row_vals = [
             str(idx),
             _truncate_text(nm, 104, "sans_bold", 7.6),
-            _truncate_text(f"{s['race']['name']} {s['cls']['name']}", 128, "sans", 7.5),
+            _truncate_text(f"{s['race']['name']} {s.get('class_display_name', s['cls']['name'])}", 128, "sans", 7.5),
             str(s["level"]),
             f"{s['hp']} ({s['hd_label']})",
             str(s["ac"]),

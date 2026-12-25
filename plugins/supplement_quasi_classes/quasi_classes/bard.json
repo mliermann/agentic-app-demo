@@ -1,0 +1,21 @@
+{
+  "id": "bard",
+  "name": "Bard",
+  "source": "Plugin: Quasi-Classes Supplement (Curated)",
+  "description": "Traveling skald, loremaster, and charismatic performer weaving song and legend into adventuring parties.",
+  "allowed_base_classes": ["fighter", "thief", "cleric"],
+  "ability_min": { "CHA": 13, "INT": 12 },
+  "ability_max": {},
+  "xp_surcharge_pct": 15,
+  "bonus_weapons": ["shortbow", "shortsword", "dagger", "quarterstaff"],
+  "allowed_armor_additions": ["leather"],
+  "equipment_restrictions_override": {
+    "allow_shield": null,
+    "ignore_weapon_restriction_for_bonus": true
+  },
+  "features": [
+    "Inspiring Performance: Playing or chanting grants allies +1 to morale checks and saving throws against fear/charm effects.",
+    "Legend Lore: May attempt an INT check (or 2-in-6 chance) to recall rumors and histories of notable relics and locales.",
+    "Charming Voice: +1 bonus on reaction rolls when speaking peacefully with sentient beings."
+  ]
+}

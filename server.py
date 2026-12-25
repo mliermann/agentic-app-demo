@@ -75,6 +75,7 @@ from bfrpg.rules import (
     roll_hit_points,
     roll_single_hp_die,
     roll_starting_gold,
+    validate_quasi_class,
     validate_race_class,
 )
 from bfrpg.storage import Storage
@@ -457,6 +458,20 @@ class FolioHandler(BaseHTTPRequestHandler):
         else:
             rng = random.Random()
 
+        raw_qc = str(params.get("quasi_class_id") or params.get("quasi_class") or "").strip().lower()
+        selected_qc: dict[str, Any] | None = None
+        if raw_qc:
+            if raw_qc not in GAME.quasi_classes:
+                return 400, {
+                    "error": f"Unknown quasi_class_id '{raw_qc}'.",
+                    "valid_quasi_classes": sorted(GAME.quasi_classes.keys()),
+                }
+            if level == 0:
+                return 400, {
+                    "error": "Quasi-classes cannot be applied to Level-0 Peons (select post-graduation).",
+                }
+            selected_qc = GAME.quasi_classes[raw_qc]
+
         char = create_random_character(
             GAME,
             rng=rng,
@@ -471,6 +486,20 @@ class FolioHandler(BaseHTTPRequestHandler):
             include_optional_plugins=opt_plugins or None,
             house_rules=hr,
         )
+        if selected_qc is not None:
+            qc_elig = validate_quasi_class(
+                char,
+                GAME.classes[char["class_id"]],
+                selected_qc,
+                strict_rules=bool(hr["strict_rules"]),
+            )
+            if not qc_elig["valid"]:
+                return 400, {
+                    "error": "Quasi-class ineligible under strict rules: " + "; ".join(qc_elig["issues"]),
+                    "issues": qc_elig["issues"],
+                }
+            char["quasi_class_id"] = selected_qc["id"]
+
         s = compute_sheet(char, GAME)
         return 200, {
             "system": "Basic Fantasy RPG",
@@ -479,6 +508,10 @@ class FolioHandler(BaseHTTPRequestHandler):
                 "is_peon": bool(s.get("is_peon")),
                 "race": s["race"]["name"],
                 "class": s["cls"]["name"],
+                "class_display_name": s["class_display_name"],
+                "quasi_class_id": s["quasi_class_id"],
+                "quasi_class_name": s["quasi_class_name"],
+                "quasi_class_features": s["quasi_class_features"],
                 "level": s["level"],
                 "hp": s["hp"],
                 "hit_die": s["hd_label"],
@@ -502,6 +535,8 @@ class FolioHandler(BaseHTTPRequestHandler):
                 "remaining_gp": s["remaining_gp"],
                 "xp_adjustment_pct": s["xp_pct"],
                 "xp_for_next_level": s["xp_next"],
+                "base_xp_for_next_level": s["base_xp_next"],
+                "xp_surcharge_pct": s["xp_surcharge_pct"],
                 "ability_scores": s["scores"],
                 "ability_modifiers": s["mods"],
                 "saving_throws": s["saves"],
@@ -934,6 +969,21 @@ class FolioHandler(BaseHTTPRequestHandler):
                             "source": c.get("source", ""),
                         }
                         for cid, c in GAME.classes.items()
+                    ],
+                    "quasi_classes": [
+                        {
+                            "id": qcid,
+                            "name": qc["name"],
+                            "description": qc.get("description", ""),
+                            "allowed_base_classes": qc.get("allowed_base_classes", []),
+                            "ability_min": qc.get("ability_min", {}),
+                            "ability_max": qc.get("ability_max", {}),
+                            "xp_surcharge_pct": qc.get("xp_surcharge_pct", 0),
+                            "bonus_weapons": qc.get("bonus_weapons", []),
+                            "allowed_armor_additions": qc.get("allowed_armor_additions", []),
+                            "source": qc.get("source", ""),
+                        }
+                        for qcid, qc in sorted(GAME.quasi_classes.items(), key=lambda kv: kv[1]["name"].casefold())
                     ],
                     "encounters": [
                         {
@@ -1655,11 +1705,18 @@ class FolioHandler(BaseHTTPRequestHandler):
         if path == "/action/update_race_class":
             rid = self._first(form, "race_id", char.get("race_id", "human"))
             cid = self._first(form, "class_id", char.get("class_id", "fighter"))
+            qc_submitted = "quasi_class_id" in form
+            raw_qcid = (
+                self._first(form, "quasi_class_id", "").strip().lower()
+                if qc_submitted
+                else str(char.get("quasi_class_id") or "").strip().lower()
+            )
             hr = resolve_house_rules(char, GAME)
             new_rid = rid if rid in GAME.races else char.get("race_id", "human")
             new_cid = cid if cid in GAME.classes else char.get("class_id", "fighter")
             race = GAME.races[new_rid]
             cls_data = GAME.classes[new_cid]
+            cur_lvl = int(char.get("level", 1))
             elig = validate_race_class(char, race, cls_data, strict_rules=hr["strict_rules"])
             if hr["strict_rules"] and not elig["valid"]:
                 reason = "; ".join(elig["issues"][:2])
@@ -1671,10 +1728,56 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "#race-class",
                 )
                 return
+
+            new_qcid: str | None = None
+            qc_advisories: list[str] = []
+            qc_label = ""
+            if raw_qcid:
+                qc_data = GAME.quasi_classes.get(raw_qcid)
+                if qc_data is None:
+                    if not qc_submitted:
+                        new_qcid = raw_qcid
+                        qc_advisories.append(
+                            f"Quasi-class '{raw_qcid}' is not currently loaded; keeping stored reference."
+                        )
+                    else:
+                        self._redir_with_notice(
+                            "/",
+                            sid,
+                            f"Unknown quasi-class '{raw_qcid}'. Enable its plugin bundle under Data & Plugins.",
+                            "warn",
+                            "#race-class",
+                        )
+                        return
+                else:
+                    if cur_lvl == 0:
+                        self._redir_with_notice(
+                            "/",
+                            sid,
+                            f"Quasi-class '{qc_data['name']}' cannot be applied to a Level-0 Peon (select post-graduation).",
+                            "warn",
+                            "#race-class",
+                        )
+                        return
+                    qc_elig = validate_quasi_class(char, cls_data, qc_data, strict_rules=hr["strict_rules"])
+                    if hr["strict_rules"] and not qc_elig["valid"]:
+                        reason = "; ".join(qc_elig["issues"][:2])
+                        self._redir_with_notice(
+                            "/",
+                            sid,
+                            f"Blocked under strict rules ({cls_data['name']} · {qc_data['name']}): {reason} Disable Strict rules in Campaign House Rules to allow advisory mode.",
+                            "warn",
+                            "#race-class",
+                        )
+                        return
+                    new_qcid = qc_data["id"]
+                    qc_label = f" · {qc_data['name']}"
+                    qc_advisories.extend(qc_elig["advisories"])
+
             char["race_id"] = new_rid
             char["class_id"] = new_cid
+            char["quasi_class_id"] = new_qcid
             # Re-roll HP for new HD if switching race/class (Level-0 peons stay on 1d4)
-            cur_lvl = int(char.get("level", 1))
             con_mod = ability_mod(char["ability_scores"]["CON"], GAME)
             if cur_lvl == 0:
                 hd = 4
@@ -1696,16 +1799,23 @@ class FolioHandler(BaseHTTPRequestHandler):
             char["hp_rolls"] = rolls
             char["hp_override"] = None
             STORAGE.save_session(sid, char)
-            if elig.get("advisories"):
+            all_advisories = list(elig.get("advisories") or []) + qc_advisories
+            if all_advisories:
                 self._redir_with_notice(
                     "/",
                     sid,
-                    f"Updated to {race['name']} {cls_data['name']} (Advisory: {elig['advisories'][0]}; HP re-rolled on d{hd}).",
+                    f"Updated to {race['name']} {cls_data['name']}{qc_label} (Advisory: {all_advisories[0]}; HP re-rolled on d{hd}).",
                     "warn",
                     "#race-class",
                 )
             else:
-                self._redir_with_notice("/", sid, f"Updated to {race['name']} {cls_data['name']} (HP re-rolled on d{hd}).", "ok", "#race-class")
+                self._redir_with_notice(
+                    "/",
+                    sid,
+                    f"Updated to {race['name']} {cls_data['name']}{qc_label} (HP re-rolled on d{hd}).",
+                    "ok",
+                    "#race-class",
+                )
             return
 
         if path == "/action/update_house_rules":
@@ -1992,11 +2102,17 @@ class FolioHandler(BaseHTTPRequestHandler):
             cand_shid = shid if shid in GAME.shield_map() else char.get("shield_id", "none")
             race = GAME.races[char["race_id"]]
             cls_data = GAME.classes[char["class_id"]]
+            active_qc = (
+                GAME.quasi_classes.get(str(char.get("quasi_class_id") or "").strip().lower())
+                if int(char.get("level", 1)) != 0
+                else None
+            )
             armor_warnings = check_equipment_restrictions(
                 {"armor_id": cand_aid, "shield_id": cand_shid, "weapons": []},
                 race,
                 cls_data,
                 GAME,
+                quasi_class=active_qc,
             )
             if hr["strict_rules"] and armor_warnings:
                 self._redir_with_notice(
@@ -2022,11 +2138,17 @@ class FolioHandler(BaseHTTPRequestHandler):
                 hr = resolve_house_rules(char, GAME)
                 race = GAME.races[char["race_id"]]
                 cls_data = GAME.classes[char["class_id"]]
+                active_qc = (
+                    GAME.quasi_classes.get(str(char.get("quasi_class_id") or "").strip().lower())
+                    if int(char.get("level", 1)) != 0
+                    else None
+                )
                 weapon_warnings = check_equipment_restrictions(
                     {"armor_id": "none", "shield_id": "none", "weapons": [wid]},
                     race,
                     cls_data,
                     GAME,
+                    quasi_class=active_qc,
                 )
                 if hr["strict_rules"] and weapon_warnings:
                     self._redir_with_notice(

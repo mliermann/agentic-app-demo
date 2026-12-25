@@ -1,0 +1,7 @@
+{
+  "id": "supplement_quasi_classes",
+  "name": "Quasi-Classes Supplement (Curated)",
+  "version": "1.0",
+  "description": "Optional declarative archetype overlays (Archer, Bard, Holy, Militia, Mystic, Scout, Swashbuckler) layered onto base classes with a flat XP requirement surcharge. Excludes Barbarian (provided separately by supplement_barbarian).",
+  "author": "Basic Fantasy Folio"
+}

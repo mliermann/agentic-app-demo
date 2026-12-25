@@ -1,0 +1,21 @@
+{
+  "id": "holy",
+  "name": "Holy",
+  "source": "Plugin: Quasi-Classes Supplement (Curated)",
+  "description": "Devout champion consecrated to a temple, oath, or sacred cause—layered cleanly over a base Fighter or Cleric.",
+  "allowed_base_classes": ["fighter", "cleric"],
+  "ability_min": { "WIS": 13 },
+  "ability_max": {},
+  "xp_surcharge_pct": 10,
+  "bonus_weapons": ["mace", "warhammer", "longsword"],
+  "allowed_armor_additions": ["metal"],
+  "equipment_restrictions_override": {
+    "allow_shield": true,
+    "ignore_weapon_restriction_for_bonus": true
+  },
+  "features": [
+    "Detect Evil: Concentrating for one round reveals strongly aligned evil creatures, items, or desecrations within 60 ft.",
+    "Sacred Steadfastness: +1 bonus on saving throws against curses, fear, and unholy compulsions.",
+    "Vow of Service: Expected to tithe a tenth of treasure and uphold the tenets of their patron faith."
+  ]
+}

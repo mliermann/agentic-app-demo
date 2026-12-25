@@ -9,7 +9,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from .plugins import PluginRegistry, discover_and_load_plugins
+from .plugins import PluginRegistry, discover_and_load_plugins, validate_quasi_class_def
 from .random_tables import RandomTableHandler
 
 SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,48}$")
@@ -51,12 +51,14 @@ class GameData:
             self.custom_classes_dir = self.custom_data_dir / "classes"
             self.custom_encounters_dir = self.custom_data_dir / "encounters"
             self.custom_random_tables_dir = self.custom_data_dir / "random_tables"
+            self.custom_quasi_classes_dir = self.custom_data_dir / "quasi_classes"
         else:
             self.custom_data_dir = self.data_dir
             self.custom_races_dir = self.races_dir
             self.custom_classes_dir = self.classes_dir
             self.custom_encounters_dir = self.encounters_dir
             self.custom_random_tables_dir = self.random_tables_dir
+            self.custom_quasi_classes_dir = self.data_dir / "quasi_classes"
 
         if plugins_config is not None:
             self.plugins_config = Path(plugins_config)
@@ -81,10 +83,12 @@ class GameData:
         self.magic_items: dict[str, Any] = {}
         self.races: dict[str, dict[str, Any]] = {}
         self.classes: dict[str, dict[str, Any]] = {}
+        self.quasi_classes: dict[str, dict[str, Any]] = {}
         self.encounters: dict[str, dict[str, Any]] = {}
         self.random_tables: dict[str, dict[str, Any]] = {}
         self.race_files: dict[str, str] = {}
         self.class_files: dict[str, str] = {}
+        self.quasi_class_files: dict[str, str] = {}
         self.encounter_files: dict[str, str] = {}
         self.random_table_files: dict[str, str] = {}
         self.plugins_meta: list[dict[str, Any]] = []
@@ -171,6 +175,22 @@ class GameData:
                         except Exception as exc:
                             self.load_errors.append(f"Random table file {path.name}: {exc}")
 
+            self.quasi_classes = {}
+            self.quasi_class_files = {}
+            if self.custom_quasi_classes_dir.exists() and self.custom_quasi_classes_dir.is_dir():
+                for path in sorted(self.custom_quasi_classes_dir.glob("*.json")):
+                    obj = self._read_json(path, None)
+                    if obj is None:
+                        continue
+                    try:
+                        validated = validate_quasi_class_def(obj)
+                        if not validated.get("source"):
+                            validated["source"] = f"Custom JSON: {path.name}"
+                        self.quasi_classes[validated["id"]] = validated
+                        self.quasi_class_files[validated["id"]] = path.name
+                    except Exception as exc:
+                        self.load_errors.append(f"Quasi-class file {path.name}: {exc}")
+
             self.plugins_meta, self.registry = discover_and_load_plugins(
                 self.plugins_dir, self.plugins_config
             )
@@ -180,13 +200,16 @@ class GameData:
                 if rtid not in self.registry.random_tables and rt_data.get("include_in_notes"):
                     self.registry.register_random_table(rt_data)
 
-            # Merge plugin-registered races, classes, encounters, random tables, gear, weapons, starter packs
+            # Merge plugin-registered races, classes, quasi-classes, encounters, random tables, gear, weapons, starter packs
             for rid, race in self.registry.races.items():
                 race.setdefault("source", "Python Plugin")
                 self.races[rid] = race
             for cid, cls_data in self.registry.classes.items():
                 cls_data.setdefault("source", "Python Plugin")
                 self.classes[cid] = cls_data
+            for qcid, qc_data in self.registry.quasi_classes.items():
+                qc_data.setdefault("source", "Plugin")
+                self.quasi_classes[qcid] = qc_data
             for eid, enc_data in self.registry.encounters.items():
                 enc_data.setdefault("source", "Plugin")
                 self.encounters[eid] = enc_data

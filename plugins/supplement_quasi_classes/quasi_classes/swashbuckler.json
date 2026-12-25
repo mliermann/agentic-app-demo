@@ -1,0 +1,21 @@
+{
+  "id": "swashbuckler",
+  "name": "Swashbuckler",
+  "source": "Plugin: Quasi-Classes Supplement (Curated)",
+  "description": "Agile duelist, corsair, or rakish blade-artist relying on footwork, wit, and panache over heavy plate.",
+  "allowed_base_classes": ["fighter", "thief"],
+  "ability_min": { "DEX": 13, "CHA": 12 },
+  "ability_max": {},
+  "xp_surcharge_pct": 10,
+  "bonus_weapons": ["shortsword", "longsword", "dagger"],
+  "allowed_armor_additions": ["leather"],
+  "equipment_restrictions_override": {
+    "allow_shield": null,
+    "ignore_weapon_restriction_for_bonus": true
+  },
+  "features": [
+    "Dashing Parry: Fighting in leather or no armor without a shield grants +1 AC against a single chosen melee opponent.",
+    "Acrobatic Footwork: Gains +2 bonus on balance, vaulting, and rigging checks during dynamic combat.",
+    "Bold Panache: May substitute CHA modifier for morale/reaction bluffs when initiating flashy stunts."
+  ]
+}

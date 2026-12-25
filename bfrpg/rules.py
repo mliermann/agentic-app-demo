@@ -551,6 +551,7 @@ def create_random_character(
         "roll_history": roll_history,
         "race_id": race_id,
         "class_id": class_id,
+        "quasi_class_id": None,
         "hp_rolls": hp_rolls,
         "hp_override": None,
         "hp": hp,
@@ -1123,18 +1124,81 @@ def validate_race_class(
     }
 
 
+def validate_quasi_class(
+    char: dict[str, Any],
+    cls_data: dict[str, Any],
+    quasi_class: dict[str, Any],
+    strict_rules: bool = True,
+) -> dict[str, Any]:
+    """Return structured eligibility checks for an optional quasi-class overlay."""
+    scores = char.get("ability_scores") or {}
+    raw_issues: list[str] = []
+    qc_name = str(quasi_class.get("name") or quasi_class.get("id") or "Quasi-Class")
+
+    if int(char.get("level", 1)) == 0:
+        raw_issues.append(f"{qc_name} quasi-class cannot be applied to a Level-0 Peon (select post-graduation).")
+
+    allowed_base = [str(c).strip().lower() for c in (quasi_class.get("allowed_base_classes") or []) if str(c).strip()]
+    cls_id = str(cls_data.get("id") or "").strip().lower()
+    if allowed_base and cls_id not in allowed_base:
+        raw_issues.append(f"{qc_name} quasi-class cannot be applied to the {cls_data.get('name', cls_id)} class.")
+
+    for ab, minimum in (quasi_class.get("ability_min") or {}).items():
+        cur_val = int(scores.get(ab, 0))
+        if cur_val < int(minimum):
+            raw_issues.append(f"{qc_name} requires {ab} {minimum}+ (currently {cur_val}).")
+
+    for ab, maximum in (quasi_class.get("ability_max") or {}).items():
+        cur_val = int(scores.get(ab, 0))
+        if cur_val > int(maximum):
+            raw_issues.append(f"{qc_name} maximum {ab} is {maximum} (currently {cur_val}).")
+
+    if strict_rules:
+        return {
+            "valid": len(raw_issues) == 0,
+            "strict": True,
+            "issues": raw_issues,
+            "advisories": [],
+        }
+    return {
+        "valid": True,
+        "strict": False,
+        "issues": [],
+        "advisories": [f"[Relaxed] {msg}" for msg in raw_issues],
+    }
+
+
 def check_equipment_restrictions(
-    char: dict[str, Any], race: dict[str, Any], cls_data: dict[str, Any], game: GameData
+    char: dict[str, Any],
+    race: dict[str, Any],
+    cls_data: dict[str, Any],
+    game: GameData,
+    quasi_class: dict[str, Any] | None = None,
 ) -> list[str]:
     warnings: list[str] = []
     armor = game.armor_map().get(char.get("armor_id", "none"))
     shield = game.shield_map().get(char.get("shield_id", "none"))
-    allowed_armor = cls_data.get("armor_allowed", ["none", "leather", "metal"])
+    allowed_armor = list(cls_data.get("armor_allowed", ["none", "leather", "metal"]))
+    shield_allowed = bool(cls_data.get("shield_allowed", True))
+    bonus_weapons: set[str] = set()
+    ignore_wr_for_bonus = True
 
+    if isinstance(quasi_class, dict):
+        for cat in quasi_class.get("allowed_armor_additions") or []:
+            if cat not in allowed_armor:
+                allowed_armor.append(cat)
+        eq_ov = quasi_class.get("equipment_restrictions_override") or {}
+        if eq_ov.get("allow_shield") is not None:
+            shield_allowed = bool(eq_ov["allow_shield"])
+        if "ignore_weapon_restriction_for_bonus" in eq_ov:
+            ignore_wr_for_bonus = bool(eq_ov["ignore_weapon_restriction_for_bonus"])
+        bonus_weapons = {str(w).strip().lower() for w in (quasi_class.get("bonus_weapons") or []) if str(w).strip()}
+
+    cls_label = f"{cls_data['name']} ({quasi_class['name']})" if isinstance(quasi_class, dict) else cls_data["name"]
     if armor and armor.get("category", "none") not in allowed_armor:
-        warnings.append(f"{cls_data['name']} cannot wear {armor['name']}.")
-    if shield and shield["id"] != "none" and not cls_data.get("shield_allowed", True):
-        warnings.append(f"{cls_data['name']} cannot use a shield.")
+        warnings.append(f"{cls_label} cannot wear {armor['name']}.")
+    if shield and shield["id"] != "none" and not shield_allowed:
+        warnings.append(f"{cls_label} cannot use a shield.")
 
     w_map = game.weapon_map()
     cls_wr = cls_data.get("weapon_restriction", "none")
@@ -1144,9 +1208,10 @@ def check_equipment_restrictions(
         w = w_map.get(wid)
         if not w:
             continue
-        if cls_wr == "blunt_only" and not w.get("blunt", False):
+        is_bonus = ignore_wr_for_bonus and (str(wid).strip().lower() in bonus_weapons)
+        if not is_bonus and cls_wr == "blunt_only" and not w.get("blunt", False):
             warnings.append(f"{cls_data['name']} is restricted to blunt weapons ({w['name']}).")
-        if cls_wr == "mu_only" and not w.get("mu_allowed", False):
+        if not is_bonus and cls_wr == "mu_only" and not w.get("mu_allowed", False):
             warnings.append(f"{cls_data['name']} cannot wield {w['name']}.")
         if race_wr == "no_large_weapons" and w.get("large", False):
             warnings.append(f"{race['name']} cannot wield large/two-handed weapon ({w['name']}).")
@@ -1390,7 +1455,27 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
             "target": effective_target,
         })
 
-    # Prime requisite XP bonus/penalty + racial XP bonus
+    # Resolve optional quasi-class overlay (never applied to Level-0 peons)
+    raw_qc_id = str(char.get("quasi_class_id") or "").strip().lower() or None
+    quasi_class: dict[str, Any] | None = None
+    qc_missing_id: str | None = None
+    if not is_peon and raw_qc_id:
+        found_qc = getattr(game, "quasi_classes", {}).get(raw_qc_id)
+        if found_qc is not None:
+            quasi_class = found_qc
+        else:
+            qc_missing_id = raw_qc_id
+    xp_surcharge_pct = 0 if (is_peon or quasi_class is None) else int(quasi_class.get("xp_surcharge_pct", 0))
+    base_xp_next = next_lvl_data.get("xp") if (next_lvl_data and not is_peon) else None
+    xp_next = (
+        int(round(int(base_xp_next) * (1.0 + xp_surcharge_pct / 100.0)))
+        if (base_xp_next is not None and xp_surcharge_pct > 0)
+        else base_xp_next
+    )
+    qc_features = list(quasi_class.get("features") or []) if quasi_class else []
+    class_display_name = f"{cls_data['name']} · {quasi_class['name']}" if quasi_class else cls_data["name"]
+
+    # Prime requisite XP bonus/penalty + racial XP bonus (strictly separate from quasi-class xp_surcharge_pct)
     xp_pct = 0 if is_peon else int(race.get("xp_bonus_pct", 0))
     primes = [] if is_peon else cls_data.get("prime_requisites", [])
     if primes:
@@ -1537,12 +1622,22 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
             pass
 
     strict_rules = bool(house_rules.get("strict_rules", True))
-    eligibility = (
-        {"valid": True, "strict": strict_rules, "issues": [], "advisories": []}
-        if is_peon
-        else validate_race_class(char, race, cls_data, strict_rules=strict_rules)
+    if is_peon:
+        eligibility = {"valid": True, "strict": strict_rules, "issues": [], "advisories": []}
+    else:
+        eligibility = validate_race_class(char, race, cls_data, strict_rules=strict_rules)
+        if quasi_class is not None:
+            qc_elig = validate_quasi_class(char, cls_data, quasi_class, strict_rules=strict_rules)
+            eligibility["valid"] = bool(eligibility["valid"] and qc_elig["valid"])
+            eligibility["issues"].extend(qc_elig["issues"])
+            eligibility["advisories"].extend(qc_elig["advisories"])
+        elif qc_missing_id is not None:
+            eligibility["advisories"].append(
+                f"Quasi-class '{qc_missing_id}' is not currently loaded; showing base class values."
+            )
+    equip_warnings = (
+        [] if is_peon else check_equipment_restrictions(char, race, cls_data, game, quasi_class=quasi_class)
     )
-    equip_warnings = [] if is_peon else check_equipment_restrictions(char, race, cls_data, game)
     retinue_elig = retinue_eligibility(1 if is_peon else level, scores["CHA"], cls_data, game)
     if is_peon:
         retinue_elig = dict(retinue_elig)
@@ -1557,6 +1652,12 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
         "is_peon": is_peon,
         "race": race,
         "cls": cls_data,
+        "quasi_class": quasi_class,
+        "quasi_class_id": quasi_class["id"] if quasi_class else None,
+        "quasi_class_name": quasi_class["name"] if quasi_class else None,
+        "quasi_class_missing_id": qc_missing_id,
+        "quasi_class_features": qc_features,
+        "class_display_name": class_display_name,
         "house_rules": house_rules,
         "strict_rules": strict_rules,
         "level": level,
@@ -1601,7 +1702,9 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
         "initiative_mod": initiative_mod,
         "saves": saves,
         "wis_mental_saves": wis_mental,
-        "xp_next": next_lvl_data.get("xp") if next_lvl_data else None,
+        "xp_next": xp_next,
+        "base_xp_next": base_xp_next,
+        "xp_surcharge_pct": xp_surcharge_pct,
         "xp_pct": xp_pct,
         "languages": languages,
         "base_languages": base_langs,

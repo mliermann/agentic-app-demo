@@ -13,6 +13,109 @@ from typing import Any, Callable
 from .random_tables import RandomTableHandler, build_table_set_plugin_hooks
 
 SAFE_PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+VALID_ARMOR_CATEGORIES = {"none", "leather", "metal"}
+ABILITY_ABBRS = {"STR", "INT", "WIS", "DEX", "CON", "CHA"}
+
+
+def validate_quasi_class_def(data: dict[str, Any]) -> dict[str, Any]:
+    """Validate and normalize a declarative quasi-class overlay JSON object."""
+    if not isinstance(data, dict):
+        raise ValueError("Quasi-class definition must be a JSON object.")
+    raw_id = str(data.get("id") or "").strip().lower()
+    if not raw_id or not SAFE_PLUGIN_ID_RE.match(raw_id):
+        raise ValueError(f"Invalid quasi-class 'id': {data.get('id')!r}.")
+    name = str(data.get("name") or "").strip()
+    if not name:
+        raise ValueError(f"Quasi-class '{raw_id}' missing required 'name'.")
+
+    raw_surcharge = data.get("xp_surcharge_pct", 0)
+    if isinstance(raw_surcharge, bool) or not isinstance(raw_surcharge, int) or not (0 <= raw_surcharge <= 100):
+        raise ValueError(
+            f"Quasi-class '{raw_id}' invalid 'xp_surcharge_pct': {raw_surcharge!r} (expected integer 0..100)."
+        )
+
+    def _str_list(field: str, *, lower: bool = True) -> list[str]:
+        raw = data.get(field, [])
+        if raw is None:
+            return []
+        if not isinstance(raw, list):
+            raise ValueError(f"Quasi-class '{raw_id}' field '{field}' must be a JSON array.")
+        out: list[str] = []
+        seen: set[str] = set()
+        for item in raw:
+            if not isinstance(item, str):
+                raise ValueError(f"Quasi-class '{raw_id}' field '{field}' entries must be strings.")
+            clean = item.strip()
+            if lower:
+                clean = clean.lower()
+            key = clean.casefold()
+            if clean and key not in seen:
+                out.append(clean)
+                seen.add(key)
+        return out
+
+    def _ability_bounds(field: str) -> dict[str, int]:
+        raw = data.get(field, {})
+        if raw is None:
+            return {}
+        if not isinstance(raw, dict):
+            raise ValueError(f"Quasi-class '{raw_id}' field '{field}' must be a JSON object.")
+        out: dict[str, int] = {}
+        for k, v in raw.items():
+            ab = str(k).strip().upper()
+            if ab not in ABILITY_ABBRS:
+                raise ValueError(f"Quasi-class '{raw_id}' field '{field}' unknown ability '{k}'.")
+            if isinstance(v, bool) or not isinstance(v, int) or not (3 <= v <= 18):
+                raise ValueError(f"Quasi-class '{raw_id}' field '{field}.{ab}' must be an integer 3..18.")
+            out[ab] = v
+        return out
+
+    allowed_base_classes = _str_list("allowed_base_classes", lower=True)
+    bonus_weapons = _str_list("bonus_weapons", lower=True)
+    armor_additions = _str_list("allowed_armor_additions", lower=True)
+    for cat in armor_additions:
+        if cat not in VALID_ARMOR_CATEGORIES:
+            raise ValueError(
+                f"Quasi-class '{raw_id}' invalid armor category '{cat}' in 'allowed_armor_additions'."
+            )
+    features = _str_list("features", lower=False)
+    ability_min = _ability_bounds("ability_min")
+    ability_max = _ability_bounds("ability_max")
+
+    raw_override = data.get("equipment_restrictions_override", {})
+    if raw_override is None:
+        raw_override = {}
+    if not isinstance(raw_override, dict):
+        raise ValueError(f"Quasi-class '{raw_id}' field 'equipment_restrictions_override' must be a JSON object.")
+    allow_shield = raw_override.get("allow_shield")
+    if allow_shield is not None and not isinstance(allow_shield, bool):
+        raise ValueError(
+            f"Quasi-class '{raw_id}' field 'equipment_restrictions_override.allow_shield' must be boolean or null."
+        )
+    ignore_wr = raw_override.get("ignore_weapon_restriction_for_bonus", True)
+    if not isinstance(ignore_wr, bool):
+        raise ValueError(
+            f"Quasi-class '{raw_id}' field 'equipment_restrictions_override.ignore_weapon_restriction_for_bonus' must be boolean."
+        )
+
+    normalized: dict[str, Any] = {
+        "id": raw_id,
+        "name": name,
+        "source": str(data.get("source") or "").strip(),
+        "description": str(data.get("description") or "").strip(),
+        "allowed_base_classes": allowed_base_classes,
+        "ability_min": ability_min,
+        "ability_max": ability_max,
+        "xp_surcharge_pct": raw_surcharge,
+        "bonus_weapons": bonus_weapons,
+        "allowed_armor_additions": armor_additions,
+        "equipment_restrictions_override": {
+            "allow_shield": allow_shield,
+            "ignore_weapon_restriction_for_bonus": ignore_wr,
+        },
+        "features": features,
+    }
+    return normalized
 
 
 class PluginRegistry:
@@ -21,6 +124,7 @@ class PluginRegistry:
     def __init__(self) -> None:
         self.races: dict[str, dict[str, Any]] = {}
         self.classes: dict[str, dict[str, Any]] = {}
+        self.quasi_classes: dict[str, dict[str, Any]] = {}
         self.encounters: dict[str, dict[str, Any]] = {}
         self.hit_dice_overrides: dict[str, tuple[int, str]] = {}
         self.starter_packs: dict[str, dict[str, Any]] = {}
@@ -39,6 +143,10 @@ class PluginRegistry:
     def register_class(self, cls_data: dict[str, Any]) -> None:
         if isinstance(cls_data, dict) and cls_data.get("id") and cls_data.get("name"):
             self.classes[str(cls_data["id"])] = dict(cls_data)
+
+    def register_quasi_class(self, qc_data: dict[str, Any]) -> None:
+        validated = validate_quasi_class_def(qc_data)
+        self.quasi_classes[validated["id"]] = validated
 
     def register_encounter(self, encounter: dict[str, Any]) -> None:
         if isinstance(encounter, dict) and encounter.get("id") and encounter.get("name"):
@@ -188,10 +296,12 @@ class JsonSupplementPlugin:
         encounters: list[dict[str, Any]] | None = None,
         hit_dice_overrides: dict[str, int] | None = None,
         random_tables: list[dict[str, Any]] | None = None,
+        quasi_classes: list[dict[str, Any]] | None = None,
     ) -> None:
         self.info = info
         self.races = races
         self.classes = classes
+        self.quasi_classes = quasi_classes or []
         self.encounters = encounters or []
         self.hit_dice_overrides = hit_dice_overrides or {}
         self.random_tables = random_tables or []
@@ -207,6 +317,9 @@ class JsonSupplementPlugin:
             parts.append(f"{len(self.races)} race{'s' if len(self.races) != 1 else ''}")
         if self.classes:
             parts.append(f"{len(self.classes)} class{'es' if len(self.classes) != 1 else ''}")
+        if self.quasi_classes:
+            n_qc = len(self.quasi_classes)
+            parts.append(f"{n_qc} quasi-class{'es' if n_qc != 1 else ''}")
         if self.encounters:
             parts.append(f"{len(self.encounters)} encounter{'s' if len(self.encounters) != 1 else ''}")
         if self.random_tables:
@@ -238,6 +351,11 @@ class JsonSupplementPlugin:
             item = dict(cls_data)
             item.setdefault("source", default_source)
             registry.register_class(item)
+        for qc_data in self.quasi_classes:
+            item = dict(qc_data)
+            if not item.get("source"):
+                item["source"] = default_source
+            registry.register_quasi_class(item)
         for encounter in self.encounters:
             item = dict(encounter)
             item.setdefault("source", default_source)
@@ -271,6 +389,7 @@ class JsonPluginFactory:
       - ``plugin.json``               (required manifest: id, name, version, description, author)
       - ``races/*.json``              (optional race definitions, same schema as data/races/*.json)
       - ``classes/*.json``            (optional class definitions, same schema as data/classes/*.json)
+      - ``quasi_classes/*.json``      (optional declarative quasi-class archetype overlays)
       - ``encounters/*.json``         (optional encounter definitions, same schema as data/encounters/*.json)
       - ``random_tables/*.json``      (optional extensible random table sets for backgrounds or general use)
       - ``random_tables.json``        (optional JSON array of random table sets)
@@ -319,6 +438,8 @@ class JsonPluginFactory:
                     raise ValueError(f"{subdir}/{json_file.name} must define a non-empty 'levels' object.")
             if kind == "random_table":
                 data = RandomTableHandler.validate_table_set(data)
+            if kind == "quasi_class":
+                data = validate_quasi_class_def(data)
             entities.append(data)
         return entities
 
@@ -348,6 +469,7 @@ class JsonPluginFactory:
 
         races = cls._load_entity_dir(bundle_dir, "races", "race")
         classes = cls._load_entity_dir(bundle_dir, "classes", "class")
+        quasi_classes = cls._load_entity_dir(bundle_dir, "quasi_classes", "quasi_class")
         encounters = cls._load_entity_dir(bundle_dir, "encounters", "encounter")
         random_tables = cls._load_entity_dir(bundle_dir, "random_tables", "random_table")
 
@@ -422,6 +544,7 @@ class JsonPluginFactory:
             encounters=encounters,
             hit_dice_overrides=hit_dice_overrides,
             random_tables=random_tables,
+            quasi_classes=quasi_classes,
         )
 
 

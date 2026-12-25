@@ -1,0 +1,21 @@
+{
+  "id": "scout",
+  "name": "Scout",
+  "source": "Plugin: Quasi-Classes Supplement (Curated)",
+  "description": "Wilderness outrider, trailblazer, and forward observer adept at tracking, foraging, and quiet reconnaissance.",
+  "allowed_base_classes": ["fighter", "thief"],
+  "ability_min": { "DEX": 12, "WIS": 11 },
+  "ability_max": {},
+  "xp_surcharge_pct": 10,
+  "bonus_weapons": ["shortbow", "spear", "hand_axe", "dagger"],
+  "allowed_armor_additions": ["leather"],
+  "equipment_restrictions_override": {
+    "allow_shield": null,
+    "ignore_weapon_restriction_for_bonus": true
+  },
+  "features": [
+    "Wilderness Tracking: Follow fresh tracks outdoors on a 1–3 on d6 (improved in familiar terrain).",
+    "Foraging & Trailcraft: May sustain up to two companions per day when foraging in wilderness hexes.",
+    "Wary Outrider: Surprised only on a 1 on d6 while wearing leather or lighter armor."
+  ]
+}

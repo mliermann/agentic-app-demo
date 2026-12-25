@@ -1,0 +1,21 @@
+{
+  "id": "mystic",
+  "name": "Mystic",
+  "source": "Plugin: Quasi-Classes Supplement (Curated)",
+  "description": "Ascetic hermit, monastic adept, or hedge-oracle practicing quiet discipline and keen spiritual awareness.",
+  "allowed_base_classes": ["cleric", "magic_user", "thief"],
+  "ability_min": { "WIS": 13 },
+  "ability_max": {},
+  "xp_surcharge_pct": 10,
+  "bonus_weapons": ["quarterstaff", "sling", "dagger"],
+  "allowed_armor_additions": [],
+  "equipment_restrictions_override": {
+    "allow_shield": null,
+    "ignore_weapon_restriction_for_bonus": true
+  },
+  "features": [
+    "Iron Discipline: Unarmored Mystics gain +1 AC when wearing no armor and carrying no shield.",
+    "Still Mind: +2 bonus on saving throws against sleep, illusion, and mind-affecting enchantments.",
+    "Meditation: Resting quietly for one turn clears minor fatigue and doubles natural overnight recovery (2 HP/night)."
+  ]
+}

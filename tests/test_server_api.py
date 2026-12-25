@@ -882,6 +882,140 @@ class TestServerHttpAndApi(unittest.TestCase):
         self.assertNotIn("saved inactive", html_cleared)
         self.assertNotIn("Clear Inactive Languages", html_cleared)
 
+    def test_encounters_manage_plugins_link_resolves(self) -> None:
+        st0, _, root_html = self._get("/")
+        self.assertEqual(st0, 200)
+        ms = re.search(r"sid=([a-zA-Z0-9_-]{6,48})", root_html)
+        self.assertIsNotNone(ms)
+        sid = ms.group(1)  # type: ignore[union-attr]
+        st, _, html = self._get(f"/encounters?sid={sid}")
+        self.assertEqual(st, 200)
+        m = re.search(r'href="([^"]+)"[^>]*>Manage Encounter Plugins</a>', html)
+        self.assertIsNotNone(m)
+        target = m.group(1)  # type: ignore[union-attr]
+        self.assertEqual(target, f"/extensions?sid={sid}")
+        st2, _, ext_html = self._get(target)
+        self.assertEqual(st2, 200)
+        self.assertIn("Plugins", ext_html)
+
+    def test_quasi_classes_disabled_by_default_and_enabled_api_web_flow(self) -> None:
+        from bfrpg.plugins import read_enabled_plugins, write_enabled_plugins
+
+        # When disabled (default), generator hides quasi-class selector and /extensions hides table
+        _, _, home_off = self._get("/")
+        self.assertNotIn('id="quasi_class_id"', home_off)
+        _, _, ext_off = self._get("/extensions")
+        self.assertNotIn("Loaded Quasi-Classes", ext_off)
+
+        orig_enabled = read_enabled_plugins(server.GAME.plugins_config)
+        try:
+            enabled = set(orig_enabled)
+            enabled.add("supplement_quasi_classes")
+            write_enabled_plugins(server.GAME.plugins_config, enabled)
+            server.GAME.reload()
+
+            # 1. /api/options lists sorted quasi-classes
+            st_opts, _, raw_opts = self._get("/api/options")
+            self.assertEqual(st_opts, 200)
+            opts = json.loads(raw_opts)
+            qc_ids = [item["id"] for item in opts["quasi_classes"]]
+            self.assertIn("archer", qc_ids)
+            self.assertIn("holy", qc_ids)
+            self.assertNotIn("barbarian", qc_ids)
+
+            # 2. /metrics exposes bfrpg_loaded_quasi_classes
+            _, _, metrics_txt = self._get("/metrics")
+            self.assertIn("bfrpg_loaded_quasi_classes 7", metrics_txt)
+
+            # 3. /api/character valid, unknown, Level-0 peon, and ineligible strict errors
+            st_ok, _, raw_ok = self._get("/api/character?race_id=human&class_id=fighter&quasi_class_id=militia&level=1&seed=11")
+            self.assertEqual(st_ok, 200)
+            d_ok = json.loads(raw_ok)
+            self.assertEqual(d_ok["computed"]["quasi_class_id"], "militia")
+            self.assertEqual(d_ok["computed"]["xp_surcharge_pct"], 5)
+            self.assertEqual(
+                d_ok["computed"]["xp_for_next_level"],
+                int(round(d_ok["computed"]["base_xp_for_next_level"] * 1.05)),
+            )
+
+            with self.assertRaises(urllib.error.HTTPError) as bad_unknown:
+                urllib.request.urlopen(self.base_url + "/api/character?quasi_class_id=nope", timeout=10)
+            self.assertEqual(bad_unknown.exception.code, 400)
+
+            with self.assertRaises(urllib.error.HTTPError) as bad_lvl0:
+                urllib.request.urlopen(self.base_url + "/api/character?level=0&quasi_class_id=militia", timeout=10)
+            self.assertEqual(bad_lvl0.exception.code, 400)
+
+            with self.assertRaises(urllib.error.HTTPError) as bad_cls:
+                urllib.request.urlopen(
+                    self.base_url + "/api/character?race_id=human&class_id=magic_user&quasi_class_id=militia&strict_rules=true",
+                    timeout=10,
+                )
+            self.assertEqual(bad_cls.exception.code, 400)
+
+            # 4. /extensions renders read-only table (no CRUD form for quasi-classes)
+            st_ext, _, ext_on = self._get("/extensions")
+            self.assertEqual(st_ext, 200)
+            self.assertIn("Loaded Quasi-Classes (7)", ext_on)
+            self.assertIn("Read-only discovery", ext_on)
+            self.assertNotIn("/action/save_custom_quasi_class", ext_on)
+            self.assertNotIn("/action/delete_custom_quasi_class", ext_on)
+            self.assertNotIn("<script", ext_on.lower())
+
+            # 5. Web PRG flow: selector visible, strict block, valid selection, sheet display
+            _, _, root_html = self._get("/")
+            ms = re.search(r"sid=([a-zA-Z0-9_-]{6,48})", root_html)
+            self.assertIsNotNone(ms)
+            sid = ms.group(1)  # type: ignore[union-attr]
+            self.assertIn('id="quasi_class_id"', root_html)
+
+            self._post_form_noredirect(
+                "/action/update_abilities",
+                {"sid": sid, "ab_STR": "13", "ab_INT": "12", "ab_WIS": "14", "ab_DEX": "14", "ab_CON": "12", "ab_CHA": "12"},
+            )
+
+            # Strict block for Magic-User + Militia
+            code, loc = self._post_form_noredirect(
+                "/action/update_race_class",
+                {"sid": sid, "race_id": "human", "class_id": "magic_user", "quasi_class_id": "militia"},
+            )
+            self.assertEqual(code, 303)
+            self.assertIn("kind=warn", loc)
+            self.assertIn("Blocked+under+strict+rules", loc)
+
+            # Valid Holy Cleric
+            code, loc = self._post_form_noredirect(
+                "/action/update_race_class",
+                {"sid": sid, "race_id": "human", "class_id": "cleric", "quasi_class_id": "holy"},
+            )
+            self.assertEqual(code, 303)
+            self.assertIn("kind=ok", loc)
+
+            _, _, sheet_html = self._get(f"/sheet?sid={sid}")
+            self.assertIn("Cleric · Holy", sheet_html)
+            self.assertIn("+10% QC", sheet_html)
+            self.assertNotIn("<script", sheet_html.lower())
+
+            # Armor & weapon update honors Holy overlay (longsword allowed for Holy Cleric)
+            code, loc = self._post_form_noredirect("/action/update_armor", {"sid": sid, "armor_id": "chain_mail", "shield": "1"})
+            self.assertEqual(code, 303)
+            code, loc = self._post_form_noredirect("/action/add_weapon", {"sid": sid, "weapon_id": "longsword"})
+            self.assertEqual(code, 303)
+            self.assertIn("kind=ok", loc)
+
+            # Level-0 graduation form on /party does NOT include quasi_class_id selector
+            self._post_form_noredirect("/action/generate_funnel", {"sid": sid, "count": "4", "roll_method": "3d6_order"})
+            _, _, party_html = self._get(f"/party?sid={sid}")
+            self.assertNotIn('name="quasi_class_id"', party_html)
+
+            # Level-0 generator disables quasi_class_id selector
+            self._post_form_noredirect("/action/randomize_character", {"sid": sid, "level": "0", "roll_method": "3d6_order"})
+            _, _, home_lvl0 = self._get(f"/?sid={sid}")
+            self.assertIn('id="quasi_class_id" name="quasi_class_id" disabled', home_lvl0)
+        finally:
+            write_enabled_plugins(server.GAME.plugins_config, orig_enabled)
+            server.GAME.reload()
+
 
 if __name__ == "__main__":
     unittest.main()

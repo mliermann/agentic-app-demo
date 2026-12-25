@@ -15,6 +15,7 @@ from bfrpg.plugins import (
     PluginRegistry,
     discover_and_load_plugins,
     read_enabled_plugins,
+    validate_quasi_class_def,
     write_enabled_plugins,
 )
 from bfrpg.random_tables import RandomTableHandler
@@ -687,6 +688,87 @@ class TestNewRaceSupplementPlugins(unittest.TestCase):
                 sheet = compute_sheet(char, game)
                 self.assertEqual(sheet["race"]["id"], rid)
                 self.assertGreaterEqual(sheet["hp"], 1)
+
+
+class TestQuasiClassPlugins(unittest.TestCase):
+    EXPECTED_IDS = {"archer", "bard", "holy", "militia", "mystic", "scout", "swashbuckler"}
+
+    def test_supplement_quasi_classes_disabled_by_default_and_curated_roster(self) -> None:
+        game = GameData(ROOT_DIR)
+        self.assertEqual(game.quasi_classes, {})
+        by_id = {p["id"]: p for p in game.plugins_meta}
+        self.assertIn("supplement_quasi_classes", by_id)
+        meta = by_id["supplement_quasi_classes"]
+        self.assertIsNone(meta.get("error"))
+        self.assertEqual(meta.get("kind"), "JSON Bundle")
+        self.assertFalse(meta.get("enabled"))
+        self.assertIn("7 quasi-classes", str(meta.get("provides", "")))
+
+    def test_enable_supplement_and_readonly_custom_quasi_classes_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copytree(
+                ROOT_DIR / "data",
+                work / "data",
+                ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+            )
+            shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+
+            cfg = work / "data" / "plugins_config.json"
+            enabled = read_enabled_plugins(cfg)
+            enabled.add("supplement_quasi_classes")
+            write_enabled_plugins(cfg, enabled)
+
+            storage_dir = work / "storage"
+            custom_qc_dir = storage_dir / "custom_data" / "quasi_classes"
+            custom_qc_dir.mkdir(parents=True)
+            (custom_qc_dir / "hedge_knight.json").write_text(
+                json.dumps(
+                    {
+                        "id": "hedge_knight",
+                        "name": "Hedge Knight",
+                        "allowed_base_classes": ["fighter"],
+                        "ability_min": {"STR": 11},
+                        "xp_surcharge_pct": 5,
+                        "bonus_weapons": ["longsword", "longsword"],
+                        "features": ["Tournament renown"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            shutil.copy(cfg, storage_dir / "plugins_config.json")
+
+            game = GameData(
+                work,
+                data_dir=work / "data",
+                plugins_dir=work / "plugins",
+                storage_dir=storage_dir,
+            )
+            self.assertEqual(game.load_errors, [])
+            self.assertTrue(self.EXPECTED_IDS.issubset(game.quasi_classes.keys()))
+            self.assertNotIn("barbarian", game.quasi_classes)
+            self.assertIn("hedge_knight", game.quasi_classes)
+            self.assertEqual(game.quasi_classes["hedge_knight"]["bonus_weapons"], ["longsword"])
+            # Read-only discovery only: no CRUD save/delete methods on GameData
+            self.assertFalse(hasattr(game, "save_custom_quasi_class"))
+            self.assertFalse(hasattr(game, "delete_custom_quasi_class"))
+
+    def test_validate_quasi_class_def_rejects_malformed_schemas(self) -> None:
+        bad_cases = [
+            {"id": "../bad", "name": "Bad"},
+            {"id": "ok_id", "name": ""},
+            {"id": "ok_id", "name": "Bool XP", "xp_surcharge_pct": True},
+            {"id": "ok_id", "name": "Neg XP", "xp_surcharge_pct": -5},
+            {"id": "ok_id", "name": "Huge XP", "xp_surcharge_pct": 101},
+            {"id": "ok_id", "name": "Bad Armor", "allowed_armor_additions": ["mithril"]},
+            {"id": "ok_id", "name": "Bad Ability", "ability_min": {"LCK": 12}},
+            {"id": "ok_id", "name": "Low Ability", "ability_min": {"DEX": 2}},
+            {"id": "ok_id", "name": "High Ability", "ability_max": {"WIS": 19}},
+            {"id": "ok_id", "name": "Bad Shield", "equipment_restrictions_override": {"allow_shield": "yes"}},
+        ]
+        for case in bad_cases:
+            with self.assertRaises(ValueError, msg=f"Expected ValueError for {case!r}"):
+                validate_quasi_class_def(case)
 
 
 if __name__ == "__main__":

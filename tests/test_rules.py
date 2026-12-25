@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import random
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
 from bfrpg.data_loader import GameData
+from bfrpg.plugins import read_enabled_plugins, write_enabled_plugins
 from bfrpg.rules import (
     ABILITY_KEYS,
     ability_charisma_details,
@@ -32,6 +35,7 @@ from bfrpg.rules import (
     roll_hit_points,
     roll_single_ability,
     roll_starting_gold,
+    validate_quasi_class,
     validate_race_class,
 )
 
@@ -556,6 +560,102 @@ class TestLevelZeroFunnel(unittest.TestCase):
         char["bonus_languages"] = None
         s_none = compute_sheet(char, self.game)
         self.assertEqual(s_none["languages"], ["Common", "Elvish"])
+
+    def _make_qc_game(self, tmp: str, extra_plugins: tuple[str, ...] = ()) -> GameData:
+        work = Path(tmp)
+        shutil.copytree(
+            ROOT_DIR / "data",
+            work / "data",
+            ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+        )
+        shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+        cfg = work / "data" / "plugins_config.json"
+        enabled = read_enabled_plugins(cfg)
+        enabled.add("supplement_quasi_classes")
+        enabled.update(extra_plugins)
+        write_enabled_plugins(cfg, enabled)
+        return GameData(work)
+
+    def test_quasi_class_xp_surcharge_no_double_penalty_and_stacking(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            game = self._make_qc_game(tmp, extra_plugins=("supplement_half_humans",))
+            char = create_random_character(
+                game,
+                rng=random.Random(9),
+                forced_race_id="half_elf",
+                allowed_class_ids=["fighter"],
+                level=1,
+            )
+            char["ability_scores"] = {"STR": 16, "INT": 12, "WIS": 12, "DEX": 14, "CON": 12, "CHA": 12}
+            self.assertIsNone(char.get("quasi_class_id"))
+
+            s_base = compute_sheet(char, game)
+            # Half-Elf +5% race XP bonus + STR 16 (+10% Prime Requisite) = +15% earned XP rate
+            self.assertEqual(s_base["xp_pct"], 15)
+            self.assertEqual(s_base["xp_surcharge_pct"], 0)
+            base_xp_next = s_base["xp_next"]
+            self.assertIsNotNone(base_xp_next)
+
+            char["quasi_class_id"] = "archer"  # +10% flat XP surcharge on xp_next only
+            s_qc = compute_sheet(char, game)
+            self.assertEqual(s_qc["xp_pct"], 15)  # NO double penalty on earned XP rate
+            self.assertEqual(s_qc["xp_surcharge_pct"], 10)
+            self.assertEqual(s_qc["base_xp_next"], base_xp_next)
+            self.assertEqual(s_qc["xp_next"], int(round(base_xp_next * 1.10)))
+            self.assertEqual(s_qc["class_display_name"], "Fighter · Archer")
+            self.assertTrue(s_qc["quasi_class_features"])
+
+    def test_quasi_class_eligibility_equipment_overrides_and_missing_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            game = self._make_qc_game(tmp)
+            archer = game.quasi_classes["archer"]
+            holy = game.quasi_classes["holy"]
+
+            # 1. Level-0 peon disallowed
+            peon = create_random_character(game, rng=random.Random(3), level=0, forced_race_id="human")
+            peon["ability_scores"]["DEX"] = 15
+            peon_elig = validate_quasi_class(peon, game.classes["fighter"], archer, strict_rules=True)
+            self.assertFalse(peon_elig["valid"])
+            peon["quasi_class_id"] = "archer"
+            s_peon = compute_sheet(peon, game)
+            self.assertIsNone(s_peon["quasi_class"])
+            self.assertEqual(s_peon["xp_surcharge_pct"], 0)
+
+            # 2. Allowed base class & ability_min under strict vs relaxed mode
+            mu = create_random_character(game, rng=random.Random(4), forced_race_id="human", allowed_class_ids=["magic_user"], level=1)
+            mu["ability_scores"]["DEX"] = 10
+            strict_res = validate_quasi_class(mu, game.classes["magic_user"], archer, strict_rules=True)
+            self.assertFalse(strict_res["valid"])
+            self.assertGreaterEqual(len(strict_res["issues"]), 2)
+            relaxed_res = validate_quasi_class(mu, game.classes["magic_user"], archer, strict_rules=False)
+            self.assertTrue(relaxed_res["valid"])
+            self.assertTrue(all(a.startswith("[Relaxed]") for a in relaxed_res["advisories"]))
+
+            # 3. Equipment restrictions: Holy Cleric can use longsword (bonus_weapon), metal armor, and shield
+            cleric = create_random_character(game, rng=random.Random(5), forced_race_id="human", allowed_class_ids=["cleric"], level=1)
+            cleric["ability_scores"]["WIS"] = 14
+            cleric["armor_id"] = "chain_mail"
+            cleric["shield"] = True
+            cleric["weapons"] = ["longsword"]
+            base_warns = check_equipment_restrictions(cleric, game.races["human"], game.classes["cleric"], game)
+            self.assertTrue(any("longsword" in w.lower() for w in base_warns))
+            qc_warns = check_equipment_restrictions(cleric, game.races["human"], game.classes["cleric"], game, quasi_class=holy)
+            self.assertFalse(any("longsword" in w.lower() for w in qc_warns))
+
+            # Racial no_large_weapons MUST remain enforced even with bonus_weapons
+            half_archer = create_random_character(game, rng=random.Random(6), forced_race_id="halfling", allowed_class_ids=["thief"], level=1)
+            half_archer["ability_scores"]["DEX"] = 14
+            half_archer["weapons"] = ["longbow"]
+            racial_warns = check_equipment_restrictions(half_archer, game.races["halfling"], game.classes["thief"], game, quasi_class=archer)
+            self.assertTrue(any("longbow" in w.lower() or "large" in w.lower() for w in racial_warns))
+
+            # 4. Missing/disabled quasi-class plugin emits non-blocking advisory & preserves base stats
+            cleric["quasi_class_id"] = "nonexistent_overlay"
+            s_missing = compute_sheet(cleric, game)
+            self.assertIsNone(s_missing["quasi_class"])
+            self.assertEqual(s_missing["quasi_class_missing_id"], "nonexistent_overlay")
+            self.assertEqual(s_missing["xp_surcharge_pct"], 0)
+            self.assertTrue(any("nonexistent_overlay" in a for a in s_missing["eligibility"]["advisories"]))
 
 
 if __name__ == "__main__":
