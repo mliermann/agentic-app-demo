@@ -1016,6 +1016,112 @@ class TestServerHttpAndApi(unittest.TestCase):
             write_enabled_plugins(server.GAME.plugins_config, orig_enabled)
             server.GAME.reload()
 
+    def test_secondary_skills_and_cantrips_web_and_api(self) -> None:
+        from bfrpg.plugins import read_enabled_plugins, write_enabled_plugins
+
+        # Disabled by default: /api/options reports false / empty
+        _, _, opts_off_raw = self._get("/api/options")
+        opts_off = json.loads(opts_off_raw)
+        self.assertFalse(opts_off["cantrip_slots_enabled"])
+        self.assertEqual(opts_off["secondary_skills_tables"], [])
+
+        orig_enabled = read_enabled_plugins(server.GAME.plugins_config)
+        try:
+            enabled = set(orig_enabled)
+            enabled.update({"supplement_secondary_skills", "supplement_cantrips"})
+            write_enabled_plugins(server.GAME.plugins_config, enabled)
+            server.GAME.reload()
+
+            # 1. /api/options reflects enabled bundles
+            _, _, opts_on_raw = self._get("/api/options")
+            opts_on = json.loads(opts_on_raw)
+            self.assertTrue(opts_on["cantrip_slots_enabled"])
+            self.assertEqual([t["id"] for t in opts_on["secondary_skills_tables"]], ["secondary_skills"])
+
+            # 2. /api/character: Cleric L1 gets 1 Orison in cantrips_known, separate from spells_known
+            st_c, _, raw_c = self._get("/api/character?race_id=human&class_id=cleric&level=1&seed=19")
+            self.assertEqual(st_c, 200)
+            dc = json.loads(raw_c)
+            self.assertEqual(dc["computed"]["cantrip_slots"], 1)
+            self.assertEqual(len(dc["character"]["cantrips_known"]), 1)
+            self.assertEqual(dc["character"]["spells_known"], [])
+            # Not auto-rolled without opt-in
+            self.assertEqual(dc["computed"]["secondary_skills"], [])
+
+            # Opt-in secondary skill via API
+            st_sk, _, raw_sk = self._get(
+                "/api/character?race_id=human&class_id=fighter&level=1&include_optional_plugins=secondary_skills&seed=19"
+            )
+            self.assertEqual(st_sk, 200)
+            dsk = json.loads(raw_sk)
+            self.assertEqual(len(dsk["computed"]["secondary_skills"]), 1)
+
+            # Level-0 peon via API gets neither cantrips nor secondary skills
+            st_p0, _, raw_p0 = self._get("/api/character?level=0&include_optional_plugins=secondary_skills&seed=19")
+            self.assertEqual(st_p0, 200)
+            dp0 = json.loads(raw_p0)
+            self.assertEqual(dp0["computed"]["cantrip_slots"], 0)
+            self.assertEqual(dp0["computed"]["cantrips_known"], [])
+            self.assertEqual(dp0["computed"]["secondary_skills"], [])
+
+            # 3. Web PRG flow: Magic-User shows Cantrips / Orisons (L0) with separate name="cantrips_known"
+            _, _, root_html = self._get("/")
+            ms = re.search(r"sid=([a-zA-Z0-9_-]{6,48})", root_html)
+            self.assertIsNotNone(ms)
+            sid = ms.group(1)  # type: ignore[union-attr]
+
+            self._post_form_noredirect(
+                "/action/update_abilities",
+                {"sid": sid, "ab_STR": "12", "ab_INT": "14", "ab_WIS": "14", "ab_DEX": "12", "ab_CON": "12", "ab_CHA": "12"},
+            )
+            self._post_form_noredirect(
+                "/action/update_race_class", {"sid": sid, "race_id": "human", "class_id": "magic_user"}
+            )
+            _, _, mu_home = self._get(f"/?sid={sid}")
+            self.assertIn("Cantrips / Orisons (L0)", mu_home)
+            self.assertIn('name="cantrips_known"', mu_home)
+            self.assertIn("Roll Secondary Skill", mu_home)
+            self.assertNotIn("<script", mu_home.lower())
+
+            # Save separate cantrips_known & spells_known (Option B)
+            code, loc = self._post_form_noredirect(
+                "/action/update_spells",
+                [
+                    ("sid", sid),
+                    ("cantrips_known", "Prestidigitation"),
+                    ("cantrips_known", "Spark"),
+                    ("spells_known", "Read Magic"),
+                ],
+            )
+            self.assertEqual(code, 303)
+            self.assertIn("kind=ok", loc)
+
+            # Manual roll secondary skill
+            code, loc = self._post_form_noredirect(
+                "/action/roll_background", {"sid": sid, "plugin_id": "secondary_skills"}
+            )
+            self.assertEqual(code, 303)
+            self.assertIn("kind=ok", loc)
+
+            _, _, sheet_html = self._get(f"/sheet?sid={sid}")
+            self.assertIn("Cantrips / Orisons (L0):", sheet_html)
+            self.assertIn("Prestidigitation, Spark", sheet_html)
+            self.assertIn("Read Magic", sheet_html)
+            self.assertIn("SECONDARY SKILLS &amp; SPECIALTIES (REF.)", sheet_html)
+            self.assertNotIn("<script", sheet_html.lower())
+
+            # Level-0 peon blocks manual secondary skill roll cleanly
+            self._post_form_noredirect("/action/randomize_character", {"sid": sid, "level": "0", "roll_method": "3d6_order"})
+            code, loc = self._post_form_noredirect(
+                "/action/roll_background", {"sid": sid, "plugin_id": "secondary_skills"}
+            )
+            self.assertEqual(code, 303)
+            self.assertIn("kind=warn", loc)
+            self.assertIn("Level-0", loc)
+        finally:
+            write_enabled_plugins(server.GAME.plugins_config, orig_enabled)
+            server.GAME.reload()
+
 
 if __name__ == "__main__":
     unittest.main()

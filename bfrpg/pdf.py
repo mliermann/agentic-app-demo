@@ -506,10 +506,24 @@ def _draw_character_sheet_on_canvas(c: _PdfCanvas, char: dict[str, Any], game: G
     if s["turn_undead"]:
         tu = "  |  ".join(f"{k}: {v}" for k, v in s["turn_undead"].items())
         bottom_blocks.append((f"Turn Undead -- Level {s['level']} (d20 >= target)", tu))
-    if s["spell_slots"] or char.get("spells_known"):
-        slot_hdr = ", ".join(f"L{k}:{v}" for k, v in s["spell_slots"].items()) if s["spell_slots"] else "None"
-        known_txt = ", ".join(char.get("spells_known") or []) or "None prepared"
-        bottom_blocks.append((f"Spells ({slot_hdr})", known_txt))
+    if s["spell_slots"] or s.get("cantrips_known") or char.get("spells_known"):
+        slot_hdr = ", ".join(
+            f"L0:{v}" if k == "0" else f"L{k}:{v}"
+            for k, v in s["spell_slots"].items()
+        ) if s["spell_slots"] else "None"
+        sp_lines: list[str] = []
+        if s.get("cantrips_known"):
+            sp_lines.append("Cantrips/Orisons (L0): " + ", ".join(s["cantrips_known"]))
+        if char.get("spells_known"):
+            sp_lines.append("Spells: " + ", ".join(char["spells_known"]))
+        known_txt = "\n".join(sp_lines) if sp_lines else "None prepared"
+        bottom_blocks.append((f"Cantrips & Spells ({slot_hdr})" if s.get("cantrip_slots") or s.get("cantrips_known") else f"Spells ({slot_hdr})", known_txt))
+    if s.get("secondary_skills"):
+        sk_lines = [
+            f"* {sk['text']} -- {sk['skill_bonus']}" if sk.get("skill_bonus") else f"* {sk['text']}"
+            for sk in s["secondary_skills"]
+        ]
+        bottom_blocks.append(("Secondary Skills & Specialties (Ref.)", "\n".join(sk_lines)))
     if s["retinue_retainers"]:
         ret_lines = [
             f"* {r.get('name', 'Retainer')} ({r.get('race_name', '')} {r.get('class_name', '')} L{r.get('level', 1)}) -- "

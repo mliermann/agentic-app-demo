@@ -1,0 +1,162 @@
+{
+  "magic_user": {
+    "0": [
+      {
+        "name": "Prestidigitation",
+        "range": "10 ft",
+        "duration": "1 turn",
+        "desc": "Minor harmless trick: chill or warm a cup, clean a garment, tint an object, or conjure a faint chime."
+      },
+      {
+        "name": "Spark",
+        "range": "5 ft",
+        "duration": "Instantaneous",
+        "desc": "Snaps a tiny flame capable of lighting dry tinder, a candle wick, or a lantern."
+      },
+      {
+        "name": "Mage Hand",
+        "range": "20 ft",
+        "duration": "1 round",
+        "desc": "Moves a single unattended object weighing up to 5 lbs slowly through the air."
+      },
+      {
+        "name": "Detect Magic (Minor)",
+        "range": "10 ft",
+        "duration": "1 round",
+        "desc": "Reveals whether a single touched or nearby item radiates a lingering magical aura."
+      },
+      {
+        "name": "Message",
+        "range": "60 ft",
+        "duration": "1 round",
+        "desc": "Whispers a brief sentence heard only by one visible creature within range."
+      },
+      {
+        "name": "Mend",
+        "range": "Touch",
+        "duration": "Instantaneous",
+        "desc": "Closes a minor tear, crack, or split in a small non-magical cloth, leather, or wood item."
+      }
+    ]
+  },
+  "cleric": {
+    "0": [
+      {
+        "name": "Orison of Light",
+        "range": "Touch",
+        "duration": "1 turn",
+        "desc": "Causes a holy symbol or pebble to glow like a bright candle (10 ft radius)."
+      },
+      {
+        "name": "Guidance",
+        "range": "Touch",
+        "duration": "1 round",
+        "desc": "Offers a brief prayer granting +1 on the target's next non-combat ability check."
+      },
+      {
+        "name": "Purify Cup",
+        "range": "Touch",
+        "duration": "Instantaneous",
+        "desc": "Renders a single waterskin or meal clean, fresh, and free of ordinary spoilage."
+      },
+      {
+        "name": "Stabilize",
+        "range": "Touch",
+        "duration": "Instantaneous",
+        "desc": "Stops minor bleeding and steadies an unconscious or gravely wounded ally."
+      },
+      {
+        "name": "Preserve Ration",
+        "range": "Touch",
+        "duration": "24 hours",
+        "desc": "Keeps one day's perishable food or herbs fresh against heat and damp."
+      },
+      {
+        "name": "Sacred Sign",
+        "range": "Self",
+        "duration": "1 round",
+        "desc": "Marks the cleric's forehead with a faint radiance recognized by faithful observers."
+      }
+    ]
+  },
+  "druid": {
+    "0": [
+      {
+        "name": "Druidcraft",
+        "range": "15 ft",
+        "duration": "Instantaneous",
+        "desc": "Predicts local weather for the next 4 hours, opens a bud, or scents the air with pine."
+      },
+      {
+        "name": "Leaf Whisper",
+        "range": "30 ft",
+        "duration": "1 round",
+        "desc": "Carries a short spoken warning through rustling leaves to an ally in view."
+      },
+      {
+        "name": "Kindle Moss",
+        "range": "Touch",
+        "duration": "Instantaneous",
+        "desc": "Ignites dry moss, twigs, or punkwood with a slow, smoky ember."
+      },
+      {
+        "name": "Find Water",
+        "range": "30 ft",
+        "duration": "Instantaneous",
+        "desc": "Indicates the direction toward the nearest drinkable moisture or dew."
+      },
+      {
+        "name": "Soothe Beast",
+        "range": "15 ft",
+        "duration": "1 turn",
+        "desc": "Calms a startled domestic animal or pack mount so it does not bolt."
+      },
+      {
+        "name": "Thorn Prick",
+        "range": "Touch",
+        "duration": "Instantaneous",
+        "desc": "Sprouts a tiny briar to scratch a mark in bark or snip a thin twine."
+      }
+    ]
+  },
+  "necromancer": {
+    "0": [
+      {
+        "name": "Grave Chill",
+        "range": "10 ft",
+        "duration": "1 round",
+        "desc": "Drops the temperature around a small object or cup to an icy frost."
+      },
+      {
+        "name": "Corpse Candle",
+        "range": "15 ft",
+        "duration": "1 turn",
+        "desc": "Summons a pale blue floating mote giving dim light over a 10 ft radius."
+      },
+      {
+        "name": "Bone Knack",
+        "range": "Touch",
+        "duration": "Instantaneous",
+        "desc": "Tells a creature's rough age and whether its bones broke within the last season."
+      },
+      {
+        "name": "Snuff Flame",
+        "range": "20 ft",
+        "duration": "Instantaneous",
+        "desc": "Extinguishes a single candle, torch, or small open flame with a cold draft."
+      },
+      {
+        "name": "Toll of Dread",
+        "range": "30 ft",
+        "duration": "Instantaneous",
+        "desc": "Sounds a faint distant bell or soft scratching audible only to one target."
+      },
+      {
+        "name": "Preserve Remains",
+        "range": "Touch",
+        "duration": "24 hours",
+        "desc": "Delays decay and foul odor on a small trophy or fresh specimen."
+      }
+    ]
+  }
+}

@@ -273,8 +273,16 @@ def calculate_hp(
     return max(1, total)
 
 
-def get_spell_slots(cls_data: dict[str, Any], level: int) -> dict[str, int]:
-    """Return unlocked spell slots per spell level (e.g. {'1': 3, '2': 2}) for the given class level."""
+def get_spell_slots(
+    cls_data: dict[str, Any],
+    level: int,
+    *,
+    cantrip_rules: dict[str, dict[str, int]] | None = None,
+    game: GameData | None = None,
+) -> dict[str, int]:
+    """Return unlocked spell slots per spell level (e.g. {'0': 2, '1': 3}) for the given class level."""
+    if level <= 0:
+        return {}
     lvl_table = cls_data.get("levels", {})
     lvl_data = lvl_table.get(str(level))
     if lvl_data is None and lvl_table:
@@ -297,6 +305,18 @@ def get_spell_slots(cls_data: dict[str, Any], level: int) -> dict[str, int]:
         l1 = int(lvl_data.get("spells_l1", 0) or 0)
         if l1 > 0:
             slots["1"] = l1
+
+    rules_map = cantrip_rules if cantrip_rules is not None else (getattr(game, "cantrip_slot_rules", None) if game is not None else None)
+    spell_type = str(cls_data.get("spellcaster") or "").strip().lower()
+    if spell_type and isinstance(rules_map, dict) and rules_map:
+        has_book = True if game is None else bool((game.spells.get(spell_type) or {}).get("0"))
+        if has_book:
+            st_map = rules_map.get(spell_type) or {}
+            def_map = rules_map.get("default") or {}
+            c_cnt = int(st_map.get(str(level), def_map.get(str(level), 0)) or 0)
+            if c_cnt > 0:
+                slots["0"] = c_cnt
+
     return dict(sorted(slots.items(), key=lambda kv: int(kv[0])))
 
 
@@ -491,12 +511,18 @@ def create_random_character(
     lang_pool = [l for l in game.rules.get("bonus_languages", []) if l not in base_langs]
     bonus_languages = rng.sample(lang_pool, min(lang_slots, len(lang_pool))) if lang_slots else []
 
-    # Populate spells across all unlocked spell levels (1-6)
+    # Populate cantrips (Option B: separate cantrips_known) and leveled spells (1-6)
+    cantrips_known: list[str] = []
     spells_known: list[str] = []
     spell_type = None if is_peon else cls_data.get("spellcaster")
-    spell_slots = {} if is_peon else get_spell_slots(cls_data, level)
+    spell_slots = {} if is_peon else get_spell_slots(cls_data, level, game=game)
     if spell_type:
         sp_book = game.spells.get(spell_type) or {}
+        c0_slots = int(spell_slots.get("0", 0))
+        if c0_slots > 0:
+            c0_list = [sp["name"] for sp in sp_book.get("0", [])]
+            if c0_list:
+                cantrips_known.extend(rng.sample(c0_list, min(c0_slots, len(c0_list))))
         if spell_type in ("magic_user", "necromancer"):
             l1_list = [sp["name"] for sp in sp_book.get("1", [])]
             if "Read Magic" in l1_list:
@@ -508,13 +534,15 @@ def create_random_character(
             elif l1_list:
                 spells_known.extend(rng.sample(l1_list, min(max(2, int(spell_slots.get("1", 1))), len(l1_list))))
             for sp_lvl, count in spell_slots.items():
-                if sp_lvl == "1":
+                if sp_lvl in ("0", "1"):
                     continue
                 sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
                 if sp_list:
                     spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
         else:
             for sp_lvl, count in spell_slots.items():
+                if sp_lvl == "0":
+                    continue
                 sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
                 if sp_list:
                     spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
@@ -561,6 +589,7 @@ def create_random_character(
         "shield_id": "none",
         "weapons": [],
         "gear": [],
+        "cantrips_known": cantrips_known,
         "spells_known": spells_known,
         "bonus_languages": bonus_languages,
         "magic_items": [],
@@ -955,26 +984,39 @@ def advance_character_level(
     if prev_xp < new_lvl_xp:
         char["xp"] = new_lvl_xp
 
-    # Spell slots unlocked delta
-    old_slots = get_spell_slots(cls_data, cur_lvl)
-    new_slots = get_spell_slots(cls_data, new_lvl)
+    # Spell slots unlocked delta (cantrips stored separately under cantrips_known)
+    old_slots = get_spell_slots(cls_data, cur_lvl, game=game)
+    new_slots = get_spell_slots(cls_data, new_lvl, game=game)
+    cantrips_added: list[str] = []
     spells_added: list[str] = []
     spell_type = cls_data.get("spellcaster")
     if spell_type:
         sp_book = game.spells.get(spell_type) or {}
+        known_c = list(char.get("cantrips_known") or [])
+        known_c_set = set(known_c)
         known = list(char.get("spells_known") or [])
         known_set = set(known)
         for sp_lvl, new_cnt in new_slots.items():
             old_cnt = int(old_slots.get(sp_lvl, 0))
             delta = new_cnt - old_cnt
             if delta > 0:
-                candidates = [sp["name"] for sp in sp_book.get(sp_lvl, []) if sp["name"] not in known_set]
-                pick_n = min(delta, len(candidates))
-                if pick_n > 0:
-                    picked = rng.sample(candidates, pick_n)
-                    known.extend(picked)
-                    known_set.update(picked)
-                    spells_added.extend(picked)
+                if sp_lvl == "0":
+                    c_cands = [sp["name"] for sp in sp_book.get("0", []) if sp["name"] not in known_c_set]
+                    pick_n = min(delta, len(c_cands))
+                    if pick_n > 0:
+                        picked = rng.sample(c_cands, pick_n)
+                        known_c.extend(picked)
+                        known_c_set.update(picked)
+                        cantrips_added.extend(picked)
+                else:
+                    candidates = [sp["name"] for sp in sp_book.get(sp_lvl, []) if sp["name"] not in known_set]
+                    pick_n = min(delta, len(candidates))
+                    if pick_n > 0:
+                        picked = rng.sample(candidates, pick_n)
+                        known.extend(picked)
+                        known_set.update(picked)
+                        spells_added.extend(picked)
+        char["cantrips_known"] = known_c
         char["spells_known"] = known
 
     milestones: list[str] = []
@@ -985,7 +1027,12 @@ def advance_character_level(
         milestones.append("Retainers unlocked (Section 5)")
     if cur_lvl < fol_min <= new_lvl:
         milestones.append("Stronghold Followers unlocked (Section 5)")
-    newly_unlocked_spell_lvls = [k for k, v in new_slots.items() if v > 0 and int(old_slots.get(k, 0)) == 0]
+    newly_unlocked_c0 = new_slots.get("0", 0) > 0 and int(old_slots.get("0", 0)) == 0
+    if newly_unlocked_c0:
+        milestones.append("Cantrips/Orisons (L0) unlocked")
+    newly_unlocked_spell_lvls = [
+        k for k, v in new_slots.items() if k != "0" and v > 0 and int(old_slots.get(k, 0)) == 0
+    ]
     if newly_unlocked_spell_lvls:
         milestones.append("Spell Level " + "/".join(newly_unlocked_spell_lvls) + " unlocked")
 
@@ -996,6 +1043,7 @@ def advance_character_level(
         "die_roll": new_die,
         "hp_gained": hp_gained,
         "new_slots": {k: v for k, v in new_slots.items() if v > int(old_slots.get(k, 0))},
+        "cantrips_added": cantrips_added,
         "spells_added": spells_added,
         "milestones": milestones,
     }
@@ -1028,6 +1076,9 @@ def revert_character_level(char: dict[str, Any], game: GameData) -> tuple[bool, 
         new_lvl = max(1, min(cur_lvl - 1, int(entry.get("from_level", cur_lvl - 1))))
         if "prev_xp" in entry:
             char["xp"] = int(entry["prev_xp"])
+        added_c = set(entry.get("cantrips_added") or [])
+        if added_c:
+            char["cantrips_known"] = [sp for sp in (char.get("cantrips_known") or []) if sp not in added_c]
         added = set(entry.get("spells_added") or [])
         if added:
             char["spells_known"] = [sp for sp in (char.get("spells_known") or []) if sp not in added]
@@ -1594,8 +1645,10 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
             turn_undead = cand
 
     spell_type = None if is_peon else cls_data.get("spellcaster")
-    spell_slots = get_spell_slots(cls_data, level) if spell_type else {}
+    spell_slots = get_spell_slots(cls_data, level, game=game) if spell_type else {}
+    cantrip_slots = int(spell_slots.get("0", 0))
     spells_l1_slots = int(spell_slots.get("1", 0))
+    cantrips_known = [] if is_peon else [str(x) for x in (char.get("cantrips_known") or []) if str(x).strip()]
     available_spells_by_level: dict[str, list[dict[str, Any]]] = {}
     available_spells: list[dict[str, Any]] = []
     if spell_type:
@@ -1608,6 +1661,17 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
         elif sp_book.get("1"):
             available_spells_by_level["1"] = list(sp_book.get("1", []))
         available_spells = available_spells_by_level.get("1", list(sp_book.get("1", [])))
+
+    # Structured secondary skills / specialties (never applied to Level-0 peons)
+    secondary_skills: list[dict[str, Any]] = []
+    if not is_peon:
+        pdata = char.get("plugin_data") or {}
+        if isinstance(pdata, dict):
+            for rtid, rt_def in game.random_tables.items():
+                if str(rt_def.get("purpose") or "").strip().lower() == "secondary_skill":
+                    rolled = pdata.get(rtid)
+                    if isinstance(rolled, dict) and rolled:
+                        secondary_skills.extend(RandomTableHandler.extract_secondary_skills(rt_def, rolled))
 
     # Plugin note hooks (plus preserved funnel occupation history for peons & graduated survivors)
     plugin_notes: list[str] = []
@@ -1731,7 +1795,10 @@ def compute_sheet(char: dict[str, Any], game: GameData) -> dict[str, Any]:
         "turn_undead": turn_undead,
         "spell_type": spell_type,
         "spell_slots": spell_slots,
+        "cantrip_slots": cantrip_slots,
+        "cantrips_known": cantrips_known,
         "spells_l1_slots": spells_l1_slots,
+        "secondary_skills": secondary_skills,
         "available_spells": available_spells,
         "available_spells_by_level": available_spells_by_level,
         "magic_items": list(char.get("magic_items") or []),
@@ -1782,11 +1849,18 @@ def graduate_funnel_character(
     char["hp"] = hp_gained
     char["xp"] = int((cls_data.get("levels", {}).get("1", {}) or {}).get("xp", 0))
 
+    cantrips_added: list[str] = []
     spells_added: list[str] = []
     spell_type = cls_data.get("spellcaster")
-    spell_slots = get_spell_slots(cls_data, 1)
+    spell_slots = get_spell_slots(cls_data, 1, game=game)
     if spell_type:
         sp_book = game.spells.get(spell_type) or {}
+        cantrips_known: list[str] = []
+        c0_slots = int(spell_slots.get("0", 0))
+        if c0_slots > 0:
+            c0_list = [sp["name"] for sp in sp_book.get("0", [])]
+            if c0_list:
+                cantrips_known.extend(rng.sample(c0_list, min(c0_slots, len(c0_list))))
         spells_known: list[str] = []
         if spell_type in ("magic_user", "necromancer"):
             l1_list = [sp["name"] for sp in sp_book.get("1", [])]
@@ -1799,10 +1873,14 @@ def graduate_funnel_character(
                 spells_known.append(l1_list[0])
         else:
             for sp_lvl, count in spell_slots.items():
+                if sp_lvl == "0":
+                    continue
                 sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
                 if sp_list:
                     spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
+        char["cantrips_known"] = cantrips_known
         char["spells_known"] = spells_known
+        cantrips_added = list(cantrips_known)
         spells_added = list(spells_known)
 
     milestones = [f"Graduated from Level-0 Peon to {cls_data['name']}"]
@@ -1816,6 +1894,7 @@ def graduate_funnel_character(
             "die_roll": new_die,
             "hp_gained": hp_gained,
             "new_slots": dict(spell_slots),
+            "cantrips_added": cantrips_added,
             "spells_added": spells_added,
             "milestones": milestones,
         }

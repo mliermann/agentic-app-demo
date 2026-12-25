@@ -13,8 +13,53 @@ from typing import Any, Callable
 from .random_tables import RandomTableHandler, build_table_set_plugin_hooks
 
 SAFE_PLUGIN_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+LEVEL_RANGE_RE = re.compile(r"^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$")
 VALID_ARMOR_CATEGORIES = {"none", "leather", "metal"}
 ABILITY_ABBRS = {"STR", "INT", "WIS", "DEX", "CON", "CHA"}
+
+
+def validate_cantrip_slots_def(raw: dict[str, Any]) -> dict[str, dict[str, int]]:
+    """Validate and expand cantrip_slots.json into {spell_type_or_default: {level_str: slot_count}}."""
+    if not isinstance(raw, dict):
+        raise ValueError("cantrip_slots.json must be a JSON object.")
+
+    def _expand_tier_map(tier_map: Any, label: str) -> dict[str, int]:
+        if tier_map is None:
+            return {}
+        if not isinstance(tier_map, dict):
+            raise ValueError(f"cantrip_slots.json '{label}' must be a JSON object.")
+        out: dict[str, int] = {}
+        for k, v in tier_map.items():
+            if isinstance(v, bool) or not isinstance(v, int) or not (0 <= v <= 10):
+                raise ValueError(f"cantrip_slots.json '{label}.{k}' must be an integer 0..10.")
+            m = LEVEL_RANGE_RE.match(str(k))
+            if not m:
+                raise ValueError(f"cantrip_slots.json invalid level/range key '{k}' in '{label}'.")
+            lo = int(m.group(1))
+            hi = int(m.group(2)) if m.group(2) is not None else lo
+            if lo < 1 or hi > 20 or hi < lo:
+                raise ValueError(f"cantrip_slots.json level range '{k}' in '{label}' must be within 1..20.")
+            for lv in range(lo, hi + 1):
+                out[str(lv)] = v
+        return out
+
+    result: dict[str, dict[str, int]] = {}
+    if "default_by_level" in raw and raw["default_by_level"] is not None:
+        exp = _expand_tier_map(raw["default_by_level"], "default_by_level")
+        if exp:
+            result["default"] = exp
+    if "by_spell_type" in raw and raw["by_spell_type"] is not None:
+        by_st = raw["by_spell_type"]
+        if not isinstance(by_st, dict):
+            raise ValueError("cantrip_slots.json 'by_spell_type' must be a JSON object.")
+        for st, tiers in by_st.items():
+            st_key = str(st).strip().lower()
+            if not SAFE_PLUGIN_ID_RE.match(st_key):
+                raise ValueError(f"cantrip_slots.json invalid spell_type key '{st}'.")
+            exp = _expand_tier_map(tiers, f"by_spell_type.{st_key}")
+            if exp:
+                result[st_key] = exp
+    return result
 
 
 def validate_quasi_class_def(data: dict[str, Any]) -> dict[str, Any]:
@@ -131,6 +176,7 @@ class PluginRegistry:
         self.extra_gear: list[dict[str, Any]] = []
         self.extra_weapons: list[dict[str, Any]] = []
         self.spells: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        self.cantrip_slot_rules: dict[str, dict[str, int]] = {}
         self.random_tables: dict[str, dict[str, Any]] = {}
         self.background_rollers: list[dict[str, Any]] = []
         self.note_hooks: list[tuple[str, Callable[..., list[str]]]] = []
@@ -170,6 +216,12 @@ class PluginRegistry:
         lv = str(level)
         self.spells.setdefault(st, {})[lv] = [dict(sp) for sp in spells if isinstance(sp, dict)]
 
+    def register_cantrip_slots(self, spell_type: str, level_map: dict[str, int]) -> None:
+        st = str(spell_type).strip().lower()
+        target = self.cantrip_slot_rules.setdefault(st, {})
+        for lv, cnt in level_map.items():
+            target[str(lv)] = int(cnt)
+
     def register_weapon(self, weapon: dict[str, Any]) -> None:
         if isinstance(weapon, dict) and weapon.get("id") and weapon.get("name"):
             self.extra_weapons.append(dict(weapon))
@@ -208,12 +260,23 @@ class PluginRegistry:
         validated = RandomTableHandler.validate_table_set(table_set)
         tid = validated["id"]
         self.random_tables[tid] = validated
-        if validated.get("include_in_notes"):
+        is_secondary = str(validated.get("purpose") or "").strip().lower() == "secondary_skill"
+        if validated.get("include_in_notes") or is_secondary:
             roller_fn, note_hook_fn = build_table_set_plugin_hooks(validated)
             self.background_rollers = [br for br in self.background_rollers if br.get("plugin_id") != tid]
             self.note_hooks = [nh for nh in self.note_hooks if nh[0] != tid]
-            self.register_background_roller(tid, validated.get("button_label") or f"Roll {validated['name']}", roller_fn)
-            self.register_note_hook(tid, note_hook_fn)
+            elig_fn = (lambda c, _g: int(c.get("level", 1)) > 0) if is_secondary else None
+            self.register_background_roller(
+                tid,
+                validated.get("button_label") or f"Roll {validated['name']}",
+                roller_fn,
+                optional=bool(validated.get("optional", is_secondary)),
+                opt_in_label=f"Include {validated['name']}" if is_secondary else "",
+                clear_label="Clear" if is_secondary else "Clear",
+                eligible_fn=elig_fn,
+            )
+            if not is_secondary:
+                self.register_note_hook(tid, note_hook_fn)
 
     def register_roll_method(self, method: dict[str, Any]) -> None:
         if isinstance(method, dict) and method.get("id") and method.get("label"):
@@ -297,6 +360,7 @@ class JsonSupplementPlugin:
         hit_dice_overrides: dict[str, int] | None = None,
         random_tables: list[dict[str, Any]] | None = None,
         quasi_classes: list[dict[str, Any]] | None = None,
+        cantrip_slots: dict[str, dict[str, int]] | None = None,
     ) -> None:
         self.info = info
         self.races = races
@@ -306,6 +370,7 @@ class JsonSupplementPlugin:
         self.hit_dice_overrides = hit_dice_overrides or {}
         self.random_tables = random_tables or []
         self.spells = spells
+        self.cantrip_slots = cantrip_slots or {}
         self.starter_packs = starter_packs
         self.weapons = weapons
         self.gear = gear
@@ -330,6 +395,8 @@ class JsonSupplementPlugin:
         if self.spells:
             n_books = len(self.spells)
             parts.append(f"{n_books} spell list{'s' if n_books != 1 else ''}")
+        if self.cantrip_slots:
+            parts.append("0-level cantrip slots")
         if self.starter_packs:
             parts.append(f"{len(self.starter_packs)} pack{'s' if len(self.starter_packs) != 1 else ''}")
         if self.weapons:
@@ -372,6 +439,9 @@ class JsonSupplementPlugin:
             for level, spell_list in levels_map.items():
                 if isinstance(spell_list, list):
                     registry.register_spells(spell_type, level, spell_list)
+        for spell_type, level_map in self.cantrip_slots.items():
+            if isinstance(level_map, dict):
+                registry.register_cantrip_slots(spell_type, level_map)
         for class_id, pack in self.starter_packs.items():
             registry.register_starter_pack(class_id, pack)
         for weapon in self.weapons:
@@ -489,6 +559,11 @@ class JsonPluginFactory:
                 raise ValueError("spells.json must contain an object keyed by spell_type.")
             spells = raw_spells
 
+        cantrip_slots: dict[str, dict[str, int]] = {}
+        cs_path = cls._safe_child(bundle_dir, "cantrip_slots.json")
+        if cs_path.exists():
+            cantrip_slots = validate_cantrip_slots_def(cls._read_json_file(cs_path))
+
         starter_packs: dict[str, dict[str, Any]] = {}
         packs_path = cls._safe_child(bundle_dir, "starter_packs.json")
         if packs_path.exists():
@@ -545,6 +620,7 @@ class JsonPluginFactory:
             hit_dice_overrides=hit_dice_overrides,
             random_tables=random_tables,
             quasi_classes=quasi_classes,
+            cantrip_slots=cantrip_slots,
         )
 
 

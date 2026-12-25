@@ -15,6 +15,7 @@ from bfrpg.plugins import (
     PluginRegistry,
     discover_and_load_plugins,
     read_enabled_plugins,
+    validate_cantrip_slots_def,
     validate_quasi_class_def,
     write_enabled_plugins,
 )
@@ -769,6 +770,102 @@ class TestQuasiClassPlugins(unittest.TestCase):
         for case in bad_cases:
             with self.assertRaises(ValueError, msg=f"Expected ValueError for {case!r}"):
                 validate_quasi_class_def(case)
+
+
+class TestSecondarySkillsAndCantripsPlugins(unittest.TestCase):
+    def test_bundles_disabled_by_default_and_manifest_clean(self) -> None:
+        game = GameData(ROOT_DIR)
+        self.assertEqual(game.cantrip_slot_rules, {})
+        self.assertNotIn("secondary_skills", game.random_tables)
+        by_id = {p["id"]: p for p in game.plugins_meta}
+        for pid in ("supplement_secondary_skills", "supplement_cantrips"):
+            self.assertIn(pid, by_id)
+            self.assertIsNone(by_id[pid].get("error"))
+            self.assertEqual(by_id[pid].get("kind"), "JSON Bundle")
+            self.assertFalse(by_id[pid].get("enabled"))
+        self.assertIn("4 spell lists", str(by_id["supplement_cantrips"].get("provides", "")))
+        self.assertIn("0-level cantrip slots", str(by_id["supplement_cantrips"].get("provides", "")))
+
+    def test_enable_both_bundles_loads_all_four_traditions_and_opt_in_secondary_skills(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copytree(
+                ROOT_DIR / "data",
+                work / "data",
+                ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+            )
+            shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+            cfg = work / "data" / "plugins_config.json"
+            enabled = read_enabled_plugins(cfg)
+            enabled.update({"supplement_secondary_skills", "supplement_cantrips"})
+            write_enabled_plugins(cfg, enabled)
+
+            game = GameData(work)
+            self.assertEqual(game.load_errors, [])
+            for tradition in ("magic_user", "cleric", "druid", "necromancer"):
+                self.assertTrue(game.spells.get(tradition, {}).get("0"), f"Missing L0 spells for {tradition}")
+            # Cleric gets 1 Orison at Level 1
+            self.assertEqual(game.cantrip_slot_rules["cleric"]["1"], 1)
+            self.assertEqual(game.cantrip_slot_rules["magic_user"]["1"], 2)
+            # Core L1-L6 spells remain untouched
+            self.assertIn("Read Magic", [sp["name"] for sp in game.spells["magic_user"]["1"]])
+            # Secondary skills registered as optional manual roller (not in note_hooks)
+            rt = game.random_tables["secondary_skills"]
+            self.assertEqual(rt["purpose"], "secondary_skill")
+            self.assertTrue(rt["optional"])
+            roller = next((r for r in game.registry.background_rollers if r["plugin_id"] == "secondary_skills"), None)
+            self.assertIsNotNone(roller)
+            assert roller is not None
+            self.assertTrue(roller["optional"])
+            self.assertFalse(any(pid == "secondary_skills" for pid, _ in game.registry.note_hooks))
+
+    def test_validation_rejects_malformed_secondary_skill_and_cantrip_slots(self) -> None:
+        bad_tables = [
+            {
+                "id": "bad_sb",
+                "name": "Bad SB",
+                "purpose": "secondary_skill",
+                "tables": [{"key": "k", "entries": [{"text": "X", "skill_bonus": 123}]}],
+            },
+            {
+                "id": "bad_ct",
+                "name": "Bad CT",
+                "purpose": "secondary_skill",
+                "tables": [{"key": "k", "entries": [{"text": "X", "mechanical_effect": {"check_type": "magic"}}]}],
+            },
+            {
+                "id": "bad_ab",
+                "name": "Bad AB",
+                "purpose": "secondary_skill",
+                "tables": [{"key": "k", "entries": [{"text": "X", "mechanical_effect": {"check_type": "ability_check", "abilities": ["LCK"]}}]}],
+            },
+            {
+                "id": "bad_bonus",
+                "name": "Bad Bonus",
+                "purpose": "secondary_skill",
+                "tables": [{"key": "k", "entries": [{"text": "X", "mechanical_effect": {"check_type": "ability_check", "bonus": True}}]}],
+            },
+            {
+                "id": "bad_x6",
+                "name": "Bad X6",
+                "purpose": "secondary_skill",
+                "tables": [{"key": "k", "entries": [{"text": "X", "mechanical_effect": {"check_type": "x_in_6", "chance_in_6": 6}}]}],
+            },
+        ]
+        for bad in bad_tables:
+            with self.assertRaises(ValueError, msg=f"Expected ValueError for {bad!r}"):
+                RandomTableHandler.validate_table_set(bad)
+
+        bad_slots = [
+            {"default_by_level": {"0": 1}},
+            {"default_by_level": {"5-2": 1}},
+            {"default_by_level": {"1-3": True}},
+            {"by_spell_type": {"../bad": {"1": 1}}},
+            {"by_spell_type": {"cleric": {"1": 11}}},
+        ]
+        for bad in bad_slots:
+            with self.assertRaises(ValueError, msg=f"Expected ValueError for {bad!r}"):
+                validate_cantrip_slots_def(bad)
 
 
 if __name__ == "__main__":

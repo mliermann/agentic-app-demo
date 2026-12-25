@@ -657,6 +657,90 @@ class TestLevelZeroFunnel(unittest.TestCase):
             self.assertEqual(s_missing["xp_surcharge_pct"], 0)
             self.assertTrue(any("nonexistent_overlay" in a for a in s_missing["eligibility"]["advisories"]))
 
+    def _make_pr23_game(self, tmp: str) -> GameData:
+        work = Path(tmp)
+        shutil.copytree(
+            ROOT_DIR / "data",
+            work / "data",
+            ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+        )
+        shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+        cfg = work / "data" / "plugins_config.json"
+        enabled = read_enabled_plugins(cfg)
+        enabled.update({"supplement_secondary_skills", "supplement_cantrips", "supplement_druid", "supplement_necromancer"})
+        write_enabled_plugins(cfg, enabled)
+        return GameData(work)
+
+    def test_cantrips_option_b_cleric_l1_orison_advancement_and_peon_exclusion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            game = self._make_pr23_game(tmp)
+
+            # 1. Level-0 peon receives NEITHER cantrips NOR secondary skills even if opted in
+            peon = create_random_character(
+                game,
+                rng=random.Random(10),
+                level=0,
+                forced_race_id="human",
+                include_optional_plugins={"secondary_skills"},
+            )
+            self.assertEqual(peon["cantrips_known"], [])
+            self.assertNotIn("secondary_skills", peon.get("plugin_data") or {})
+            s_peon = compute_sheet(peon, game)
+            self.assertEqual(s_peon["cantrip_slots"], 0)
+            self.assertEqual(s_peon["cantrips_known"], [])
+            self.assertEqual(s_peon["secondary_skills"], [])
+
+            # 2. Cleric Level 1 receives 1 Orison (separate from empty L1 spells_known)
+            cleric = create_random_character(
+                game, rng=random.Random(11), level=1, forced_race_id="human", allowed_class_ids=["cleric"]
+            )
+            self.assertEqual(len(cleric["cantrips_known"]), 1)
+            self.assertEqual(cleric["spells_known"], [])
+            s_cleric = compute_sheet(cleric, game)
+            self.assertEqual(s_cleric["cantrip_slots"], 1)
+            self.assertEqual(list(s_cleric["spell_slots"].keys())[0], "0")
+            self.assertNotIn("secondary_skills", cleric.get("plugin_data") or {})
+
+            # 3. Magic-User L1 has Read Magic + L1 spell in spells_known AND 2 cantrips in cantrips_known
+            mu = create_random_character(
+                game, rng=random.Random(12), level=1, forced_race_id="human", allowed_class_ids=["magic_user"]
+            )
+            self.assertIn("Read Magic", mu["spells_known"])
+            self.assertEqual(len(mu["cantrips_known"]), 2)
+            self.assertFalse(set(mu["cantrips_known"]) & set(mu["spells_known"]))
+
+            # 4. Advancing Cleric L1 -> L2 adds 1 Orison + 1 L1 spell; Undo cleanly removes both
+            orig_c = list(cleric["cantrips_known"])
+            ok, _, entry = advance_character_level(cleric, game, rng=random.Random(13))
+            self.assertTrue(ok)
+            self.assertEqual(len(entry["cantrips_added"]), 1)
+            self.assertEqual(len(cleric["cantrips_known"]), 2)
+            self.assertEqual(len(cleric["spells_known"]), 1)
+            ok_rev, _ = revert_character_level(cleric, game)
+            self.assertTrue(ok_rev)
+            self.assertEqual(cleric["cantrips_known"], orig_c)
+            self.assertEqual(cleric["spells_known"], [])
+
+            # 5. Secondary skills opt-in populates structured metadata without changing AB/AC/saves
+            plain = create_random_character(
+                game, rng=random.Random(21), level=1, forced_race_id="human", allowed_class_ids=["fighter"]
+            )
+            s_plain = compute_sheet(plain, game)
+            with_sk = create_random_character(
+                game,
+                rng=random.Random(21),
+                level=1,
+                forced_race_id="human",
+                allowed_class_ids=["fighter"],
+                include_optional_plugins={"secondary_skills"},
+            )
+            s_sk = compute_sheet(with_sk, game)
+            self.assertEqual(len(s_sk["secondary_skills"]), 1)
+            self.assertTrue(s_sk["secondary_skills"][0]["skill_bonus"])
+            self.assertEqual(s_sk["melee_ab"], s_plain["melee_ab"])
+            self.assertEqual(s_sk["ac"], s_plain["ac"])
+            self.assertEqual(s_sk["saves"], s_plain["saves"])
+
 
 if __name__ == "__main__":
     unittest.main()

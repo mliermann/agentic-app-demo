@@ -104,3 +104,58 @@ Implemented symmetrically across both CSS/HTML and the raw PDF 1.4 generator (`b
 - **Parity Guard Saved Silent Helm Drift:** Syncing `data/{rules,equipment}.json` immediately to `charts/bfrpg-folio/files/data/` ensured the existing `test_chart_json_files_match_live_data_directory` contract remained green.
 - **Python 3.11 f-String Quoting:** Reusing single quotes inside nested f-strings fails pre-3.12 Python parsers; pre-computing conditional suffixes outside `f"""..."""` templates keeps HTML rendering clean under Python 3.11 CI runtimes.
 - **End-to-End Parity Across 5 Export Formats:** Keeping `?print_mode=ink_saver`, `[DAC X]`, slot totals, and WIS save breakdowns consistent across Web UI, `/sheet`, PDF, Text, CSV, and REST JSON prevents discrepancies when GMs print packets from saved rosters while players inspect the live JSON API.
+
+---
+
+# Developer Diary — Milestone 1.4 (In Progress): Funnel Play, Race Supplements & Quasi-Classes
+
+**Milestone:** `v1.4` (`ROADMAP.md` Phase 2; `ADR-0001` PR 2.1 & `ADR-0002` PR 2.2)  
+**Scope:** Level-0 Funnel Play (`2.1`), Optional Race Supplement Bundles, Level-0/Language/Link Stability Fixes, and Declarative Quasi-Classes Overlay (`2.2`).
+
+---
+
+## 4. ADR-0001 & PR 2.1 — Level-0 Funnel Generator & 4-Up Peon Sheets
+
+### 4.1 Design & Implementation Decisions
+- **ADR Planning First (`docs/ADR-0001-milestone-1.4-supplements-and-funnel-play.md`):** Broke Milestone 1.4 into four discrete PRs (2.1 Funnel Play, 2.2 Quasi-Classes, 2.3 Mechanical Backgrounds & Cantrips, 2.4 Point-Buy / Gold Shop / Monsters-as-PCs) so each variant could be reviewed and shipped safely without breaking core invariants.
+- **Occupation Table (`data/random_tables/funnel_occupations.json`):** Implemented via the existing `RandomTableHandler` with `purpose: "funnel_occupation"` so tradesfolk occupations, improvised weapons, trade gear, and pocket change stay 100% declarative JSON and **never** leak onto Level-1+ characters.
+- **Level-0 Math (`bfrpg/rules.py`):**
+  - Enabled `level = 0` (`is_peon`) in `create_random_character()` and `compute_sheet()`: `1d4 + CON mod` HP (floor 1), Attack Bonus `+0`, Normal Man saves (`17`), no class features, spell slots, thief skills, turn undead, magic items, or retainers/followers.
+  - Added `graduate_funnel_character(char, target_class_id, game, rng)` to promote a surviving peon to Level 1 while preserving ability scores, occupation history (`plugin_data["funnel_occupations"]`), and recording a `0 -> 1` entry in `progression_log` (honoring `strict_rules`, `reroll_hp_1s`, and assigning starter spells for casters).
+- **4-Up Compact Print Grid & Party Flow (`bfrpg/party.py`, `bfrpg/pdf.py`, `bfrpg/templates.py`, `server.py`):**
+  - Added `generate_funnel_squad()` and `build_funnel_bundle()`, `/api/funnel` (`GET`/`POST`), `/action/generate_funnel`, `/action/graduate_peon`, and 4-up quarter-page PDF/HTML printouts (`2 x 2` on US Letter, standard and ink-saver).
+
+### 4.2 Race Supplement Bundles & Stability Fixes
+- **Official BFRPG Race Supplements (disabled by default):** Added `plugins/supplement_dokkalfar/` (`dokkalfar`), `plugins/supplement_half_humans/` (`half_elf`, `half_ogre`, `half_orc`), and `plugins/supplement_new_races/` (`bisren`, `canein`, `chelonian`, `faun`, `phaerim`), with racial `hit_die_step` support wired into `effective_hit_die()` so stepped Hit Dice (e.g., Half-Ogre/Bisren Fighter `d10`, Phaerim Fighter `d6` / Magic-User `d3`) work purely from JSON.
+- **Level-0 Generator Regressions Fixed:** Ensured `/action/update_identity`, `/action/randomize_character`, `/action/random_name`, `/action/update_house_rules`, `/action/roll_hp`, `/action/update_race_class`, and `advance_character_level()` handle Level-0 peons cleanly (`1d4` HP, Level 0 -> Level 1 graduation rather than skipping to Level 2, clean warning on `level_down`).
+- **Bonus Languages Retention & Display Fixed:** Normalized duplicate/innate entries case-insensitively in `bfrpg/rules.py` (`"Orcish"` -> `"Orc"` in `half_orc.json`), exposed `bonus_languages_active` / `bonus_languages_inactive`, prevented silent truncation in `/action/update_languages`, added `clear_inactive=1`, disabled language checkboxes at `INT < 13`, and surfaced active/open/inactive bonus languages in the live preview rail.
+- **Broken Encounters Link Fixed:** Corrected the `Manage Encounter Plugins` link on `/encounters` from `/extensions{sid_q}` to `/extensions?sid={sid_q}` with a regression test.
+
+---
+
+## 5. ADR-0002 & PR 2.2 — Declarative Quasi-Classes Overlay (`quasi_classes/*.json`)
+
+### 5.1 Design Refinement & User Review Decisions
+Drafting `docs/ADR-0002-pr-2.2-quasi-classes.md` caught two design risks before any code was written:
+1. **Double-Penalty XP Bug Avoided:** `ADR-0001` originally suggested adjusting both `xp_pct` and `xp_next`, which would compound penalties (`0.90 / 1.10 ≈ 0.818x` effective progression). Approved **Option A** keeps `xp_pct` strictly for *earned XP bonuses/penalties* (Race + Prime Requisite, including Half-Human `+5%`), while flat `xp_surcharge_pct` inflates `xp_next = int(round(base_xp_next * (1.0 + xp_surcharge_pct / 100.0)))` separately.
+2. **Duplicate Barbarian Avoided:** Because `plugins/supplement_barbarian/` already exists as a standalone class plugin, the approved curated roster includes **7 overlays** (**Archer, Bard, Holy, Militia, Mystic, Scout, Swashbuckler**) and omits **Barbarian**.
+
+All six ADR-0002 review decisions were locked in:
+- Combined curated 7-overlay bundle (`plugins/supplement_quasi_classes/`, disabled by default).
+- Option A flat `xp_surcharge_pct` on `xp_next` (no `xp_surcharge_tiers` in PR 2.2).
+- Stacking preserved cleanly between `xp_pct` and `xp_surcharge_pct`.
+- `strict_rules=True` blocks ineligible quasi-classes (`allowed_base_classes`, `ability_min`, `ability_max`, Level-0 peon); `strict_rules=False` permits with `[Relaxed]` advisories.
+- `/extensions` provides **read-only discovery** (table for loaded overlays from `plugins/<id>/quasi_classes/*.json` and optional `custom_data/quasi_classes/*.json`, with no CRUD UI or save/delete methods).
+- Quasi-class selection restricted to the standard Character Sheet editor post-graduation (disabled on Level-0 peons, omitted from the Level-0 graduation form, defaulting to `None` in random/funnel generation).
+
+### 5.2 Stack Changes & Verification
+- **`bfrpg/plugins.py` & `bfrpg/data_loader.py`:** Added `validate_quasi_class_def()`, `PluginRegistry.quasi_classes`, `JsonPluginFactory` discovery of `quasi_classes/*.json`, `provides_summary()` reporting (`"7 quasi-classes"`), and read-only loading of optional `custom_data/quasi_classes/*.json`.
+- **`bfrpg/rules.py`:** Added `validate_quasi_class()`, extended `check_equipment_restrictions()` for `allowed_armor_additions`, `allow_shield`, and `bonus_weapons` (always keeping racial `no_large_weapons`), updated `compute_sheet()` with Option A `xp_next` math and non-blocking missing-plugin advisory fallback (`quasi_class_missing_id`).
+- **`server.py`, `bfrpg/templates.py`, `bfrpg/exporters.py`, `bfrpg/pdf.py`, `bfrpg/metrics.py`:** Added `quasi_classes` to `/api/options`, validated `quasi_class_id` in `/api/character` and `/action/update_race_class`, passed active quasi-class into armor/weapon checks, added conditional `_render_quasi_class_selector()` and read-only `_render_extensions_quasi_classes_table()`, updated JSON/Text/CSV (`Quasi_Class`, `XP_Surcharge_Pct`)/Party/PDF outputs, and added the `bfrpg_loaded_quasi_classes` Prometheus gauge.
+- **Verification:** Expanded `test_plugins_and_data.py`, `test_rules.py`, `test_exporters_and_storage.py`, and `test_server_api.py` — **101/101 tests passing**, clean build and lint, zero `<script>` tags, zero external dependencies.
+
+### 5.3 Lessons Learned
+- **Split-Storage Path Discipline in Tests:** `GameData(work)` defaults `custom_quasi_classes_dir` to `data/quasi_classes`, whereas split deployments (`storage_dir=...`) mount `custom_data/quasi_classes`. Tests should explicitly exercise `storage_dir` when validating Kubernetes PVC overlay paths.
+- **Conditional UI Keeps Core Flows Clean:** Hiding the quasi-class selector and `/extensions` table when no quasi-class plugin is enabled ensures default BFRPG character creation has zero visual clutter.
+- **ADR Checkpoints Pay Off:** Resolving the XP double-penalty math, Barbarian overlap, `/extensions` CRUD scope, and post-graduation placement in `ADR-0002` before coding eliminated rework during PR 2.2 implementation.
+

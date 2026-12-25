@@ -45,7 +45,7 @@ Examining `server.py`, `bfrpg/`, `data/`, `plugins/`, and `charts/bfrpg-folio/` 
 
 ## 3. Proposed Roadmap & Implementation Plan
 
-### Phase 1 — High-ROI Rules Variants & Quick UX Wins (`v1.3`)
+### Phase 1 — High-ROI Rules Variants & Quick UX Wins (`v1.3` — Completed)
 
 #### 1.1 Unified Campaign House-Rules Toggles & Existing Flag Wiring
 - **User Need:** Tables routinely enable BFRPG optional rules (Max HP at L1, Reroll 1s on HP, Wisdom bonus on mental saves, Descending AC reference, Coin Weight, Relaxed Race/Class restrictions).
@@ -84,29 +84,30 @@ Examining `server.py`, `bfrpg/`, `data/`, `plugins/`, and `charts/bfrpg-folio/` 
 
 ---
 
-### Phase 2 — Deeper BFRPG Supplements & OSR Generation Modes (`v1.4`)
+### Phase 2 — Deeper BFRPG Supplements & OSR Generation Modes (`v1.4` — In Progress)
 
-#### 2.1 Level-0 "Funnel" Generator & 4-Up Peon Sheets
+> Tracking plan: `docs/ADR-0001-milestone-1.4-supplements-and-funnel-play.md`. Additional optional race supplement bundles (`supplement_dokkalfar`, `supplement_half_humans`, `supplement_new_races`) with racial `hit_die_step` support are also shipped disabled-by-default.
+
+#### 2.1 Level-0 "Funnel" Generator & 4-Up Peon Sheets (`PR 2.1` — Completed)
 - **User Need:** Open-table and DCC-inspired OSR groups love rolling 4 disposable Level-0 commoners per player, running a lethal starter dungeon, and promoting the survivor to Level 1.
-- **Proposed Change:** Support `level = 0` characters ("Townsfolk / Peon") with random trades, improvised weapons, 1d4 HP, `Save as Normal Man`, and a 4-up printable grid + "Graduate to Level 1 Class" button.
-- **Implementation:**
-  - **`data/random_tables/funnel_occupations.json` (or built-in JSON bundle):** Use `RandomTableHandler` (`purpose: "funnel_occupation"`) with entries encoding occupation, improvised weapon (`Pitchfork 1d6`, `Cleaver 1d4`, `Sling`), trade gear, and `[[1d4]]` copper coins.
-  - **`bfrpg/rules.py`:** Allow `level = 0` in `compute_sheet()` and `create_random_character(..., level=0)` (1d4 + CON mod HP, `AB +0`, Normal Man saves, no class features), plus `graduate_funnel_character(char, class_id, game, rng)`.
-  - **`bfrpg/party.py`, `bfrpg/pdf.py`, `bfrpg/templates.py`:** Add **Funnel Squad (4 Peons)** mode in `/party`, `/api/funnel`, and a **4-Up Compact Grid PDF/HTML** sheet layout (`2 x 2` quarter-page cards on US Letter/A4).
+- **Implemented:**
+  - **`data/random_tables/funnel_occupations.json`:** Declarative `RandomTableHandler` table (`purpose: "funnel_occupation"`) encoding occupation, improvised weapon, trade gear, and pocket change, isolated from Level-1+ characters.
+  - **`bfrpg/rules.py`:** `level = 0` (`is_peon`) support in `compute_sheet()` and `create_random_character(..., level=0)` (`1d4 + CON mod` HP, `AB +0`, Normal Man saves `17`, no class features), plus `graduate_funnel_character(char, target_class_id, game, rng)` preserving history in `progression_log`.
+  - **`bfrpg/party.py`, `bfrpg/pdf.py`, `bfrpg/templates.py`, `server.py`:** Funnel Squad (4 Peons) mode in `/party`, `/api/funnel`, `/action/generate_funnel`, `/action/graduate_peon`, and 4-Up Compact Grid PDF/HTML print layouts (standard & ink-saver).
 
-#### 2.2 Declarative Quasi-Classes Overlay (`quasi_classes/*.json`)
-- **User Need:** Official BFRPG *Quasi-Classes* layer concepts (e.g., *Archer*, *Barbarian* variant, *Scout*, *Militia*, *Mystic*) onto any eligible base class in exchange for a percentage XP surcharge.
-- **Proposed Change:** Support an orthogonal `"quasi_class_id"` field loaded declaratively from `plugins/<bundle_id>/quasi_classes/*.json`.
-- **Implementation:**
-  - **`bfrpg/plugins.py`:** Teach `JsonPluginFactory` and `PluginRegistry` to validate/register `quasi_classes/*.json` (`id`, `name`, `allowed_base_classes`, `xp_surcharge_pct`, `bonus_weapons`, `allowed_armor_additions`, `features`, `ability_min`).
-  - **`bfrpg/rules.py`:** Merge quasi-class restrictions, features, and `xp_surcharge_pct` inside `compute_sheet()` (adjusting `xp_pct` and `xp_next` multiplier cleanly without duplicating base class tables).
-  - **Built-in Bundle:** Ship `plugins/supplement_quasi_classes/` (disabled or toggleable on `/extensions`) covering core BFRPG Quasi-Class archetypes.
+#### 2.2 Declarative Quasi-Classes Overlay (`quasi_classes/*.json`) (`PR 2.2` — Completed per `docs/ADR-0002-pr-2.2-quasi-classes.md`)
+- **User Need:** Official BFRPG *Quasi-Classes* layer concepts (e.g., *Archer*, *Bard*, *Holy*, *Militia*, *Mystic*, *Scout*, *Swashbuckler*) onto eligible base classes in exchange for an XP surcharge.
+- **Implemented:**
+  - **`bfrpg/plugins.py` & `bfrpg/data_loader.py`:** `validate_quasi_class_def()`, `PluginRegistry.quasi_classes`, `JsonPluginFactory` discovery of `quasi_classes/*.json`, and read-only loading from optional `custom_data/quasi_classes/*.json` (read-only table on `/extensions`; no CRUD forms).
+  - **`bfrpg/rules.py`:** Option A flat `xp_surcharge_pct` multiplier on `xp_next` (keeping `xp_pct` solely for Race + Prime Requisite bonuses to avoid double penalty), `strict_rules` vs. `[Relaxed]` advisory validation, equipment restriction overrides preserving racial `no_large_weapons`, missing-plugin advisory fallback, and post-graduation-only selection (disabled on Level-0 peons, omitted from graduation form).
+  - **Built-in Bundle:** Optional, disabled-by-default `plugins/supplement_quasi_classes/` containing 7 curated overlays (`archer`, `bard`, `holy`, `militia`, `mystic`, `scout`, `swashbuckler`; `barbarian` omitted to avoid duplicating `plugins/supplement_barbarian/`).
+  - **API, Exports & Metrics:** Added `/api/options` list, `/api/character` validation, JSON/Text/CSV (`Quasi_Class`, `XP_Surcharge_Pct`)/Party/PDF output, conditional generator selector, and `bfrpg_loaded_quasi_classes` metric.
 
-#### 2.3 Mechanical Backgrounds / Secondary Skills & 0-Level Cantrips
+#### 2.3 Mechanical Backgrounds / Secondary Skills & 0-Level Cantrips (`PR 2.3` — ADR Proposed: `docs/ADR-0003-pr-2.3-mechanical-backgrounds-and-cantrips.md`)
 - **User Need:** BFRPG *Backgrounds & Specialties* grant mechanical bonuses (`+5` on relevant d20 ability checks), and *0-Level Spells (Cantrips)* give low-level casters utility tricks without unbalancing combat.
-- **Proposed Change:**
+- **Proposed Change (awaiting ADR-0003 review):**
   - Extend `RandomTableHandler` (`bfrpg/random_tables.py`) to optionally carry `"mechanical_effect"` / `"skill_bonus"` tags so custom or built-in Secondary Skill / Specialty JSON tables render in a **Secondary Skills & Specialties** sheet section alongside narrative notes.
-  - Extend `get_spell_slots()` (`bfrpg/rules.py`) and `data/spells.json` schema to recognize spell level `"0"` (Cantrips / Orisons), unlocked via a toggleable `plugins/supplement_cantrips/` JSON bundle.
+  - Extend `get_spell_slots()` (`bfrpg/rules.py`) and `spells.json` plugin schema to recognize spell level `"0"` (Cantrips / Orisons), unlocked via a toggleable `plugins/supplement_cantrips/` JSON bundle without clobbering core `classes/*.json` tables.
 
 #### 2.4 Point-Buy Ability Methods, Interactive Gold Shop & Monsters-as-PCs Schema
 - **User Need:** Players want OSR-friendly point buy alongside rolled methods, a way to spend starting gold piece-by-piece in the UI, and support for *Monsters as Player Characters*.
@@ -175,7 +176,7 @@ Examining `server.py`, `bfrpg/`, `data/`, `plugins/`, and `charts/bfrpg-folio/` 
 
 | Milestone | Scope | Key Deliverables | Verification Gate (`tests/`) |
 |---|---|---|---|
-| **v1.3 — Core Variants & Advancement** | Phase 1 (1.1–1.4) | House-rule toggles (`max_hp_first`, `wis_mental_saves`, `show_dac`, `strict_rules`, coin weight), Level-Up workflow, Slot encumbrance, Offline fonts & Ink-Saver print | Expand `test_rules.py`, `test_exporters_and_storage.py`, `test_server_api.py` (deterministic level-up HP preservation, DAC math, slot limits, zero-external-font flag) |
-| **v1.4 — Supplements & Funnel Play** | Phase 2 (2.1–2.4) | Level-0 Funnel squad + 4-up sheets, `quasi_classes/*.json`, mechanical secondary skills, `0`-level cantrips, point-buy, gold shop, Monsters-as-PCs schema | Expand `test_plugins_and_data.py` and `test_rules.py` (funnel graduation, quasi-class XP surcharge, cantrip slots, monsters natural AC) |
-| **v1.5 — VTT, Spells & GM Kits** | Phase 3 (3.1–3.4) | Optional Spell Reference sheet, Foundry VTT & Markdown exports, A4 PDF geometry, `/c/<id>` & `/r/<id>` permalinks, marching order & watch schedules | Expand `test_exporters_and_storage.py` and `test_server_api.py` (Foundry JSON schema, A4 page boxes, read-only permalink isolation) |
-| **v2.0 — Modularity & Multi-Pod Scale** | Phase 4 (4.1–4.3) | `bfrpg/ui/` + `bfrpg/routes/` refactor, TTL session pruning, indexed JSON & thread-local SQLite, cross-replica `ensure_fresh()`, `custom_plugins/` PVC overlay | Full `unittest` regression suite + `test_packaging_and_helm.py` + multi-worker concurrent read/write & cross-instance reload tests |
+| **v1.3 — Core Variants & Advancement** | Phase 1 (1.1–1.4) **Completed** | House-rule toggles (`max_hp_first`, `wis_mental_saves`, `show_dac`, `strict_rules`, coin weight), Level-Up workflow, Slot encumbrance, Offline fonts & Ink-Saver print | Covered in `test_rules.py`, `test_exporters_and_storage.py`, `test_server_api.py` |
+| **v1.4 — Supplements & Funnel Play** | Phase 2 (2.1–2.2 **Completed**, 2.3 **ADR Proposed**, 2.4 Planned) | Level-0 Funnel squad + 4-up sheets (`ADR-0001`), race supplement bundles, `quasi_classes/*.json` (`ADR-0002`), mechanical secondary skills & `0`-level cantrips (`ADR-0003`), point-buy, gold shop, Monsters-as-PCs schema | 101/101 tests passing post PR 2.2; PR 2.3 & 2.4 tests planned in ADRs |
+| **v1.5 — VTT, Spells & GM Kits** | Phase 3 (3.1–3.4) Planned | Optional Spell Reference sheet, Foundry VTT & Markdown exports, A4 PDF geometry, `/c/<id>` & `/r/<id>` permalinks, marching order & watch schedules | Expand `test_exporters_and_storage.py` and `test_server_api.py` (Foundry JSON schema, A4 page boxes, read-only permalink isolation) |
+| **v2.0 — Modularity & Multi-Pod Scale** | Phase 4 (4.1–4.3) Planned | `bfrpg/ui/` + `bfrpg/routes/` refactor, TTL session pruning, indexed JSON & thread-local SQLite, cross-replica `ensure_fresh()`, `custom_plugins/` PVC overlay | Full `unittest` regression suite + `test_packaging_and_helm.py` + multi-worker concurrent read/write & cross-instance reload tests |

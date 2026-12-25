@@ -1,0 +1,117 @@
+{
+  "id": "secondary_skills",
+  "name": "Secondary Skills & Specialties",
+  "purpose": "secondary_skill",
+  "button_label": "Roll Secondary Skill",
+  "include_in_notes": false,
+  "optional": true,
+  "description": "Opt-in background specialties inspired by Basic Fantasy Backgrounds & Specialties. Bonuses are informational reference badges and do not alter combat AB, AC, or saves.",
+  "tables": [
+    {
+      "key": "specialty",
+      "label": "Specialty",
+      "entries": [
+        {
+          "text": "Herbalist & Apothecary",
+          "skill_bonus": "+5 on INT/WIS checks to identify herbs, poultices, and common poisons",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["INT", "WIS"], "bonus": 5 }
+        },
+        {
+          "text": "Forester & Tracker",
+          "skill_bonus": "+5 on WIS checks to follow fresh tracks, forage, or navigate dense woods",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["WIS"], "bonus": 5 }
+        },
+        {
+          "text": "Armorer & Blacksmith",
+          "skill_bonus": "+5 on STR/INT checks to appraise, repair, or forge ironwork and armor",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["STR", "INT"], "bonus": 5 }
+        },
+        {
+          "text": "Mariner & Navigator",
+          "skill_bonus": "+5 on WIS/DEX checks for rigging, piloting boats, and reading weather signs",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["WIS", "DEX"], "bonus": 5 }
+        },
+        {
+          "text": "Scribe & Lorekeeper",
+          "skill_bonus": "+5 on INT checks to decipher archaic records, heraldry, or contract law",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["INT"], "bonus": 5 }
+        },
+        {
+          "text": "Mountaineer & Guide",
+          "skill_bonus": "+5 on STR/DEX checks for climbing ropes, belaying, and alpine survival",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["STR", "DEX"], "bonus": 5 }
+        },
+        {
+          "text": "Trader & Appraiser",
+          "skill_bonus": "+5 on INT/CHA checks to value gems, coin purity, and negotiate prices",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["INT", "CHA"], "bonus": 5 }
+        },
+        {
+          "text": "Animal Handler & Groom",
+          "skill_bonus": "+5 on WIS/CHA checks to calm mounts, train hounds, or judge livestock",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["WIS", "CHA"], "bonus": 5 }
+        },
+        {
+          "text": "Miner & Stonemason",
+          "skill_bonus": "2-in-6 chance to spot loose masonry, shifting tunnels, or mineral seams",
+          "mechanical_effect": { "check_type": "x_in_6", "chance_in_6": 2, "note": "underground stonework" }
+        },
+        {
+          "text": "Trapmaker & Tinker",
+          "skill_bonus": "+5 on DEX/INT checks to inspect hinges, clockwork, and crude snares",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["DEX", "INT"], "bonus": 5 }
+        },
+        {
+          "text": "Carpenter & Shipwright",
+          "skill_bonus": "+5 on STR/INT checks to shore up timbers, build rafts, or repair wagons",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["STR", "INT"], "bonus": 5 }
+        },
+        {
+          "text": "Hunter & Trapper",
+          "skill_bonus": "2-in-6 chance to lay game snares or detect camouflaged woodland pits",
+          "mechanical_effect": { "check_type": "x_in_6", "chance_in_6": 2, "note": "game trails & snares" }
+        },
+        {
+          "text": "Healer & Chirurgeon",
+          "skill_bonus": "+5 on WIS/INT checks to set bones, bandage wounds, and nurse fever",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["WIS", "INT"], "bonus": 5 }
+        },
+        {
+          "text": "Teamster & Drover",
+          "skill_bonus": "+5 on STR/WIS checks to manage pack mules, hitches, and overloaded carts",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["STR", "WIS"], "bonus": 5 }
+        },
+        {
+          "text": "Bowyer & Fletcher",
+          "skill_bonus": "+5 on DEX/INT checks to craft arrows, restring bows, or judge timber grain",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["DEX", "INT"], "bonus": 5 }
+        },
+        {
+          "text": "Brewer & Innkeeper",
+          "skill_bonus": "+1 on reaction checks in taverns and roadside inns",
+          "mechanical_effect": { "check_type": "reaction", "abilities": ["CHA"], "bonus": 1 }
+        },
+        {
+          "text": "Cartographer & Surveyor",
+          "skill_bonus": "+5 on INT/WIS checks to triangulate distances and avoid getting lost",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["INT", "WIS"], "bonus": 5 }
+        },
+        {
+          "text": "Leatherworker & Cobbler",
+          "skill_bonus": "+5 on DEX checks to mend packs, boots, harnesses, and hide armor",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["DEX"], "bonus": 5 }
+        },
+        {
+          "text": "Jeweler & Lapidary",
+          "skill_bonus": "+5 on INT/DEX checks to inspect fine filigree, seals, and uncut stones",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["INT", "DEX"], "bonus": 5 }
+        },
+        {
+          "text": "Minstrel & Herald",
+          "skill_bonus": "+5 on CHA checks for etiquette, local folklore, and courtly introductions",
+          "mechanical_effect": { "check_type": "ability_check", "abilities": ["CHA"], "bonus": 5 }
+        }
+      ]
+    }
+  ]
+}

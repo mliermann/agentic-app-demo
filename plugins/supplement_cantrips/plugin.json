@@ -1,0 +1,7 @@
+{
+  "id": "supplement_cantrips",
+  "name": "0-Level Cantrips & Orisons",
+  "version": "1.0",
+  "author": "Basic Fantasy Folio",
+  "description": "Optional Level-0 utility spells (Cantrips & Orisons) for Magic-User, Cleric, Druid, and Necromancer spellcasters without modifying core data/spells.json or classes/*.json. Grants Clerics 1 Orison at Level 1."
+}

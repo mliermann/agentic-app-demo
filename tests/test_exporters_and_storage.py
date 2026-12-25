@@ -393,6 +393,63 @@ class TestExportersAndTemplates(unittest.TestCase):
             p_txt = b"\n".join(zlib.decompress(s) for s in p_streams).decode("cp1252", errors="replace")
             self.assertIn("Archer", p_txt)
 
+    def test_secondary_skills_and_cantrips_exports(self) -> None:
+        # Legacy character missing cantrips_known exports cleanly
+        legacy = dict(self.char)
+        legacy.pop("cantrips_known", None)
+        j_leg = json.loads(export_json(legacy, self.game))
+        self.assertEqual(j_leg["computed"]["cantrip_slots"], 0)
+        self.assertEqual(j_leg["computed"]["cantrips_known"], [])
+        self.assertEqual(j_leg["computed"]["secondary_skills"], [])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            shutil.copytree(
+                ROOT_DIR / "data",
+                work / "data",
+                ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+            )
+            shutil.copytree(ROOT_DIR / "plugins", work / "plugins")
+            cfg = work / "data" / "plugins_config.json"
+            enabled = read_enabled_plugins(cfg)
+            enabled.update({"supplement_secondary_skills", "supplement_cantrips"})
+            write_enabled_plugins(cfg, enabled)
+            g23 = GameData(work)
+
+            hero = create_random_character(
+                g23,
+                rng=random.Random(33),
+                forced_race_id="human",
+                allowed_class_ids=["cleric"],
+                level=1,
+                include_optional_plugins={"secondary_skills"},
+            )
+            j_out = json.loads(export_json(hero, g23))
+            self.assertEqual(j_out["computed"]["cantrip_slots"], 1)
+            self.assertEqual(len(j_out["computed"]["cantrips_known"]), 1)
+            self.assertEqual(j_out["character"]["spells_known"], [])
+            self.assertEqual(len(j_out["computed"]["secondary_skills"]), 1)
+
+            txt_out = export_text(hero, g23)
+            self.assertIn("CANTRIPS / ORISONS (L0)", txt_out)
+            self.assertIn("SECONDARY SKILLS & SPECIALTIES", txt_out)
+
+            csv_rows = list(csv.reader(io.StringIO(export_csv([hero], g23))))
+            self.assertEqual(csv_rows[0][-1], "Secondary_Skills")
+            self.assertTrue(csv_rows[1][-1])
+
+            party23 = {"id": "p_23", "name": "Acolytes", "members": [hero], "house_rules": {}}
+            pj = json.loads(export_party_json(party23, g23))
+            self.assertEqual(pj["members"][0]["computed"]["cantrip_slots"], 1)
+            self.assertEqual(len(pj["members"][0]["computed"]["secondary_skills"]), 1)
+
+            pdf_bytes = export_character_pdf(hero, g23)
+            self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4\n"))
+            streams = re.findall(rb"stream\n(.*?)\nendstream", pdf_bytes, flags=re.DOTALL)
+            pdf_txt = b"\n".join(zlib.decompress(s) for s in streams).decode("cp1252", errors="replace")
+            self.assertIn(r"Cantrips/Orisons \(L0\):", pdf_txt)
+            self.assertIn("SECONDARY SKILLS & SPECIALTIES", pdf_txt)
+
 
 class TestStorage(unittest.TestCase):
     def _assert_crud_and_safety(self, backend: str) -> None:

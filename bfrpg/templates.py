@@ -334,10 +334,15 @@ def _render_preview_rail(char: dict[str, Any], s: dict[str, Any], sid: str) -> s
         rows = " · ".join(f"{k} {v}%" for k, v in s["thief_skills"].items())
         extra_block += f'<div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:10px;"><strong>Thief Skills:</strong> {e(rows)}</div>'
     if s["spell_slots"]:
-        slot_line = " · ".join(f"L{k}: {v}" for k, v in s["spell_slots"].items())
+        slot_line = " · ".join(f"L0: {v}" if k == "0" else f"L{k}: {v}" for k, v in s["spell_slots"].items())
         extra_block += f'<div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:6px;"><strong>Spell Slots:</strong> <span class="mono">{e(slot_line)}</span></div>'
+    if s.get("cantrips_known"):
+        extra_block += f'<div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:6px;"><strong>Cantrips/Orisons (L0):</strong> {e(", ".join(s["cantrips_known"]))}</div>'
     if char.get("spells_known"):
         extra_block += f'<div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:10px;"><strong>Spells:</strong> {e(", ".join(char["spells_known"]))}</div>'
+    if s.get("secondary_skills"):
+        sk_preview = ", ".join(sk["text"] for sk in s["secondary_skills"])
+        extra_block += f'<div style="font-size:0.8rem;color:var(--ink-2);margin-bottom:10px;"><strong>Secondary Skill:</strong> {e(sk_preview)}</div>'
     if s["magic_items"]:
         mi_names = ", ".join(mi["name"] for mi in s["magic_items"])
         extra_block += f'<div style="font-size:0.8rem;color:var(--accent);margin-bottom:10px;"><strong>Magic Items ({s["magic_item_chance_pct"]}%/slot):</strong> {e(mi_names)}</div>'
@@ -1106,33 +1111,41 @@ def render_generator_page(
             )
         lang_actions_html = '<div class="action-row"><button type="submit" class="btn btn-subtle">Save Languages</button></div>'
 
-    # Spells checklist (all unlocked spell levels 1-6)
+    # Spells checklist (Level-0 cantrips/orisons stored separately in cantrips_known + leveled spells 1-6)
     spells_section = ""
     if s["spell_type"]:
+        known_c = set(s.get("cantrips_known") or [])
         known = set(char.get("spells_known", []))
-        slot_summary = " · ".join(f"L{k}: {v}" for k, v in s["spell_slots"].items()) if s["spell_slots"] else "No spell slots at this level"
+        slot_summary = " · ".join(
+            f"L0: {v}" if k == "0" else f"L{k}: {v}" for k, v in s["spell_slots"].items()
+        ) if s["spell_slots"] else "No spell slots at this level"
         groups_html = []
         for sp_lvl, sp_list in sorted(s["available_spells_by_level"].items(), key=lambda kv: int(kv[0])):
+            is_c0 = str(sp_lvl) == "0"
             slot_cnt = s["spell_slots"].get(sp_lvl, 0)
+            input_name = "cantrips_known" if is_c0 else "spells_known"
+            checked_set = known_c if is_c0 else known
+            group_heading = "Cantrips / Orisons (L0)" if is_c0 else f"Level {e(sp_lvl)} Spells"
             spell_boxes = "".join(
                 f'<label class="checkbox-row" style="align-items:flex-start;">'
-                f'<input type="checkbox" name="spells_known" value="{e(sp["name"])}"{" checked" if sp["name"] in known else ""} style="margin-top:3px;">'
+                f'<input type="checkbox" name="{input_name}" value="{e(sp["name"])}"{" checked" if sp["name"] in checked_set else ""} style="margin-top:3px;">'
                 f'<span><strong>{e(sp["name"])}</strong> <span style="color:var(--ink-muted);font-size:0.8rem;">({e(sp["range"])}, {e(sp["duration"])})</span><br>'
                 f'<span style="font-size:0.8rem;color:var(--ink-2);">{e(sp["desc"])}</span></span></label>'
                 for sp in sp_list
             )
             groups_html.append(
                 f'<div class="spell-level-group">'
-                f'<div class="spell-level-head"><span>Level {e(sp_lvl)} Spells</span><span>{slot_cnt} slot{"s" if slot_cnt != 1 else ""}</span></div>'
+                f'<div class="spell-level-head"><span>{group_heading}</span><span>{slot_cnt} slot{"s" if slot_cnt != 1 else ""}</span></div>'
                 f'<div class="form-grid">{spell_boxes}</div>'
                 f'</div>'
             )
+        sp_heading = "Cantrips &amp; Spells" if s.get("cantrip_slots") else "Spells"
         spells_section = f"""
         <hr class="divider">
         <form method="post" action="/action/update_spells">
           <input type="hidden" name="sid" value="{e(sid)}">
           <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            <h3 style="font-size:1.1rem;">Spells ({e(s['spell_type'].replace('_', ' ').title())})</h3>
+            <h3 style="font-size:1.1rem;">{sp_heading} ({e(s['spell_type'].replace('_', ' ').title())})</h3>
             <span class="section-meta mono">{e(slot_summary)}</span>
           </div>
           {''.join(groups_html) or '<p style="font-size:0.9rem;color:var(--ink-muted);">No spell slots unlocked at this level.</p>'}
@@ -1140,11 +1153,31 @@ def render_generator_page(
         </form>
         """
 
-    # Plugin background & optional hook rollers (e.g. Origins & Keepsakes JSON, Class Familiars .py)
+    # Plugin background & optional hook rollers (e.g. Origins & Keepsakes JSON, Secondary Skills JSON, Class Familiars .py)
     plugin_bg_html = ""
     if game.registry.background_rollers:
         notes_li = "".join(f"<li>{e(n)}</li>" for n in s["plugin_notes"])
         notes_block = f'<ul class="bullet-list" style="margin-top:10px;">{notes_li}</ul>' if notes_li else ""
+        sec_skills_block = ""
+        if s.get("secondary_skills"):
+            sk_cards_list: list[str] = []
+            for sk in s["secondary_skills"]:
+                bonus_html = (
+                    f' — <span style="color:var(--ink-2);">{e(sk["skill_bonus"])}</span>'
+                    if sk.get("skill_bonus")
+                    else ""
+                )
+                sk_cards_list.append(
+                    f'<div style="padding:8px 12px;border-left:3px solid var(--accent);'
+                    f'background:var(--surface-alt);margin-top:8px;font-size:0.86rem;">'
+                    f'<strong>{e(sk["text"])}</strong>{bonus_html}</div>'
+                )
+            sec_skills_block = (
+                f'<div style="margin-top:12px;">'
+                f'<div class="field-label" style="font-size:0.8rem;margin-bottom:4px;">Secondary Skills &amp; Specialties '
+                f'<span style="font-weight:400;color:var(--ink-muted);">(Reference bonus only)</span></div>'
+                f'{"".join(sk_cards_list)}</div>'
+            )
         btn_parts: list[str] = []
         inelig_hints: list[str] = []
         plugin_data_cur = char.get("plugin_data") or {}
@@ -1166,7 +1199,9 @@ def render_generator_page(
                         f'<button type="submit" class="btn btn-danger btn-sm">{e(br.get("clear_label") or "Clear")}</button></form>'
                     )
             else:
-                inelig_hints.append(f"{br.get('opt_in_label') or pid}: requires eligible caster class")
+                rt_meta = game.random_tables.get(pid) or {}
+                reason = "requires Level 1+" if rt_meta.get("purpose") == "secondary_skill" else "requires eligible caster class"
+                inelig_hints.append(f"{br.get('opt_in_label') or pid}: {reason}")
         hint_html = (
             f'<p class="section-meta" style="margin-top:6px;">{e(" · ".join(inelig_hints))}</p>'
             if inelig_hints
@@ -1175,10 +1210,11 @@ def render_generator_page(
         plugin_bg_html = f"""
         <hr class="divider">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-          <h3 style="font-size:1.05rem;">Background, Keepsake &amp; Familiar (Plugins)</h3>
+          <h3 style="font-size:1.05rem;">Background, Specialties &amp; Familiar (Plugins)</h3>
           <div>{''.join(btn_parts)}</div>
         </div>
         {hint_html}
+        {sec_skills_block}
         {notes_block}
         """
 
@@ -1676,12 +1712,32 @@ def render_sheet_page(
         turn_block = f'<div class="cs-block"><div class="cs-block-title">TURN UNDEAD — LEVEL {s["level"]} (d20 &ge; target; T=auto, D=destroy)</div>{tu_html}</div>'
 
     spell_block = ""
-    if s["spell_slots"] or char.get("spells_known"):
-        slot_hdr = " · ".join(f"L{k}:{v}" for k, v in s["spell_slots"].items()) if s["spell_slots"] else "None"
-        known_txt = e(", ".join(char.get("spells_known") or [])) or "None prepared"
+    if s["spell_slots"] or s.get("cantrips_known") or char.get("spells_known"):
+        slot_hdr = " · ".join(
+            f"L0:{v}" if k == "0" else f"L{k}:{v}"
+            for k, v in s["spell_slots"].items()
+        ) if s["spell_slots"] else "None"
+        sp_parts: list[str] = []
+        if s.get("cantrips_known"):
+            sp_parts.append(f'<div><strong>Cantrips / Orisons (L0):</strong> {e(", ".join(s["cantrips_known"]))}</div>')
+        if char.get("spells_known"):
+            sp_parts.append(f'<div><strong>Spells:</strong> {e(", ".join(char["spells_known"]))}</div>')
+        known_html = "".join(sp_parts) or "None prepared"
+        sp_title = "CANTRIPS &amp; SPELLBOOK" if (s.get("cantrip_slots") or s.get("cantrips_known")) else "SPELLBOOK / PREPARED SPELLS"
         spell_block = (
-            f'<div class="cs-block"><div class="cs-block-title">SPELLBOOK / PREPARED SPELLS ({e(slot_hdr)})</div>'
-            f'<div style="font-size:0.88rem;">{known_txt}</div></div>'
+            f'<div class="cs-block"><div class="cs-block-title">{sp_title} ({e(slot_hdr)})</div>'
+            f'<div style="font-size:0.88rem;">{known_html}</div></div>'
+        )
+
+    sec_skills_sheet_block = ""
+    if s.get("secondary_skills"):
+        sk_sheet_list: list[str] = []
+        for sk in s["secondary_skills"]:
+            sb_suffix = f" — {e(sk['skill_bonus'])}" if sk.get("skill_bonus") else ""
+            sk_sheet_list.append(f'<li><strong>{e(sk["text"])}</strong>{sb_suffix}</li>')
+        sec_skills_sheet_block = (
+            f'<div class="cs-block"><div class="cs-block-title">SECONDARY SKILLS &amp; SPECIALTIES (REF.)</div>'
+            f'<ul class="bullet-list" style="font-size:0.84rem;">{"".join(sk_sheet_list)}</ul></div>'
         )
 
     bg_lines = "<br>".join(e(n) for n in s["plugin_notes"])
@@ -1860,6 +1916,7 @@ def render_sheet_page(
           {thief_block}
           {turn_block}
           {spell_block}
+          {sec_skills_sheet_block}
           {retinue_sheet_blocks}
           <div class="cs-block">
             <div class="cs-block-title">BACKGROUND &amp; SESSION NOTES</div>

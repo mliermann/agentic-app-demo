@@ -103,6 +103,9 @@ def export_json(
             "thief_skills": sheet["thief_skills"],
             "turn_undead": sheet["turn_undead"],
             "spell_slots": sheet["spell_slots"],
+            "cantrip_slots": sheet["cantrip_slots"],
+            "cantrips_known": sheet["cantrips_known"],
+            "secondary_skills": sheet["secondary_skills"],
             "magic_items": sheet["magic_items"],
             "magic_item_chance_pct": sheet["magic_item_chance_pct"],
             "retainer_eligible": sheet["retainer_eligible"],
@@ -279,14 +282,26 @@ def export_text(
         lines.append("TURN UNDEAD (d20 >= target; T=auto turn, D=destroy)")
         for foe, roll in s["turn_undead"].items():
             lines.append(f"  {foe:<18} {roll}")
-    if s["spell_slots"] or char.get("spells_known"):
+    if s["spell_slots"] or s.get("cantrips_known") or char.get("spells_known"):
         lines.append("-" * 68)
         if s["spell_slots"]:
-            slot_str = ", ".join(f"L{k}: {v}" for k, v in s["spell_slots"].items())
+            slot_str = ", ".join(
+                f"L0 (Cantrips/Orisons): {v}" if k == "0" else f"L{k}: {v}"
+                for k, v in s["spell_slots"].items()
+            )
             lines.append(f"SPELL SLOTS: {slot_str}")
+        if s.get("cantrips_known"):
+            lines.append("CANTRIPS / ORISONS (L0)")
+            lines.append("  " + ", ".join(s["cantrips_known"]))
         if char.get("spells_known"):
             lines.append("SPELLBOOK / KNOWN SPELLS")
             lines.append("  " + ", ".join(char["spells_known"]))
+    if s.get("secondary_skills"):
+        lines.append("-" * 68)
+        lines.append("SECONDARY SKILLS & SPECIALTIES (Reference Bonuses)")
+        for sk in s["secondary_skills"]:
+            bonus_txt = f" — {sk['skill_bonus']}" if sk.get("skill_bonus") else ""
+            lines.append(f"  * {sk['text']}{bonus_txt}")
     lines.append("-" * 68)
     lines.append("LANGUAGES: " + ", ".join(s["languages"]))
     lines.append("-" * 68)
@@ -420,6 +435,7 @@ def export_csv(
         "House_Rules",
         "Quasi_Class",
         "XP_Surcharge_Pct",
+        "Secondary_Skills",
     ]
     if show_retinue_cols:
         headers.extend(["Retainers_Sheet", "Followers_Sheet"])
@@ -461,6 +477,10 @@ def export_csv(
             hr_summary,
             s.get("quasi_class_name") or "",
             int(s.get("xp_surcharge_pct", 0)),
+            "; ".join(
+                f"{sk['text']} ({sk['skill_bonus']})" if sk.get("skill_bonus") else sk["text"]
+                for sk in (s.get("secondary_skills") or [])
+            ),
         ]
         if show_retinue_cols:
             row.extend([_format_retainers_csv_summary(s), _format_followers_csv_summary(s)])
@@ -504,6 +524,9 @@ def export_party_json(
                 "thief_skills": sheet["thief_skills"],
                 "turn_undead": sheet["turn_undead"],
                 "spell_slots": sheet["spell_slots"],
+                "cantrip_slots": sheet["cantrip_slots"],
+                "cantrips_known": sheet["cantrips_known"],
+                "secondary_skills": sheet["secondary_skills"],
                 "magic_items": sheet["magic_items"],
                 "magic_item_chance_pct": sheet["magic_item_chance_pct"],
                 "retainers_count": len(sheet["retinue_retainers"]),

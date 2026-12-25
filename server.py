@@ -544,6 +544,9 @@ class FolioHandler(BaseHTTPRequestHandler):
                 "thief_skills": s["thief_skills"],
                 "turn_undead": s["turn_undead"],
                 "spell_slots": s["spell_slots"],
+                "cantrip_slots": s["cantrip_slots"],
+                "cantrips_known": s["cantrips_known"],
+                "secondary_skills": s["secondary_skills"],
                 "magic_items": s["magic_items"],
                 "magic_item_chance_pct": s["magic_item_chance_pct"],
                 "magic_item_roll": char.get("magic_item_roll", {}),
@@ -1003,6 +1006,12 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "magic_item_chance_per_level_above_1_pct": GAME.magic_items.get("chance_per_level_above_1_pct", 10),
                     "retinue_rules": GAME.rules.get("retinue_rules", {}),
                     "house_rule_defaults": resolve_house_rules(None, GAME),
+                    "cantrip_slots_enabled": bool(GAME.cantrip_slot_rules),
+                    "secondary_skills_tables": [
+                        {"id": rtid, "name": rt["name"], "source": rt.get("source", "")}
+                        for rtid, rt in sorted(GAME.random_tables.items())
+                        if rt.get("purpose") == "secondary_skill"
+                    ],
                     "random_tables": [
                         {
                             "id": rtid,
@@ -2062,11 +2071,16 @@ class FolioHandler(BaseHTTPRequestHandler):
                     pass
             STORAGE.save_session(sid, char)
             if ineligible_targeted and not rolled_labels:
-                cls_name = GAME.classes.get(char.get("class_id", ""), {}).get("name", "Current class")
+                rt_meta = GAME.random_tables.get(target_pid) or {}
+                if rt_meta.get("purpose") == "secondary_skill" and int(char.get("level", 1)) <= 0:
+                    msg = "Secondary skills cannot be rolled on a Level-0 Peon (graduate to Level 1 first)."
+                else:
+                    cls_name = GAME.classes.get(char.get("class_id", ""), {}).get("name", "Current class")
+                    msg = f"{cls_name} is not eligible for this plugin hook."
                 self._redir_with_notice(
                     "/",
                     sid,
-                    f"{cls_name} is not eligible for this plugin hook.",
+                    msg,
                     "warn",
                     "#identity",
                 )
@@ -2212,9 +2226,16 @@ class FolioHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/action/update_spells":
+            if int(char.get("level", 1)) <= 0:
+                char["cantrips_known"] = []
+                char["spells_known"] = []
+                STORAGE.save_session(sid, char)
+                self._redir_with_notice("/", sid, "Level-0 Peons cannot prepare cantrips or spells.", "warn", "#equipment")
+                return
+            char["cantrips_known"] = form.get("cantrips_known", [])[:40]
             char["spells_known"] = form.get("spells_known", [])[:60]
             STORAGE.save_session(sid, char)
-            self._redir_with_notice("/", sid, "Updated known spells.", "ok", "#equipment")
+            self._redir_with_notice("/", sid, "Updated known cantrips and spells.", "ok", "#equipment")
             return
 
         if path == "/action/roll_magic_items":

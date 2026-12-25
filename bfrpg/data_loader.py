@@ -79,6 +79,7 @@ class GameData:
         self.rules: dict[str, Any] = {}
         self.equipment: dict[str, Any] = {}
         self.spells: dict[str, Any] = {}
+        self.cantrip_slot_rules: dict[str, dict[str, int]] = {}
         self.names: dict[str, Any] = {}
         self.magic_items: dict[str, Any] = {}
         self.races: dict[str, dict[str, Any]] = {}
@@ -195,9 +196,11 @@ class GameData:
                 self.plugins_dir, self.plugins_config
             )
 
-            # Register any custom/core random tables that hook into character notes if not overridden by plugins
+            # Register any custom/core random tables that hook into character notes or secondary skills if not overridden by plugins
             for rtid, rt_data in self.random_tables.items():
-                if rtid not in self.registry.random_tables and rt_data.get("include_in_notes"):
+                if rtid not in self.registry.random_tables and (
+                    rt_data.get("include_in_notes") or rt_data.get("purpose") == "secondary_skill"
+                ):
                     self.registry.register_random_table(rt_data)
 
             # Merge plugin-registered races, classes, quasi-classes, encounters, random tables, gear, weapons, starter packs
@@ -226,6 +229,9 @@ class GameData:
                 target_st = self.spells.setdefault(st, {})
                 for lv, spell_list in levels_map.items():
                     target_st[lv] = spell_list
+            self.cantrip_slot_rules = {
+                st: dict(lv_map) for st, lv_map in self.registry.cantrip_slot_rules.items()
+            }
 
             # Apply plugin hit-dice overrides (e.g. AD&D Hit Dice plugin) across core and supplement classes
             self.active_hit_dice_source = None
