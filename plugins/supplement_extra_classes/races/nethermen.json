@@ -1,0 +1,39 @@
+{
+  "id": "nethermen",
+  "name": "Nethermen",
+  "description": "Cross between humans and goblins created by Atlantean sorcerers of the First Age. Muscular, aggressive, and short-lived.",
+  "ability_min": {},
+  "ability_max": {
+    "STR": 18,
+    "DEX": 16,
+    "CON": 18
+  },
+  "max_hit_die": 8,
+  "allowed_classes": [],
+  "xp_bonus_pct": 0,
+  "base_languages": [
+    "Common",
+    "Goblin"
+  ],
+  "saving_throw_bonuses": {
+    "death_ray_poison": 0,
+    "magic_wands": 0,
+    "paralysis_petrify": 0,
+    "dragon_breath": 0,
+    "spells": 0
+  },
+  "attack_bonuses": {
+    "melee": 0,
+    "ranged": 0
+  },
+  "initiative_bonus": 0,
+  "ac_bonus_vs_large": 0,
+  "weapon_restrictions": "none",
+  "traits": [
+    "Infra-vision (95% chance)",
+    "+1 saves vs Strength"
+  ],
+  "typical_height": "5'6 - 6'2",
+  "typical_weight": "120 - 225 lbs",
+  "typical_age": "29 - 40 years"
+}

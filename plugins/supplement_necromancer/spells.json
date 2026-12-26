@@ -5,7 +5,7 @@
         "name": "Read Magic",
         "range": "Self",
         "duration": "1 turn",
-        "desc": "Decipher magical inscriptions and scrolls."
+        "desc": "Decipher magical inscriptions and scrolls. Every Necromancer begins with this spell (shared Magic-User spell)."
       },
       {
         "name": "Chilling Touch",
@@ -17,7 +17,7 @@
         "name": "Detect Magic",
         "range": "60'",
         "duration": "2 turns",
-        "desc": "Reveals magical enchantments."
+        "desc": "Reveals magical enchantments and auras (shared Magic-User & Cleric spell)."
       },
       {
         "name": "Detect Undead",
@@ -29,13 +29,13 @@
         "name": "Cause Fear",
         "range": "120'",
         "duration": "2 turns",
-        "desc": "Target saves vs. Spells or flees in panic."
+        "desc": "Target saves vs. Spells or flees in panic (reverse of Cleric Remove Fear)."
       },
       {
         "name": "Protection from Good",
         "range": "Touch",
         "duration": "6 turns",
-        "desc": "+1 AC and saves against celestial or good foes."
+        "desc": "+1 AC and saves against celestial or good foes (reverse of Protection from Evil)."
       },
       {
         "name": "Ghost Sound",
@@ -53,7 +53,43 @@
         "name": "Sleep",
         "range": "90'",
         "duration": "5 min/lvl",
-        "desc": "Puts 2d6+3 HD of creatures into unnatural slumber."
+        "desc": "Puts 2d6+3 HD of creatures into unnatural slumber (shared Magic-User spell)."
+      },
+      {
+        "name": "Charm Person",
+        "range": "120'",
+        "duration": "Special",
+        "desc": "Causes a living humanoid to regard the caster as a trusted friend (save vs. Spells; shared Magic-User spell)."
+      },
+      {
+        "name": "Detect Evil",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Highlights evil intent, traps, or enchanted objects (shared Cleric spell)."
+      },
+      {
+        "name": "Light",
+        "range": "120'",
+        "duration": "6 turns + 1/lvl",
+        "desc": "Creates illumination (20' radius) or blinds a creature; reversible to Darkness (shared Magic-User & Cleric spell)."
+      },
+      {
+        "name": "Read Languages",
+        "range": "Self",
+        "duration": "2 turns",
+        "desc": "Allows reading of any non-magical written language or cipher (shared Magic-User spell)."
+      },
+      {
+        "name": "Shield",
+        "range": "Self",
+        "duration": "2 turns",
+        "desc": "Sets AC to 18 against missiles and 16 against melee attacks (shared Magic-User spell)."
+      },
+      {
+        "name": "Ventriloquism",
+        "range": "60'",
+        "duration": "2 turns",
+        "desc": "Throws the caster's voice from a distant point, statue, or corpse (shared Magic-User spell)."
       }
     ],
     "2": [
@@ -74,6 +110,54 @@
         "range": "120'",
         "duration": "6 turns",
         "desc": "Magical pitch darkness blocking even darkvision."
+      },
+      {
+        "name": "Detect Invisible",
+        "range": "10'/lvl",
+        "duration": "6 turns",
+        "desc": "Reveals invisible creatures and spirits within range (shared Magic-User spell)."
+      },
+      {
+        "name": "Hold Person",
+        "range": "180'",
+        "duration": "9 turns",
+        "desc": "Paralyzes up to 1d4 humanoids (save vs. Spells; shared Cleric spell)."
+      },
+      {
+        "name": "Invisibility",
+        "range": "Touch",
+        "duration": "Special",
+        "desc": "Makes target unseen until they attack or cast a spell (shared Magic-User spell)."
+      },
+      {
+        "name": "Knock",
+        "range": "60'",
+        "duration": "1 round",
+        "desc": "Unlocks, unbars, or opens stuck and locked doors, crypts, or chests (shared Magic-User spell)."
+      },
+      {
+        "name": "Levitate",
+        "range": "Self",
+        "duration": "6 turns + 1/lvl",
+        "desc": "Move vertically up or down at 20' per round (shared Magic-User spell)."
+      },
+      {
+        "name": "Mirror Image",
+        "range": "Self",
+        "duration": "6 turns",
+        "desc": "Creates 1d4 illusory duplicates to draw enemy attacks (shared Magic-User spell)."
+      },
+      {
+        "name": "Ray of Enfeeblement",
+        "range": "60'",
+        "duration": "1 round/lvl",
+        "desc": "Necrotic beam saps strength, imposing -2 on melee attacks and damage (save vs. Spells)."
+      },
+      {
+        "name": "Silence 15' Radius",
+        "range": "180'",
+        "duration": "12 turns",
+        "desc": "Prevents all sound and spellcasting inside the zone (shared Cleric spell)."
       }
     ],
     "3": [
@@ -93,7 +177,49 @@
         "name": "Dispel Magic",
         "range": "120'",
         "duration": "Instant",
-        "desc": "Cancels magical effects in a 20' cube."
+        "desc": "Cancels magical effects in a 20' cube (shared Magic-User spell)."
+      },
+      {
+        "name": "Cure Disease",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Cures any affliction, or reverses to Cause Disease (shared Cleric spell)."
+      },
+      {
+        "name": "Feign Death",
+        "range": "Touch",
+        "duration": "6 turns + 1/lvl",
+        "desc": "Places a willing creature in a cataleptic trance indistinguishable from death."
+      },
+      {
+        "name": "Fly",
+        "range": "Touch",
+        "duration": "1d6 turns + 1/lvl",
+        "desc": "Grants flight at 40' per round (shared Magic-User spell)."
+      },
+      {
+        "name": "Haste",
+        "range": "240'",
+        "duration": "3 turns",
+        "desc": "Doubles movement and attacks for up to 24 creatures (shared Magic-User spell)."
+      },
+      {
+        "name": "Hold Undead",
+        "range": "90'",
+        "duration": "1 round/lvl",
+        "desc": "Immobilizes up to 1d4 undead creatures (intelligent undead receive a save vs. Spells)."
+      },
+      {
+        "name": "Locate Object",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Senses the direction of a known or described item (shared Cleric spell)."
+      },
+      {
+        "name": "Remove Curse",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Breaks a single curse, or reverses to Bestow Curse (shared Cleric spell)."
       }
     ],
     "4": [
@@ -108,6 +234,42 @@
         "range": "60'",
         "duration": "Special",
         "desc": "Cone drives foes to flee dropping held gear."
+      },
+      {
+        "name": "Confusion",
+        "range": "120'",
+        "duration": "12 rounds",
+        "desc": "Causes enemies in a 30' area to act erratically (shared Magic-User spell)."
+      },
+      {
+        "name": "Contagion",
+        "range": "Touch",
+        "duration": "Permanent until cured",
+        "desc": "Inflicts a debilitating wasting sickness (save vs. Death Ray/Poison)."
+      },
+      {
+        "name": "Dimension Door",
+        "range": "10'",
+        "duration": "Instant",
+        "desc": "Teleports caster or target up to 360' (shared Magic-User spell)."
+      },
+      {
+        "name": "Neutralize Poison",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Detoxifies venoms, or reverses to inflict Poison (shared Cleric spell)."
+      },
+      {
+        "name": "Phantasmal Killer",
+        "range": "60'",
+        "duration": "1 round/lvl",
+        "desc": "Forms a victim's worst mortal terror to pursue and strike them down (saves vs. Spells and Death)."
+      },
+      {
+        "name": "Polymorph Self",
+        "range": "Self",
+        "duration": "6 turns + 1/lvl",
+        "desc": "Transforms the caster into another creature form (shared Magic-User spell)."
       }
     ],
     "5": [
@@ -115,13 +277,49 @@
         "name": "Animate Dead",
         "range": "60'",
         "duration": "Permanent",
-        "desc": "Raises skeletons or zombies under the caster's command."
+        "desc": "Raises skeletons or zombies under the caster's command (shared Magic-User spell)."
       },
       {
         "name": "Cloudkill",
         "range": "30'",
         "duration": "6 turns",
-        "desc": "Drifting deadly vapor slaying weak creatures."
+        "desc": "Drifting deadly vapor slaying weak creatures (shared Magic-User spell)."
+      },
+      {
+        "name": "Commune",
+        "range": "Self",
+        "duration": "3 rounds",
+        "desc": "Ask three yes-or-no questions of restless spirits or dark powers (shared Cleric spell)."
+      },
+      {
+        "name": "Magic Jar",
+        "range": "30'",
+        "duration": "Special",
+        "desc": "Binds the caster's soul inside a prepared vessel, allowing attempts to possess nearby living bodies."
+      },
+      {
+        "name": "Raise Dead",
+        "range": "120'",
+        "duration": "Instant",
+        "desc": "Returns a fallen ally to life, or reverses to Slay Living (shared Cleric spell)."
+      },
+      {
+        "name": "Telekinesis",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Moves objects or creatures mentally with force (shared Magic-User spell)."
+      },
+      {
+        "name": "Teleport",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Transports caster instantaneously to a known place (shared Magic-User spell)."
+      },
+      {
+        "name": "True Seeing",
+        "range": "Touch",
+        "duration": "1 round/lvl",
+        "desc": "Reveals illusions, alignments, spirits, and hidden truths (shared Cleric spell)."
       }
     ],
     "6": [
@@ -129,13 +327,37 @@
         "name": "Death Spell",
         "range": "240'",
         "duration": "Instant",
-        "desc": "Slays 4d8 HD of living creatures in a 60' cube."
+        "desc": "Slays 4d8 HD of living creatures in a 60' cube (shared Magic-User spell)."
       },
       {
         "name": "Soul Jar",
         "range": "30'",
         "duration": "Special",
         "desc": "Stores the caster's spirit in a prepared gem or vessel."
+      },
+      {
+        "name": "Anti-Magic Shell",
+        "range": "Self",
+        "duration": "12 turns",
+        "desc": "Blocks all magical effects inside a 10' sphere (shared Magic-User spell)."
+      },
+      {
+        "name": "Disintegrate",
+        "range": "60'",
+        "duration": "Instant",
+        "desc": "Turns one creature or object into fine dust (save vs. Spells; shared Magic-User spell)."
+      },
+      {
+        "name": "Speak with Monsters",
+        "range": "30'",
+        "duration": "3 turns",
+        "desc": "Converse with any intelligent or monstrous creature (shared Cleric spell)."
+      },
+      {
+        "name": "Stone to Flesh",
+        "range": "120'",
+        "duration": "Permanent",
+        "desc": "Restores petrified creatures, or reverses Flesh to Stone (shared Magic-User spell)."
       }
     ]
   }

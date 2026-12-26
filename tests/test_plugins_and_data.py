@@ -868,5 +868,150 @@ class TestSecondarySkillsAndCantripsPlugins(unittest.TestCase):
                 validate_cantrip_slots_def(bad)
 
 
+class TestIllusionistAndExpandedSpells(unittest.TestCase):
+    def test_illusionist_plugin_loads_with_spells_and_starter_pack(self) -> None:
+        gd = GameData(ROOT_DIR)
+        plugin_ids = {p["id"] for p in gd.plugins_meta if not p.get("error")}
+        self.assertIn("supplement_illusionist", plugin_ids)
+        self.assertIn("illusionist", gd.classes)
+        cls = gd.classes["illusionist"]
+        self.assertEqual(cls["hit_die"], 4)
+        self.assertEqual(cls["hp_after_9"], 1)
+        self.assertEqual(cls["spellcaster"], "illusionist")
+        self.assertEqual(cls["armor_allowed"], ["none"])
+        self.assertFalse(cls["shield_allowed"])
+        self.assertEqual(cls["weapon_restriction"], "mu_only")
+        self.assertEqual(len(cls["levels"]), 20)
+        self.assertIn("followers", cls)
+        self.assertIn("illusionist", gd.equipment.get("starter_packs", {}))
+
+        spells = gd.spells.get("illusionist") or {}
+        seen: set[str] = set()
+        for lv in ("1", "2", "3", "4", "5", "6"):
+            self.assertIn(lv, spells)
+            self.assertGreaterEqual(len(spells[lv]), 7)
+            for sp in spells[lv]:
+                self.assertNotIn(sp["name"], seen, f"Duplicate illusionist spell: {sp['name']}")
+                seen.add(sp["name"])
+        self.assertIn("Read Magic", [sp["name"] for sp in spells["1"]])
+        self.assertIn("Phantasmal Force", [sp["name"] for sp in spells["2"]])
+        self.assertIn("Phantasmal Killer", [sp["name"] for sp in spells["4"]])
+        self.assertIn("Mirage Arcana", [sp["name"] for sp in spells["6"]])
+
+    def test_illusionist_rules_and_integrations(self) -> None:
+        from bfrpg.magic_items import get_magic_profile_key
+        from bfrpg.rules import apply_starter_pack
+        from plugins.class_familiars import ARCANE_SPELLCASTERS
+
+        gd = GameData(ROOT_DIR)
+        self.assertIn("illusionist", ARCANE_SPELLCASTERS)
+        self.assertEqual(get_magic_profile_key(gd.classes["illusionist"]), "spellcaster_arcane")
+
+        rng = random.Random(42)
+        char = create_random_character(
+            gd,
+            rng=rng,
+            method="4d6_drop_low",
+            level=1,
+            allowed_class_ids=["illusionist"],
+            forced_race_id="human",
+        )
+        self.assertEqual(char["class_id"], "illusionist")
+        self.assertIn("Read Magic", char["spells_known"])
+        self.assertGreaterEqual(len(char["spells_known"]), 2)
+
+        char["spells_known"] = []
+        ok, _ = apply_starter_pack(char, gd)
+        self.assertTrue(ok)
+        self.assertIn("Read Magic", char["spells_known"])
+        self.assertIn("dagger", char["weapons"])
+
+        sheet = compute_sheet(char, gd)
+        self.assertEqual(sheet["cls"]["name"], "Illusionist")
+        self.assertTrue(any("Illusion Resistance" in f for f in sheet["cls"]["features"]))
+
+    def test_illusionist_adnd_hit_die_override(self) -> None:
+        gd = GameData(ROOT_DIR)
+        self.assertEqual(effective_hit_die(gd.races["human"], gd.classes["illusionist"]), 4)
+
+    def test_druid_and_necromancer_expanded_shared_spells(self) -> None:
+        gd = GameData(ROOT_DIR)
+
+        # Verify Druid retains core nature spells and includes Cleric & Magic-User overlaps
+        druid_spells = gd.spells.get("druid") or {}
+        druid_names: set[str] = set()
+        for lv in ("1", "2", "3", "4", "5", "6"):
+            self.assertIn(lv, druid_spells)
+            self.assertGreaterEqual(len(druid_spells[lv]), 6)
+            for sp in druid_spells[lv]:
+                self.assertNotIn(sp["name"], druid_names, f"Duplicate druid spell: {sp['name']}")
+                druid_names.add(sp["name"])
+        for expected in (
+            "Entangle",
+            "Shillelagh",
+            "Detect Magic",
+            "Light",
+            "Resist Cold",
+            "Cure Light Wounds",
+            "Hold Person",
+            "Silence 15' Radius",
+            "Cure Disease",
+            "Locate Object",
+            "Remove Curse",
+            "Dispel Magic",
+            "Ice Storm",
+            "Neutralize Poison",
+            "Polymorph Self",
+            "Commune",
+            "Reincarnate",
+            "Heal",
+            "Speak with Monsters",
+        ):
+            self.assertIn(expected, druid_names, f"Missing druid spell: {expected}")
+
+        # Verify Necromancer retains core necromancy spells and includes Magic-User & Cleric overlaps
+        necro_spells = gd.spells.get("necromancer") or {}
+        necro_names: set[str] = set()
+        for lv in ("1", "2", "3", "4", "5", "6"):
+            self.assertIn(lv, necro_spells)
+            self.assertGreaterEqual(len(necro_spells[lv]), 6)
+            for sp in necro_spells[lv]:
+                self.assertNotIn(sp["name"], necro_names, f"Duplicate necromancer spell: {sp['name']}")
+                necro_names.add(sp["name"])
+        for expected in (
+            "Read Magic",
+            "Chilling Touch",
+            "Charm Person",
+            "Detect Evil",
+            "Light",
+            "Read Languages",
+            "Shield",
+            "Ghoul Touch",
+            "Detect Invisible",
+            "Hold Person",
+            "Invisibility",
+            "Silence 15' Radius",
+            "Speak with Dead",
+            "Cure Disease",
+            "Fly",
+            "Haste",
+            "Remove Curse",
+            "Confusion",
+            "Dimension Door",
+            "Neutralize Poison",
+            "Polymorph Self",
+            "Animate Dead",
+            "Commune",
+            "Raise Dead",
+            "Teleport",
+            "True Seeing",
+            "Death Spell",
+            "Anti-Magic Shell",
+            "Disintegrate",
+            "Stone to Flesh",
+        ):
+            self.assertIn(expected, necro_names, f"Missing necromancer spell: {expected}")
+
+
 if __name__ == "__main__":
     unittest.main()

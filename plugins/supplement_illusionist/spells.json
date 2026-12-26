@@ -1,0 +1,376 @@
+{
+  "illusionist": {
+    "1": [
+      {
+        "name": "Read Magic",
+        "range": "Self",
+        "duration": "1 turn",
+        "desc": "Decipher magical inscriptions and scrolls. Every Illusionist begins with this spell (shared Magic-User spell)."
+      },
+      {
+        "name": "Audible Glamer",
+        "range": "60' + 10'/lvl",
+        "duration": "3 rounds/lvl",
+        "desc": "Produces phantom sounds such as footsteps, voices, or distant clamor."
+      },
+      {
+        "name": "Change Self",
+        "range": "Self",
+        "duration": "2d6 rounds + 2/lvl",
+        "desc": "Alters the caster's apparent height, clothing, features, and race within human-like bounds."
+      },
+      {
+        "name": "Color Spray",
+        "range": "20' cone",
+        "duration": "Instant",
+        "desc": "Cone of vivid light blinds, stuns, or knocks unconscious creatures based on HD (save vs. Spells)."
+      },
+      {
+        "name": "Dancing Lights",
+        "range": "40' + 10'/lvl",
+        "duration": "2 rounds/lvl",
+        "desc": "Creates up to four glowing orbs or a faintly luminous humanoid figure under caster control."
+      },
+      {
+        "name": "Detect Illusion",
+        "range": "10'/lvl",
+        "duration": "3 rounds + 2/lvl",
+        "desc": "Reveals false visual, auditory, and tactile phantasms within the caster's line of sight."
+      },
+      {
+        "name": "Detect Invisible",
+        "range": "10'/lvl",
+        "duration": "6 turns",
+        "desc": "Reveals invisible creatures and objects within range (shared Magic-User spell)."
+      },
+      {
+        "name": "Detect Magic",
+        "range": "60'",
+        "duration": "2 turns",
+        "desc": "Reveals magical enchantments on creatures, objects, or areas (shared Magic-User spell)."
+      },
+      {
+        "name": "Gaze Reflection",
+        "range": "Self",
+        "duration": "2 rounds + 1/lvl",
+        "desc": "Surrounds the caster with a shimmering veil that reflects harmful gaze attacks back at the source."
+      },
+      {
+        "name": "Light",
+        "range": "120'",
+        "duration": "6 turns + 1/lvl",
+        "desc": "Creates bright illumination (20' radius) or blinds a creature (save vs. Spells; shared Magic-User spell)."
+      },
+      {
+        "name": "Magic Mouth",
+        "range": "30'",
+        "duration": "Permanent until triggered",
+        "desc": "Places an enchanted mouth on an object that speaks a short message when a set condition occurs."
+      },
+      {
+        "name": "Mirror Image",
+        "range": "Self",
+        "duration": "6 turns",
+        "desc": "Creates 1d4 illusory duplicates to draw enemy attacks (shared Magic-User spell)."
+      },
+      {
+        "name": "Ventriloquism",
+        "range": "60'",
+        "duration": "2 turns",
+        "desc": "Throws the caster's voice from a distant point, statue, or creature (shared Magic-User spell)."
+      }
+    ],
+    "2": [
+      {
+        "name": "Alter Self",
+        "range": "Self",
+        "duration": "3d4 rounds + 2/lvl",
+        "desc": "Transforms the caster's apparent form and minor physical traits into another humanoid."
+      },
+      {
+        "name": "Blur",
+        "range": "Self",
+        "duration": "3 rounds + 1/lvl",
+        "desc": "Shifting distortion penalizes incoming attacks by -2 and grants +1 on saves vs. targeted spells."
+      },
+      {
+        "name": "Darkness 15' Radius",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Creates magical pitch darkness blocking normal sight and darkvision."
+      },
+      {
+        "name": "Dispel Illusion",
+        "range": "10'/lvl",
+        "duration": "Instant",
+        "desc": "Unravels illusory effects and phantasms within a 20' cube."
+      },
+      {
+        "name": "Fascinate",
+        "range": "30'",
+        "duration": "Concentration",
+        "desc": "Captivates creatures with shimmering light and speech, halting hostile action (save vs. Spells)."
+      },
+      {
+        "name": "Fog Cloud",
+        "range": "60'",
+        "duration": "4 rounds + 1/lvl",
+        "desc": "Billowing mist fills a 40' x 20' x 20' volume, obscuring all sight beyond 2 feet."
+      },
+      {
+        "name": "Hypnotic Pattern",
+        "range": "60'",
+        "duration": "Concentration + 2 rounds",
+        "desc": "Weaving motes of color entrance up to 24 HD of creatures who gaze at them (save vs. Spells)."
+      },
+      {
+        "name": "Invisibility",
+        "range": "Touch",
+        "duration": "Special",
+        "desc": "Makes target unseen until they attack or cast a spell (shared Magic-User spell)."
+      },
+      {
+        "name": "Obscurement",
+        "range": "Self",
+        "duration": "4 rounds/lvl",
+        "desc": "Dense vapor rises around the caster, reducing visibility and missile accuracy."
+      },
+      {
+        "name": "Phantasmal Force",
+        "range": "240'",
+        "duration": "Concentration",
+        "desc": "Conjures a convincing visual illusion that can deal illusory damage until disbelieved."
+      },
+      {
+        "name": "Read Languages",
+        "range": "Self",
+        "duration": "2 turns",
+        "desc": "Allows reading of any non-magical written language or cipher (shared Magic-User spell)."
+      },
+      {
+        "name": "Rope Trick",
+        "range": "Touch",
+        "duration": "2 turns/lvl",
+        "desc": "Causes a rope to rise upright into a hidden extradimensional pocket space."
+      }
+    ],
+    "3": [
+      {
+        "name": "Dispel Magic",
+        "range": "120'",
+        "duration": "Instant",
+        "desc": "Cancels spells and magical effects in a 20' cube (shared Magic-User spell)."
+      },
+      {
+        "name": "Fear",
+        "range": "60' cone",
+        "duration": "1 round/lvl",
+        "desc": "Cone of dread forces creatures to drop held items and flee (save vs. Spells)."
+      },
+      {
+        "name": "Hallucinatory Terrain",
+        "range": "240'",
+        "duration": "Until touched",
+        "desc": "Makes natural terrain look, sound, and smell like an entirely different landscape."
+      },
+      {
+        "name": "Illusionary Script",
+        "range": "Touch",
+        "duration": "1 day/lvl",
+        "desc": "Inscribes a message readable only by chosen viewers; others see gibberish or suffer confusion."
+      },
+      {
+        "name": "Illusionary Wall",
+        "range": "60'",
+        "duration": "Permanent",
+        "desc": "Creates a realistic phantom wall, floor, or ceiling that feels solid unless carefully disbelieved."
+      },
+      {
+        "name": "Invisibility 10' Radius",
+        "range": "Touch",
+        "duration": "Special",
+        "desc": "Conceals all allies within 10' of the target until they attack or cast a spell."
+      },
+      {
+        "name": "Non-Detection",
+        "range": "Touch",
+        "duration": "1 turn/lvl",
+        "desc": "Wards a creature or item against divinations, clairvoyance, and magical locating."
+      },
+      {
+        "name": "Phantom Steed",
+        "range": "10'",
+        "duration": "1 hour/lvl",
+        "desc": "Summons a quasi-real swift mount formed from mist and shadow."
+      },
+      {
+        "name": "Shadow Door",
+        "range": "10'",
+        "duration": "1 round/lvl",
+        "desc": "Illusory portal masks the caster's silent step away while turning invisible briefly."
+      },
+      {
+        "name": "Spectral Force",
+        "range": "240'",
+        "duration": "Concentration + 3 rounds",
+        "desc": "Advanced illusion combining sight, sound, smell, and thermal sensations."
+      },
+      {
+        "name": "Suggestion",
+        "range": "30'",
+        "duration": "6 turns + 1/lvl",
+        "desc": "Plants a reasonable-sounding course of action in one creature's mind (save vs. Spells)."
+      }
+    ],
+    "4": [
+      {
+        "name": "Confusion",
+        "range": "120'",
+        "duration": "12 rounds",
+        "desc": "Causes enemies in a 30' area to act erratically (shared Magic-User spell)."
+      },
+      {
+        "name": "Dimension Door",
+        "range": "10'",
+        "duration": "Instant",
+        "desc": "Teleports caster or target up to 360' (shared Magic-User spell)."
+      },
+      {
+        "name": "Emotion",
+        "range": "10'/lvl",
+        "duration": "Concentration",
+        "desc": "Overwhelms foes in a 40' square with fear, despair, rage, or awe (save vs. Spells)."
+      },
+      {
+        "name": "Improved Invisibility",
+        "range": "Touch",
+        "duration": "4 rounds + 1/lvl",
+        "desc": "Recipient remains invisible even while attacking or casting spells."
+      },
+      {
+        "name": "Massmorph",
+        "range": "240'",
+        "duration": "Special",
+        "desc": "Disguises an entire force of creatures as trees or brush until dismissed."
+      },
+      {
+        "name": "Minor Creation",
+        "range": "Touch",
+        "duration": "6 turns/lvl",
+        "desc": "Weaves shadowstuff into a small temporary non-living vegetable-matter object."
+      },
+      {
+        "name": "Phantasmal Killer",
+        "range": "60'",
+        "duration": "1 round/lvl",
+        "desc": "Forms a victim's worst nightmare to pursue and slay them (saves vs. Spells and Death)."
+      },
+      {
+        "name": "Rainbow Pattern",
+        "range": "60'",
+        "duration": "Concentration",
+        "desc": "Glowing ribbon of swirling hues fascinates up to 24 HD of onlookers (save vs. Spells)."
+      },
+      {
+        "name": "Shadow Monsters",
+        "range": "30'",
+        "duration": "1 round/lvl",
+        "desc": "Shapes darkness into quasi-real monsters; disbelieving targets treat them as weaker shadows."
+      }
+    ],
+    "5": [
+      {
+        "name": "Advanced Illusion",
+        "range": "240'",
+        "duration": "1 round/lvl",
+        "desc": "Self-sustaining multisensory illusion needing no ongoing concentration."
+      },
+      {
+        "name": "Chaos",
+        "range": "120'",
+        "duration": "1 round/lvl",
+        "desc": "Mass confusion warping the senses of all foes in a 40' area (save vs. Spells)."
+      },
+      {
+        "name": "Demi-Shadow Monsters",
+        "range": "30'",
+        "duration": "1 round/lvl",
+        "desc": "Stronger shadow-forged creatures that remain dangerous even if partly disbelieved."
+      },
+      {
+        "name": "Major Creation",
+        "range": "Touch",
+        "duration": "6 turns/lvl",
+        "desc": "Shapes a larger temporary object of wood, stone, or common metal from shadowstuff."
+      },
+      {
+        "name": "Maze",
+        "range": "60'",
+        "duration": "Special",
+        "desc": "Banishes a target into an extradimensional labyrinth of shifting corridors (INT determines escape)."
+      },
+      {
+        "name": "Projected Image",
+        "range": "240'",
+        "duration": "6 turns",
+        "desc": "Creates a distant illusory double through which the caster can speak and cast spells."
+      },
+      {
+        "name": "Shadow Evocation",
+        "range": "Special",
+        "duration": "Special",
+        "desc": "Mimics a lower-level evocation spell with shadowy energy (save vs. Spells for partial effect)."
+      },
+      {
+        "name": "Summon Shadow",
+        "range": "10'",
+        "duration": "1 round + 1/lvl",
+        "desc": "Calls 1d3+1 undead shadows bound to obey the illusionist."
+      }
+    ],
+    "6": [
+      {
+        "name": "Demi-Shadow Magic",
+        "range": "Special",
+        "duration": "Special",
+        "desc": "Greater mimicry replicating potent evocation spells using semi-real shadowstuff."
+      },
+      {
+        "name": "Mirage Arcana",
+        "range": "240'",
+        "duration": "1 hour/lvl",
+        "desc": "Reshapes an entire landscape or structure with multisensory phantasms."
+      },
+      {
+        "name": "Permanent Illusion",
+        "range": "240'",
+        "duration": "Permanent",
+        "desc": "Creates a lasting multisensory illusion with no concentration required."
+      },
+      {
+        "name": "Programmed Illusion",
+        "range": "240'",
+        "duration": "Special",
+        "desc": "Lies dormant until a chosen trigger occurs, then plays out an elaborate illusion."
+      },
+      {
+        "name": "Shades",
+        "range": "30'",
+        "duration": "1 round/lvl",
+        "desc": "Conjures potent near-real shadow beasts with most of the strength of living foes."
+      },
+      {
+        "name": "True Seeing",
+        "range": "Touch",
+        "duration": "1 round/lvl",
+        "desc": "Reveals illusions, disguises, alignments, and hidden truths (shared Cleric spell)."
+      },
+      {
+        "name": "Veil",
+        "range": "240'",
+        "duration": "1 turn/lvl",
+        "desc": "Instantly alters the apparent form and surroundings of a group of creatures."
+      }
+    ]
+  }
+}

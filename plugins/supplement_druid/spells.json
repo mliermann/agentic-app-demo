@@ -35,7 +35,7 @@
         "name": "Purify Food and Water",
         "range": "10'",
         "duration": "Permanent",
-        "desc": "Renders spoiled or poisoned rations and water safe to consume."
+        "desc": "Renders spoiled or poisoned rations and water safe to consume (shared Cleric spell)."
       },
       {
         "name": "Shillelagh",
@@ -47,7 +47,43 @@
         "name": "Speak with Animals",
         "range": "30'",
         "duration": "6 turns",
-        "desc": "Allows simple conversation with normal beasts."
+        "desc": "Allows simple conversation with normal beasts (shared Cleric spell)."
+      },
+      {
+        "name": "Animal Friendship",
+        "range": "10'",
+        "duration": "Permanent",
+        "desc": "Wins the loyalty of a normal or giant beast of up to 2 HD per caster level (save vs. Spells)."
+      },
+      {
+        "name": "Create Water",
+        "range": "10'",
+        "duration": "Permanent",
+        "desc": "Conjures 2 gallons of clean, drinkable spring water per caster level."
+      },
+      {
+        "name": "Detect Magic",
+        "range": "60'",
+        "duration": "2 turns",
+        "desc": "Reveals magical enchantments and auras within range (shared Cleric & Magic-User spell)."
+      },
+      {
+        "name": "Light",
+        "range": "120'",
+        "duration": "6 turns + 1/lvl",
+        "desc": "Creates bright illumination (20' radius) or blinds a creature (save vs. Spells; shared Cleric & Magic-User spell)."
+      },
+      {
+        "name": "Predict Weather",
+        "range": "Self",
+        "duration": "Instant",
+        "desc": "Accurately foretells local weather conditions for the next 24 hours within a 1-mile radius."
+      },
+      {
+        "name": "Resist Cold",
+        "range": "30'",
+        "duration": "6 turns",
+        "desc": "Grants +2 saves vs. cold and halves cold damage (shared Cleric spell)."
       }
     ],
     "2": [
@@ -67,13 +103,61 @@
         "name": "Cure Light Wounds",
         "range": "Touch",
         "duration": "Instant",
-        "desc": "Restores 1d6+1 hit points."
+        "desc": "Restores 1d6+1 hit points (shared Cleric spell)."
       },
       {
         "name": "Heat Metal",
         "range": "40'",
         "duration": "7 rounds",
         "desc": "Heats armor or weapons until too painful to hold."
+      },
+      {
+        "name": "Detect Evil",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Highlights evil intent, traps, or enchanted objects (shared Cleric spell)."
+      },
+      {
+        "name": "Find Traps",
+        "range": "30'",
+        "duration": "2 turns",
+        "desc": "Causes magical and mechanical traps to glow dimly (shared Cleric spell)."
+      },
+      {
+        "name": "Hold Person",
+        "range": "180'",
+        "duration": "9 turns",
+        "desc": "Paralyzes up to 1d4 humanoids (save vs. Spells; shared Cleric spell)."
+      },
+      {
+        "name": "Obscuring Mist",
+        "range": "Self",
+        "duration": "4 rounds/lvl",
+        "desc": "Calls a swirling fog around the caster, blocking sight and penalizing missile fire."
+      },
+      {
+        "name": "Produce Flame",
+        "range": "Self",
+        "duration": "2 rounds/lvl",
+        "desc": "Creates a bright flame in the caster's palm that sheds light or can be hurled for 1d4+1 fire damage."
+      },
+      {
+        "name": "Silence 15' Radius",
+        "range": "180'",
+        "duration": "12 turns",
+        "desc": "Prevents all sound and spellcasting inside the zone (shared Cleric spell)."
+      },
+      {
+        "name": "Slow Poison",
+        "range": "Touch",
+        "duration": "1 hour/lvl",
+        "desc": "Temporarily halts the fatal effects of venom or poison until proper treatment can be applied."
+      },
+      {
+        "name": "Warp Wood",
+        "range": "60'",
+        "duration": "Permanent",
+        "desc": "Twists spears, bows, shields, or wooden doors out of usable shape."
       }
     ],
     "3": [
@@ -94,6 +178,48 @@
         "range": "Touch",
         "duration": "Special",
         "desc": "Shields against mundane and magical flames."
+      },
+      {
+        "name": "Cure Disease",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Cures any mundane or magical affliction (shared Cleric spell)."
+      },
+      {
+        "name": "Locate Object",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Senses the direction of a known or described item (shared Cleric spell)."
+      },
+      {
+        "name": "Plant Growth",
+        "range": "120'",
+        "duration": "Permanent",
+        "desc": "Causes normal brush and vines to swell into an impassable thorny thicket."
+      },
+      {
+        "name": "Remove Curse",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Breaks a single curse on a creature or item (shared Cleric spell)."
+      },
+      {
+        "name": "Snare",
+        "range": "Touch",
+        "duration": "Until triggered",
+        "desc": "Enchants a rope or vine into a nearly invisible spring-trap that binds trespassers."
+      },
+      {
+        "name": "Speak with Plants",
+        "range": "30'",
+        "duration": "3 turns",
+        "desc": "Allows simple conversation with normal plants and commands minor undergrowth."
+      },
+      {
+        "name": "Water Breathing",
+        "range": "30'",
+        "duration": "6 turns/lvl",
+        "desc": "Enables the recipient to breathe underwater freely as if on land."
       }
     ],
     "4": [
@@ -101,19 +227,55 @@
         "name": "Cure Serious Wounds",
         "range": "Touch",
         "duration": "Instant",
-        "desc": "Restores 2d6+2 hit points."
+        "desc": "Restores 2d6+2 hit points (shared Cleric spell)."
       },
       {
         "name": "Dispel Magic",
         "range": "120'",
         "duration": "Instant",
-        "desc": "Cancels magical effects in a 20' cube."
+        "desc": "Cancels magical effects in a 20' cube (shared Magic-User spell)."
       },
       {
         "name": "Hallucinatory Forest",
         "range": "80'",
         "duration": "Permanent",
         "desc": "Conjures an illusory woodland."
+      },
+      {
+        "name": "Call Woodland Beings",
+        "range": "120'",
+        "duration": "Special",
+        "desc": "Summons fey or forest creatures (such as sprites, satyrs, or treants) to aid the druid."
+      },
+      {
+        "name": "Control Temperature 10' Radius",
+        "range": "Self",
+        "duration": "4 turns + 1/lvl",
+        "desc": "Raises or lowers ambient temperature by up to 50 degrees around the caster."
+      },
+      {
+        "name": "Ice Storm",
+        "range": "120'",
+        "duration": "1 round",
+        "desc": "Pummels a 20' area with hail dealing 3d6 cold damage (shared Magic-User spell)."
+      },
+      {
+        "name": "Neutralize Poison",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Detoxifies venoms and saves poisoned victims (shared Cleric spell)."
+      },
+      {
+        "name": "Polymorph Self",
+        "range": "Self",
+        "duration": "6 turns + 1/lvl",
+        "desc": "Transforms the caster into another creature form (shared Magic-User spell)."
+      },
+      {
+        "name": "Protection from Evil 10' Radius",
+        "range": "Touch",
+        "duration": "12 turns",
+        "desc": "Shields a group against evil creatures (shared Cleric spell)."
       }
     ],
     "5": [
@@ -128,6 +290,36 @@
         "range": "160'",
         "duration": "Special",
         "desc": "Turns stone floor or wall into deep mire."
+      },
+      {
+        "name": "Anti-Plant Shell",
+        "range": "Self",
+        "duration": "1 turn/lvl",
+        "desc": "Forms a 15' radius barrier keeping animated or hostile plant creatures at bay."
+      },
+      {
+        "name": "Commune",
+        "range": "Self",
+        "duration": "3 rounds",
+        "desc": "Ask three yes-or-no questions of nature spirits or the wild powers (shared Cleric spell)."
+      },
+      {
+        "name": "Control Winds",
+        "range": "40'/lvl",
+        "duration": "1 turn/lvl",
+        "desc": "Calms gales or whips air into fierce windstorms within a wide outdoor radius."
+      },
+      {
+        "name": "Reincarnate",
+        "range": "Touch",
+        "duration": "Permanent",
+        "desc": "Returns a fallen spirit to life in a newly formed woodland creature or humanoid body."
+      },
+      {
+        "name": "Wall of Thorns",
+        "range": "80'",
+        "duration": "1 turn/lvl",
+        "desc": "Raises a dense hedge of razor-sharp briars blocking movement and injuring those who force through."
       }
     ],
     "6": [
@@ -142,6 +334,30 @@
         "range": "Touch",
         "duration": "Instant",
         "desc": "Step into a great tree and emerge from another."
+      },
+      {
+        "name": "Anti-Animal Shell",
+        "range": "Self",
+        "duration": "1 turn/lvl",
+        "desc": "Raises a 10' radius ward holding back normal, giant, and monstrous beasts."
+      },
+      {
+        "name": "Control Weather",
+        "range": "1 mile/lvl",
+        "duration": "4d12 turns",
+        "desc": "Summons or dissipates storms, blizzards, heavy rain, fog, or clear skies."
+      },
+      {
+        "name": "Heal",
+        "range": "Touch",
+        "duration": "Instant",
+        "desc": "Restores all but 1d4 lost hit points and clears maladies (shared Cleric spell)."
+      },
+      {
+        "name": "Speak with Monsters",
+        "range": "30'",
+        "duration": "3 turns",
+        "desc": "Converse with any intelligent or monstrous creature (shared Cleric spell)."
       }
     ]
   }

@@ -1,0 +1,21 @@
+{
+  "illusionist": {
+    "label": "Illusionist Pack",
+    "armor": "none",
+    "shield": "none",
+    "weapons": [
+      "dagger",
+      "quarterstaff"
+    ],
+    "gear": [
+      "backpack",
+      "spellbook",
+      "lantern",
+      "oil_flask",
+      "rations_dry",
+      "waterskin",
+      "flint_steel",
+      "chalk_10"
+    ]
+  }
+}

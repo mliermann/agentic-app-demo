@@ -1,0 +1,196 @@
+{
+  "id": "wizard",
+  "name": "Wizard",
+  "role": "spellcaster",
+  "description": "Wizard class from Atlantean System supplement.",
+  "hit_die": 4,
+  "hp_after_9": 1,
+  "prime_requisites": [
+    "INT"
+  ],
+  "ability_min": {
+    "INT": 12,
+    "WIS": 14
+  },
+  "armor_allowed": [
+    "none"
+  ],
+  "shield_allowed": false,
+  "weapon_restriction": "none",
+  "turn_undead": false,
+  "spellcaster": "magic_user",
+  "features": [
+    "Traditional Ritual Magic",
+    "Spirit Evocation"
+  ],
+  "levels": {
+    "1": {
+      "xp": 0,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 14,
+        "magic_wands": 15,
+        "paralysis_petrify": 15,
+        "dragon_breath": 17,
+        "spells": 18
+      },
+      "spells_l1": 1
+    },
+    "2": {
+      "xp": 1500,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 13,
+        "magic_wands": 14,
+        "paralysis_petrify": 14,
+        "dragon_breath": 16,
+        "spells": 17
+      },
+      "spells_l1": 1
+    },
+    "3": {
+      "xp": 3000,
+      "attack_bonus": 1,
+      "saves": {
+        "death_ray_poison": 12,
+        "magic_wands": 13,
+        "paralysis_petrify": 13,
+        "dragon_breath": 15,
+        "spells": 16
+      },
+      "spells_l1": 1
+    },
+    "4": {
+      "xp": 4500,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 11,
+        "magic_wands": 12,
+        "paralysis_petrify": 12,
+        "dragon_breath": 14,
+        "spells": 15
+      },
+      "spells_l1": 1
+    },
+    "5": {
+      "xp": 6000,
+      "attack_bonus": 2,
+      "saves": {
+        "death_ray_poison": 10,
+        "magic_wands": 11,
+        "paralysis_petrify": 11,
+        "dragon_breath": 13,
+        "spells": 14
+      },
+      "spells_l1": 1
+    },
+    "6": {
+      "xp": 7500,
+      "attack_bonus": 3,
+      "saves": {
+        "death_ray_poison": 9,
+        "magic_wands": 10,
+        "paralysis_petrify": 10,
+        "dragon_breath": 12,
+        "spells": 13
+      },
+      "spells_l1": 1
+    },
+    "7": {
+      "xp": 9000,
+      "attack_bonus": 3,
+      "saves": {
+        "death_ray_poison": 8,
+        "magic_wands": 9,
+        "paralysis_petrify": 9,
+        "dragon_breath": 11,
+        "spells": 12
+      },
+      "spells_l1": 1
+    },
+    "8": {
+      "xp": 10500,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 7,
+        "magic_wands": 8,
+        "paralysis_petrify": 8,
+        "dragon_breath": 10,
+        "spells": 11
+      },
+      "spells_l1": 1
+    },
+    "9": {
+      "xp": 12000,
+      "attack_bonus": 4,
+      "saves": {
+        "death_ray_poison": 6,
+        "magic_wands": 7,
+        "paralysis_petrify": 7,
+        "dragon_breath": 9,
+        "spells": 10
+      },
+      "spells_l1": 1
+    },
+    "10": {
+      "xp": 13500,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 5,
+        "magic_wands": 6,
+        "paralysis_petrify": 6,
+        "dragon_breath": 8,
+        "spells": 9
+      },
+      "spells_l1": 1
+    },
+    "11": {
+      "xp": 15000,
+      "attack_bonus": 5,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 5,
+        "dragon_breath": 8,
+        "spells": 8
+      },
+      "spells_l1": 1
+    },
+    "12": {
+      "xp": 16500,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 5,
+        "dragon_breath": 8,
+        "spells": 7
+      },
+      "spells_l1": 1
+    },
+    "13": {
+      "xp": 18000,
+      "attack_bonus": 6,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 5,
+        "dragon_breath": 8,
+        "spells": 6
+      },
+      "spells_l1": 1
+    },
+    "14": {
+      "xp": 19500,
+      "attack_bonus": 7,
+      "saves": {
+        "death_ray_poison": 4,
+        "magic_wands": 5,
+        "paralysis_petrify": 5,
+        "dragon_breath": 8,
+        "spells": 6
+      },
+      "spells_l1": 1
+    }
+  }
+}
