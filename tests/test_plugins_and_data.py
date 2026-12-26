@@ -1013,5 +1013,131 @@ class TestIllusionistAndExpandedSpells(unittest.TestCase):
             self.assertIn(expected, necro_names, f"Missing necromancer spell: {expected}")
 
 
+class TestSpellListManagement(unittest.TestCase):
+    def _make_temp_game(self, tmp: Path) -> GameData:
+        storage_dir = tmp / "storage"
+        storage_dir.mkdir(parents=True, exist_ok=True)
+        return GameData(
+            ROOT_DIR,
+            data_dir=ROOT_DIR / "data",
+            plugins_dir=ROOT_DIR / "plugins",
+            storage_dir=storage_dir,
+        )
+
+    def test_create_edit_move_delete_and_reset_spell_list_overlays(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            gd = self._make_temp_game(Path(td))
+            core_cleric_l1_count = len(gd.spells["cleric"]["1"])
+
+            # Create blank custom list & add spell
+            ok, msg = gd.save_spell_list("warlock", "Warlock", {}, "Pact caster spells")
+            self.assertTrue(ok, msg)
+            self.assertIn("warlock", gd.spells)
+            self.assertEqual(gd.spell_list_meta["warlock"]["origin"], "custom")
+            self.assertFalse(gd.spell_list_meta["warlock"]["has_override"])
+
+            ok, msg = gd.add_or_update_spell(
+                "warlock",
+                "1",
+                {"name": "Hex", "range": "60'", "duration": "1 turn", "desc": "Minor curse."},
+            )
+            self.assertTrue(ok, msg)
+            self.assertEqual(len(gd.spells["warlock"]["1"]), 1)
+
+            # Duplicate name at same level rejected
+            ok_dup, _ = gd.add_or_update_spell("warlock", "1", {"name": "hex", "desc": "Dup"})
+            self.assertFalse(ok_dup)
+
+            # Edit & move spell across levels
+            ok, msg = gd.add_or_update_spell(
+                "warlock",
+                "2",
+                {"name": "Greater Hex", "range": "90'", "duration": "2 turns", "desc": "Stronger curse."},
+                original_name="Hex",
+                original_level="1",
+            )
+            self.assertTrue(ok, msg)
+            self.assertNotIn("1", gd.spells["warlock"])
+            self.assertEqual(gd.spells["warlock"]["2"][0]["name"], "Greater Hex")
+
+            # Editing core cleric creates overlay without mutating data/spells.json
+            ok, msg = gd.add_or_update_spell(
+                "cleric",
+                "1",
+                {"name": "Sunbeam", "range": "30'", "duration": "Instant", "desc": "Bright flash."},
+            )
+            self.assertTrue(ok, msg)
+            self.assertTrue(gd.spell_list_meta["cleric"]["has_override"])
+            self.assertEqual(len(gd.spells["cleric"]["1"]), core_cleric_l1_count + 1)
+
+            # Delete single spell
+            ok, msg = gd.delete_spell("warlock", "2", "Greater Hex")
+            self.assertTrue(ok, msg)
+            self.assertEqual(gd.spells["warlock"], {})
+
+            # Reset core cleric back to default
+            ok, msg = gd.delete_spell_list("cleric")
+            self.assertTrue(ok, msg)
+            self.assertFalse(gd.spell_list_meta["cleric"]["has_override"])
+            self.assertEqual(len(gd.spells["cleric"]["1"]), core_cleric_l1_count)
+
+            # Delete custom list removes it completely
+            ok, msg = gd.delete_spell_list("warlock")
+            self.assertTrue(ok, msg)
+            self.assertNotIn("warlock", gd.spells)
+
+    def test_clone_and_import_multiple_json_formats(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            gd = self._make_temp_game(Path(td))
+
+            # Clone existing list
+            ok, msg = gd.clone_spell_list("illusionist", "mirage_mage", "Mirage Mage")
+            self.assertTrue(ok, msg)
+            self.assertEqual(
+                len(gd.spells["mirage_mage"]["1"]),
+                len(gd.spells["illusionist"]["1"]),
+            )
+
+            # Import wrapped format
+            wrapped = json.dumps({
+                "id": "psion",
+                "name": "Psion",
+                "description": "Mind powers.",
+                "spells": {"1": [{"name": "Mind Thrust", "range": "60'", "duration": "Instant", "desc": "1d6 dmg."}]},
+            })
+            ok, msg, ids = gd.save_spell_list_json(wrapped)
+            self.assertTrue(ok, msg)
+            self.assertEqual(ids, ["psion"])
+
+            # Import raw level-keyed format with override_id
+            raw_levels = json.dumps({
+                "1": [{"name": "Spark", "range": "10'", "duration": "Instant", "desc": "Ignite tinder."}]
+            })
+            ok, msg, ids = gd.save_spell_list_json(raw_levels, override_id="hedge_mage", override_name="Hedge Mage")
+            self.assertTrue(ok, msg)
+            self.assertEqual(ids, ["hedge_mage"])
+
+            # Import multi-list plugin/data bundle format
+            bundle = json.dumps({
+                "shaman": {"1": [{"name": "Spirit Ward", "range": "Self", "duration": "6 turns", "desc": "+1 AC vs spirits."}]},
+                "chronomancer": {"1": [{"name": "Halt Clock", "range": "30'", "duration": "1 round", "desc": "Pause target."}]},
+            })
+            ok, msg, ids = gd.save_spell_list_json(bundle)
+            self.assertTrue(ok, msg)
+            self.assertEqual(ids, ["shaman", "chronomancer"])
+
+            # Reject bad IDs & malformed JSON
+            ok_bad, _, _ = gd.save_spell_list_json("{not valid json")
+            self.assertFalse(ok_bad)
+            ok_path, _, _ = gd.save_spell_list_json(raw_levels, override_id="../evil")
+            self.assertFalse(ok_path)
+
+            # Export round-trip
+            exported = gd.export_spell_list_json("psion")
+            self.assertIsNotNone(exported)
+            assert exported is not None
+            self.assertEqual(json.loads(exported)["spells"]["1"][0]["name"], "Mind Thrust")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1712,5 +1712,121 @@ body.ink-saver .peon-notes-box {
   color: #000000 !important;
   border-color: #000000 !important;
 }
+
+/* ── Spell Lists Manager Page ── */
+.spell-meta-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border: 1px solid var(--rule);
+  background: var(--wash-subtle);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.spell-meta-tag.override {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--paper);
+}
+
+.spell-meta-tag.custom {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: var(--paper);
+}
+
+.spell-dir-row-active td {
+  background: var(--wash-subtle);
+}
+
+.spell-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.spell-level-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.spell-level-tab {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
+  text-decoration: none;
+  background: var(--paper);
+}
+
+.spell-level-tab:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.spell-level-tab.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+.spell-editor-panel {
+  border: 1px solid var(--accent);
+  background: var(--wash-subtle);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.spell-fold {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  margin-bottom: 14px;
+}
+
+.spell-fold > summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  list-style: none;
+}
+
+.spell-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.spell-fold > summary::before {
+  content: "▸ ";
+  color: var(--accent);
+}
+
+.spell-fold[open] > summary::before {
+  content: "▾ ";
+}
+
+.spell-fold-body {
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.spell-action-group {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: nowrap;
+}
 """
+
 

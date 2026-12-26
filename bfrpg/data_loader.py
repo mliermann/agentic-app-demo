@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -52,6 +53,7 @@ class GameData:
             self.custom_encounters_dir = self.custom_data_dir / "encounters"
             self.custom_random_tables_dir = self.custom_data_dir / "random_tables"
             self.custom_quasi_classes_dir = self.custom_data_dir / "quasi_classes"
+            self.custom_spells_dir = self.custom_data_dir / "spells"
         else:
             self.custom_data_dir = self.data_dir
             self.custom_races_dir = self.races_dir
@@ -59,6 +61,7 @@ class GameData:
             self.custom_encounters_dir = self.encounters_dir
             self.custom_random_tables_dir = self.random_tables_dir
             self.custom_quasi_classes_dir = self.data_dir / "quasi_classes"
+            self.custom_spells_dir = self.data_dir / "custom_spells"
 
         if plugins_config is not None:
             self.plugins_config = Path(plugins_config)
@@ -79,6 +82,9 @@ class GameData:
         self.rules: dict[str, Any] = {}
         self.equipment: dict[str, Any] = {}
         self.spells: dict[str, Any] = {}
+        self.base_spells: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        self.spell_list_meta: dict[str, dict[str, Any]] = {}
+        self.spell_list_files: dict[str, str] = {}
         self.cantrip_slot_rules: dict[str, dict[str, int]] = {}
         self.names: dict[str, Any] = {}
         self.magic_items: dict[str, Any] = {}
@@ -128,6 +134,9 @@ class GameData:
                 {"armor": [], "shields": [], "weapons": [], "gear": [], "starter_packs": {}},
             )
             self.spells = self._read_json(self.data_dir / "spells.json", {})
+            if not isinstance(self.spells, dict):
+                self.spells = {}
+            core_spell_ids = set(self.spells.keys())
             self.names = self._read_json(self.data_dir / "names.json", {})
             self.magic_items = self._read_json(self.data_dir / "magic_items.json", {})
 
@@ -225,10 +234,67 @@ class GameData:
                 self.equipment.setdefault("weapons", []).extend(self.registry.extra_weapons)
             if self.registry.extra_gear:
                 self.equipment.setdefault("gear", []).extend(self.registry.extra_gear)
+            plugin_spell_ids: set[str] = set()
             for st, levels_map in self.registry.spells.items():
+                plugin_spell_ids.add(st)
                 target_st = self.spells.setdefault(st, {})
                 for lv, spell_list in levels_map.items():
                     target_st[lv] = spell_list
+            self.base_spells = copy.deepcopy(self.spells)
+            self.spell_list_meta = {}
+            self.spell_list_files = {}
+            for sid_key, lv_map in self.base_spells.items():
+                origin = "plugin" if (sid_key in plugin_spell_ids and sid_key not in core_spell_ids) else (
+                    "core+plugin" if (sid_key in core_spell_ids and sid_key in plugin_spell_ids) else "core"
+                )
+                src_label = (
+                    "Core SRD + Enabled Plugin"
+                    if origin == "core+plugin"
+                    else ("Enabled Plugin" if origin == "plugin" else "Core SRD (data/spells.json)")
+                )
+                self.spell_list_meta[sid_key] = {
+                    "id": sid_key,
+                    "name": sid_key.replace("_", " ").title(),
+                    "description": "",
+                    "origin": origin,
+                    "has_override": False,
+                    "source": src_label,
+                    "file": None,
+                    "levels": sorted(lv_map.keys(), key=lambda x: int(x) if str(x).isdigit() else 999),
+                    "total_spells": sum(len(v) for v in lv_map.values() if isinstance(v, list)),
+                }
+
+            # Layer writable custom/edited spell list overlays (never mutates data/spells.json or plugins/)
+            if self.custom_spells_dir.exists() and self.custom_spells_dir.is_dir():
+                for path in sorted(self.custom_spells_dir.glob("*.json")):
+                    obj = self._read_json(path, None)
+                    if obj is None:
+                        continue
+                    try:
+                        parsed = self._parse_spell_list_overlay(obj, default_id=path.stem)
+                    except ValueError as exc:
+                        self.load_errors.append(f"Custom spell list file {path.name}: {exc}")
+                        continue
+                    lid = parsed["id"]
+                    is_override = lid in self.base_spells
+                    base_origin = self.spell_list_meta[lid]["origin"] if is_override else "custom"
+                    self.spells[lid] = parsed["spells"]
+                    self.spell_list_files[lid] = path.name
+                    self.spell_list_meta[lid] = {
+                        "id": lid,
+                        "name": parsed["name"],
+                        "description": parsed["description"],
+                        "origin": base_origin,
+                        "has_override": is_override,
+                        "source": (
+                            f"Custom Override: {path.name}"
+                            if is_override
+                            else f"Custom JSON: {path.name}"
+                        ),
+                        "file": path.name,
+                        "levels": sorted(parsed["spells"].keys(), key=lambda x: int(x) if str(x).isdigit() else 999),
+                        "total_spells": sum(len(v) for v in parsed["spells"].values() if isinstance(v, list)),
+                    }
             self.cantrip_slot_rules = {
                 st: dict(lv_map) for st, lv_map in self.registry.cantrip_slot_rules.items()
             }
@@ -493,6 +559,387 @@ class GameData:
                 self.reload()
                 return True, f"Removed {tid}.json."
         return False, "Custom random table file not found."
+
+    # ── Spell List Management (overlay under custom_spells_dir) ──
+    @staticmethod
+    def _default_spell_list_name(list_id: str) -> str:
+        return list_id.replace("_", " ").replace("-", " ").title()
+
+    @staticmethod
+    def _normalize_spell_entry(raw_sp: Any) -> dict[str, str]:
+        if not isinstance(raw_sp, dict):
+            raise ValueError("Each spell must be a JSON object with at least a 'name'.")
+        name = str(raw_sp.get("name", "")).strip()
+        if not name:
+            raise ValueError("Spell 'name' cannot be empty.")
+        return {
+            "name": name[:120],
+            "range": str(raw_sp.get("range", "") or "").strip()[:80],
+            "duration": str(raw_sp.get("duration", "") or "").strip()[:80],
+            "desc": str(raw_sp.get("desc", raw_sp.get("description", "")) or "").strip()[:1200],
+        }
+
+    @classmethod
+    def _normalize_levels_map(cls, raw_levels: Any) -> dict[str, list[dict[str, str]]]:
+        if not isinstance(raw_levels, dict):
+            raise ValueError("Spell levels mapping must be a JSON object keyed by level ('0'–'9').")
+        normalized: dict[str, list[dict[str, str]]] = {}
+        for raw_lv, raw_list in sorted(
+            raw_levels.items(),
+            key=lambda kv: int(str(kv[0])) if str(kv[0]).isdigit() else 999,
+        ):
+            lv_str = str(raw_lv).strip()
+            if not lv_str.isdigit() or not (0 <= int(lv_str) <= 9):
+                raise ValueError(f"Invalid spell level '{raw_lv}'. Use digits '0' through '9'.")
+            lv_key = str(int(lv_str))
+            if not isinstance(raw_list, list):
+                raise ValueError(f"Level '{lv_key}' must map to a JSON array of spell objects.")
+            entries: list[dict[str, str]] = []
+            seen_names: set[str] = set()
+            for item in raw_list:
+                sp = cls._normalize_spell_entry(item)
+                key_name = sp["name"].casefold()
+                if key_name in seen_names:
+                    continue
+                seen_names.add(key_name)
+                entries.append(sp)
+            normalized[lv_key] = entries
+        return normalized
+
+    @classmethod
+    def _parse_spell_list_overlay(
+        cls,
+        raw_obj: Any,
+        default_id: str = "",
+        default_name: str = "",
+    ) -> dict[str, Any]:
+        if not isinstance(raw_obj, dict):
+            raise ValueError("Spell list JSON must be an object.")
+        if "spells" in raw_obj and isinstance(raw_obj.get("spells"), dict):
+            raw_id = str(default_id or raw_obj.get("id", "")).strip().lower()
+            if not SAFE_ID_RE.match(raw_id):
+                raise ValueError(
+                    "Spell list 'id' must use lowercase letters, digits, underscores, or hyphens (e.g. 'warlock')."
+                )
+            raw_name = str(default_name or raw_obj.get("name", "")).strip() or cls._default_spell_list_name(raw_id)
+            raw_desc = str(raw_obj.get("description", "") or "").strip()[:500]
+            levels_map = cls._normalize_levels_map(raw_obj["spells"])
+            return {"id": raw_id, "name": raw_name[:80], "description": raw_desc, "spells": levels_map}
+
+        # Raw levels map: {"0": [...], "1": [...], ...}
+        if raw_obj and all(str(k).strip().isdigit() for k in raw_obj.keys()):
+            raw_id = str(default_id or "").strip().lower()
+            if not SAFE_ID_RE.match(raw_id):
+                raise ValueError("Provide a valid spell list 'id' when importing a level-keyed JSON object.")
+            raw_name = str(default_name or "").strip() or cls._default_spell_list_name(raw_id)
+            return {
+                "id": raw_id,
+                "name": raw_name[:80],
+                "description": "",
+                "spells": cls._normalize_levels_map(raw_obj),
+            }
+
+        raise ValueError(
+            "Spell list JSON must contain 'id' and 'spells' (level map), or be keyed by level ('0'–'9')."
+        )
+
+    def _write_spell_list_file(
+        self,
+        list_id: str,
+        name: str,
+        levels_map: dict[str, list[dict[str, str]]],
+        description: str = "",
+    ) -> tuple[bool, str]:
+        lid = str(list_id or "").strip().lower()
+        if not SAFE_ID_RE.match(lid):
+            return False, "Spell list ID must use lowercase letters, digits, underscores, or hyphens."
+        clean_name = str(name or "").strip()[:80] or self._default_spell_list_name(lid)
+        clean_desc = str(description or "").strip()[:500]
+        try:
+            normalized = self._normalize_levels_map(levels_map)
+        except ValueError as exc:
+            return False, str(exc)
+
+        payload = {
+            "id": lid,
+            "name": clean_name,
+            "description": clean_desc,
+            "spells": normalized,
+        }
+        self.custom_spells_dir.mkdir(parents=True, exist_ok=True)
+        target = (self.custom_spells_dir / f"{lid}.json").resolve()
+        if target.parent != self.custom_spells_dir.resolve():
+            return False, "Invalid spell list ID path."
+        tmp = target.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, target)
+        self.reload()
+        total = sum(len(v) for v in normalized.values())
+        return True, f"Saved spell list '{clean_name}' ({lid}, {total} spell{'s' if total != 1 else ''})."
+
+    def save_spell_list(
+        self,
+        list_id: str,
+        name: str,
+        levels_map: dict[str, list[dict[str, str]]],
+        description: str = "",
+    ) -> tuple[bool, str]:
+        with self._lock:
+            return self._write_spell_list_file(list_id, name, levels_map, description)
+
+    def update_spell_list_meta(self, list_id: str, name: str, description: str = "") -> tuple[bool, str]:
+        lid = str(list_id or "").strip().lower()
+        with self._lock:
+            if lid not in self.spells:
+                return False, f"Spell list '{lid}' not found."
+            levels_map = copy.deepcopy(self.spells[lid])
+            return self._write_spell_list_file(lid, name, levels_map, description)
+
+    def clone_spell_list(
+        self, source_id: str, new_id: str, new_name: str = "", description: str = ""
+    ) -> tuple[bool, str]:
+        src = str(source_id or "").strip().lower()
+        dst = str(new_id or "").strip().lower()
+        if not SAFE_ID_RE.match(dst):
+            return False, "New spell list ID must use lowercase letters, digits, underscores, or hyphens."
+        with self._lock:
+            if src not in self.spells:
+                return False, f"Source spell list '{src}' not found."
+            levels_copy = copy.deepcopy(self.spells[src])
+            src_name = (self.spell_list_meta.get(src) or {}).get("name") or self._default_spell_list_name(src)
+            final_name = str(new_name or "").strip() or f"{src_name} (Copy)"
+            final_desc = str(description or "").strip() or f"Cloned from {src_name} ({src})."
+            return self._write_spell_list_file(dst, final_name, levels_copy, final_desc)
+
+    def save_spell_list_json(
+        self, raw_json: str, override_id: str = "", override_name: str = ""
+    ) -> tuple[bool, str, list[str]]:
+        """Import or save spell list(s) from JSON.
+
+        Accepts:
+        - Wrapped overlay: {"id": "...", "name": "...", "description": "...", "spells": {"1": [...]}}
+        - Raw level map: {"1": [...], "2": [...]} (requires override_id)
+        - Plugin / data bundle: {"cleric": {"1": [...]}, "warlock": {"1": [...]}}
+        """
+        try:
+            obj = json.loads(raw_json)
+        except json.JSONDecodeError as exc:
+            return False, f"Invalid JSON syntax: {exc}", []
+        if not isinstance(obj, dict) or not obj:
+            return False, "Spell list JSON must be a non-empty JSON object.", []
+
+        ov_id = str(override_id or "").strip().lower()
+        ov_name = str(override_name or "").strip()
+
+        # Case 1: Wrapped object with "spells" dict, or raw digit-keyed levels map
+        if ("spells" in obj and isinstance(obj.get("spells"), dict)) or all(
+            str(k).strip().isdigit() for k in obj.keys()
+        ):
+            try:
+                parsed = self._parse_spell_list_overlay(
+                    obj,
+                    default_id=ov_id or str(obj.get("id", "")).strip().lower(),
+                    default_name=ov_name,
+                )
+            except ValueError as exc:
+                return False, str(exc), []
+            with self._lock:
+                ok, msg = self._write_spell_list_file(
+                    parsed["id"], parsed["name"], parsed["spells"], parsed["description"]
+                )
+            return ok, msg, ([parsed["id"]] if ok else [])
+
+        # Case 2: Single-key or multi-key bundle ({"druid": {"1": [...]}, ...})
+        saved_ids: list[str] = []
+        parsed_bundle: list[tuple[str, str, dict[str, list[dict[str, str]]], str]] = []
+        keys = list(obj.keys())
+        for raw_k in keys:
+            val = obj[raw_k]
+            if not isinstance(val, dict):
+                return False, f"Entry '{raw_k}' must map to a level object or wrapped spell list.", []
+            target_id = ov_id if (len(keys) == 1 and ov_id) else str(raw_k).strip().lower()
+            if not SAFE_ID_RE.match(target_id):
+                return (
+                    False,
+                    f"Spell list ID '{target_id}' must use lowercase letters, digits, underscores, or hyphens.",
+                    [],
+                )
+            if "spells" in val and isinstance(val.get("spells"), dict):
+                try:
+                    entry = self._parse_spell_list_overlay(
+                        val,
+                        default_id=target_id,
+                        default_name=(ov_name if len(keys) == 1 else ""),
+                    )
+                except ValueError as exc:
+                    return False, f"Entry '{raw_k}': {exc}", []
+                parsed_bundle.append((entry["id"], entry["name"], entry["spells"], entry["description"]))
+            else:
+                try:
+                    lv_map = self._normalize_levels_map(val)
+                except ValueError as exc:
+                    return False, f"Entry '{raw_k}': {exc}", []
+                entry_name = (
+                    (ov_name if len(keys) == 1 and ov_name else "")
+                    or (self.spell_list_meta.get(target_id) or {}).get("name")
+                    or self._default_spell_list_name(target_id)
+                )
+                entry_desc = (self.spell_list_meta.get(target_id) or {}).get("description", "")
+                parsed_bundle.append((target_id, entry_name, lv_map, entry_desc))
+
+        with self._lock:
+            for lid, lname, lv_map, ldesc in parsed_bundle:
+                ok, msg = self._write_spell_list_file(lid, lname, lv_map, ldesc)
+                if not ok:
+                    return False, msg, saved_ids
+                saved_ids.append(lid)
+        if len(saved_ids) == 1:
+            lid = saved_ids[0]
+            total = sum(len(v) for v in (self.spells.get(lid) or {}).values())
+            return True, f"Imported spell list '{self.spell_list_meta[lid]['name']}' ({lid}, {total} spells).", saved_ids
+        return True, f"Imported {len(saved_ids)} spell lists: {', '.join(saved_ids)}.", saved_ids
+
+    def add_or_update_spell(
+        self,
+        list_id: str,
+        level: str,
+        spell_data: dict[str, Any],
+        original_name: str = "",
+        original_level: str = "",
+    ) -> tuple[bool, str]:
+        lid = str(list_id or "").strip().lower()
+        lv_raw = str(level or "").strip()
+        if not lv_raw.isdigit() or not (0 <= int(lv_raw) <= 9):
+            return False, "Spell level must be between 0 and 9."
+        lv_key = str(int(lv_raw))
+        try:
+            entry = self._normalize_spell_entry(spell_data)
+        except ValueError as exc:
+            return False, str(exc)
+
+        with self._lock:
+            if lid not in self.spells:
+                return False, f"Spell list '{lid}' not found."
+            levels_map = copy.deepcopy(self.spells[lid])
+            meta = self.spell_list_meta.get(lid) or {}
+            orig_name_cf = str(original_name or "").strip().casefold()
+            orig_lv_key = str(int(original_level)) if str(original_level or "").strip().isdigit() else ""
+
+            # Check duplicate against other spells at the target level
+            for existing in levels_map.get(lv_key, []):
+                ex_cf = str(existing.get("name", "")).strip().casefold()
+                if ex_cf == entry["name"].casefold():
+                    if orig_name_cf and ex_cf == orig_name_cf and orig_lv_key == lv_key:
+                        continue
+                    return False, f"A spell named '{entry['name']}' already exists at Level {lv_key}."
+
+            if orig_name_cf and orig_lv_key:
+                if orig_lv_key == lv_key:
+                    replaced = False
+                    target_list = levels_map.setdefault(lv_key, [])
+                    for idx, existing in enumerate(target_list):
+                        if str(existing.get("name", "")).strip().casefold() == orig_name_cf:
+                            target_list[idx] = entry
+                            replaced = True
+                            break
+                    if not replaced:
+                        target_list.append(entry)
+                else:
+                    if orig_lv_key in levels_map:
+                        levels_map[orig_lv_key] = [
+                            sp
+                            for sp in levels_map[orig_lv_key]
+                            if str(sp.get("name", "")).strip().casefold() != orig_name_cf
+                        ]
+                        if not levels_map[orig_lv_key]:
+                            del levels_map[orig_lv_key]
+                    levels_map.setdefault(lv_key, []).append(entry)
+                verb = "Updated"
+            else:
+                levels_map.setdefault(lv_key, []).append(entry)
+                verb = "Added"
+
+            ok, err = self._write_spell_list_file(
+                lid,
+                meta.get("name") or self._default_spell_list_name(lid),
+                levels_map,
+                meta.get("description", ""),
+            )
+            if not ok:
+                return False, err
+            return True, f"{verb} '{entry['name']}' at Level {lv_key} in {meta.get('name') or lid}."
+
+    def delete_spell(self, list_id: str, level: str, spell_name: str) -> tuple[bool, str]:
+        lid = str(list_id or "").strip().lower()
+        lv_raw = str(level or "").strip()
+        target_name = str(spell_name or "").strip()
+        if not lv_raw.isdigit():
+            return False, "Invalid spell level."
+        lv_key = str(int(lv_raw))
+        if not target_name:
+            return False, "Spell name is required."
+
+        with self._lock:
+            if lid not in self.spells:
+                return False, f"Spell list '{lid}' not found."
+            levels_map = copy.deepcopy(self.spells[lid])
+            cur_list = levels_map.get(lv_key)
+            if not cur_list:
+                return False, f"No spells found at Level {lv_key} in '{lid}'."
+            new_list = [
+                sp for sp in cur_list if str(sp.get("name", "")).strip().casefold() != target_name.casefold()
+            ]
+            if len(new_list) == len(cur_list):
+                return False, f"Spell '{target_name}' not found at Level {lv_key}."
+            if new_list:
+                levels_map[lv_key] = new_list
+            else:
+                del levels_map[lv_key]
+            meta = self.spell_list_meta.get(lid) or {}
+            ok, err = self._write_spell_list_file(
+                lid,
+                meta.get("name") or self._default_spell_list_name(lid),
+                levels_map,
+                meta.get("description", ""),
+            )
+            if not ok:
+                return False, err
+            return True, f"Deleted '{target_name}' from Level {lv_key} of {meta.get('name') or lid}."
+
+    def delete_spell_list(self, list_id: str) -> tuple[bool, str]:
+        lid = str(list_id or "").strip().lower()
+        if not SAFE_ID_RE.match(lid):
+            return False, "Invalid spell list ID."
+        with self._lock:
+            target = (self.custom_spells_dir / f"{lid}.json").resolve()
+            was_base = lid in self.base_spells
+            if target.exists() and target.parent == self.custom_spells_dir.resolve():
+                target.unlink()
+                self.reload()
+                if was_base:
+                    return True, f"Reset spell list '{lid}' back to its default definition."
+                return True, f"Deleted custom spell list '{lid}'."
+            if was_base:
+                return False, f"'{lid}' is already using its default definition."
+        return False, "Custom spell list file not found."
+
+    def export_spell_list_json(self, list_id: str) -> str | None:
+        lid = str(list_id or "").strip().lower()
+        with self._lock:
+            if lid not in self.spells:
+                return None
+            meta = self.spell_list_meta.get(lid) or {}
+            payload = {
+                "id": lid,
+                "name": meta.get("name") or self._default_spell_list_name(lid),
+                "description": meta.get("description", ""),
+                "spells": self.spells[lid],
+            }
+            return json.dumps(payload, indent=2) + "\n"
+
+    def export_all_spells_json(self) -> str:
+        with self._lock:
+            return json.dumps(dict(sorted(self.spells.items())), indent=2) + "\n"
 
     def armor_map(self) -> dict[str, dict[str, Any]]:
         return {a["id"]: a for a in self.equipment.get("armor", [])}

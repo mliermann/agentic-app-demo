@@ -1123,5 +1123,149 @@ class TestServerHttpAndApi(unittest.TestCase):
             server.GAME.reload()
 
 
+    def test_spell_lists_ui_crud_import_export_and_api(self) -> None:
+        # 1. GET /spells renders cleanly with zero <script> tags
+        status, _, html_body = self._get("/spells?sid=sp_sess_1")
+        self.assertEqual(status, 200)
+        self.assertIn("Spell Lists", html_body)
+        self.assertIn("Create New Spell List", html_body)
+        self.assertIn("Import Spell List (JSON)", html_body)
+        self.assertNotIn("<script", html_body.lower())
+
+        # Extensions page links to Spell Lists manager
+        _, _, ext_html = self._get("/extensions?sid=sp_sess_1")
+        self.assertIn("Loaded Spell Lists", ext_html)
+        self.assertIn('href="/spells?sid=', ext_html)
+        self.assertIn("Manage Spell Lists", ext_html)
+
+        # 2. GET /api/spells lists core + plugin spell lists
+        status, _, api_raw = self._get("/api/spells")
+        self.assertEqual(status, 200)
+        api_data = json.loads(api_raw)
+        list_ids = {item["id"] for item in api_data["spell_lists"]}
+        self.assertIn("magic_user", list_ids)
+        self.assertIn("cleric", list_ids)
+        self.assertIn("illusionist", list_ids)
+
+        try:
+            # 3. Create new spell list via POST /action/create_spell_list
+            code, loc = self._post_form_noredirect(
+                "/action/create_spell_list",
+                {
+                    "sid": "sp_sess_1",
+                    "list_id": "test_witch",
+                    "name": "Test Witch",
+                    "description": "Custom cauldron craft.",
+                    "clone_from": "",
+                },
+            )
+            self.assertEqual(code, 303)
+            self.assertIn("kind=ok", loc)
+            self.assertIn("list=test_witch", loc)
+
+            # 4. Add a spell, view edit form, update spell, and verify in UI + API
+            code, loc = self._post_form_noredirect(
+                "/action/save_spell",
+                {
+                    "sid": "sp_sess_1",
+                    "list_id": "test_witch",
+                    "spell_level": "1",
+                    "spell_name": "Cauldron Mist",
+                    "spell_range": "30'",
+                    "spell_duration": "3 turns",
+                    "spell_desc": "Thick herbal fog obscures sight.",
+                },
+            )
+            self.assertEqual(code, 303)
+            self.assertIn("kind=ok", loc)
+
+            _, _, edit_page = self._get("/spells?sid=sp_sess_1&list=test_witch&edit_level=1&edit_spell=Cauldron+Mist")
+            self.assertIn("Edit Spell: Cauldron Mist", edit_page)
+            self.assertIn("Thick herbal fog obscures sight.", edit_page)
+            self.assertNotIn("<script", edit_page.lower())
+
+            code, loc = self._post_form_noredirect(
+                "/action/save_spell",
+                {
+                    "sid": "sp_sess_1",
+                    "list_id": "test_witch",
+                    "original_name": "Cauldron Mist",
+                    "original_level": "1",
+                    "spell_level": "2",
+                    "spell_name": "Cauldron Fog",
+                    "spell_range": "60'",
+                    "spell_duration": "6 turns",
+                    "spell_desc": "Dense billowing fog.",
+                },
+            )
+            self.assertEqual(code, 303)
+            self.assertIn("kind=ok", loc)
+
+            # 5. Export JSON endpoint
+            st_exp, ctype_exp, raw_exp = self._get("/export/spells/json?list=test_witch")
+            self.assertEqual(st_exp, 200)
+            self.assertIn("application/json", ctype_exp)
+            exp_obj = json.loads(raw_exp)
+            self.assertEqual(exp_obj["spells"]["2"][0]["name"], "Cauldron Fog")
+
+            # 6. Import via multipart/form-data .json file upload
+            boundary = "----BfrpgTestBoundary7MA4YWxkTrZu0gW"
+            upload_json = json.dumps({
+                "id": "test_bard",
+                "name": "Test Bard",
+                "spells": {"1": [{"name": "Inspire", "range": "30'", "duration": "1 turn", "desc": "+1 morale."}]},
+            })
+            mp_body = (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="sid"\r\n\r\nsp_sess_1\r\n'
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="spell_file"; filename="test_bard.json"\r\n'
+                f"Content-Type: application/json\r\n\r\n{upload_json}\r\n"
+                f"--{boundary}--\r\n"
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                self.base_url + "/action/import_spell_list",
+                data=mp_body,
+                headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+                method="POST",
+            )
+            opener = urllib.request.build_opener(_NoRedirectHandler())
+            try:
+                with opener.open(req, timeout=10) as resp:
+                    up_code, up_loc = resp.status, resp.headers.get("Location", "")
+            except urllib.error.HTTPError as exc:
+                up_code, up_loc = exc.code, exc.headers.get("Location", "")
+            self.assertEqual(up_code, 303)
+            self.assertIn("list=test_bard", up_loc)
+            self.assertIn("test_bard", server.GAME.spells)
+
+            # 7. Delete custom spell & list via POST actions
+            code, _ = self._post_form_noredirect(
+                "/action/delete_spell",
+                {"sid": "sp_sess_1", "list_id": "test_witch", "spell_level": "2", "spell_name": "Cauldron Fog"},
+            )
+            self.assertEqual(code, 303)
+            self.assertEqual(server.GAME.spells["test_witch"], {})
+
+            # 8. POST /api/spells import & GET /api/spells?list=...
+            api_status, api_res = self._post_json(
+                "/api/spells",
+                {
+                    "id": "test_mystic",
+                    "name": "Test Mystic",
+                    "spells": {"1": [{"name": "Aura Sense", "range": "Self", "duration": "2 turns", "desc": "Read aura."}]},
+                },
+            )
+            self.assertEqual(api_status, 201)
+            self.assertIn("test_mystic", api_res["saved_ids"])
+
+            st_one, _, raw_one = self._get("/api/spells?list=test_mystic")
+            self.assertEqual(st_one, 200)
+            self.assertEqual(json.loads(raw_one)["spell_list"]["spells"]["1"][0]["name"], "Aura Sense")
+        finally:
+            for tid in ("test_witch", "test_bard", "test_mystic"):
+                server.GAME.delete_spell_list(tid)
+
+
 if __name__ == "__main__":
     unittest.main()

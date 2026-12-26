@@ -86,6 +86,7 @@ def layout(
         <a href="/encounters{sid_q}"{nav_cls('encounters')}>Encounters</a>
         <a href="/sheet{sid_q}"{nav_cls('sheet')}>Character Sheet</a>
         <a href="/roster{sid_q}"{nav_cls('roster')}>Saved Roster</a>
+        <a href="/spells{sid_q}"{nav_cls('spells')}>Spell Lists</a>
         <a href="/extensions{sid_q}"{nav_cls('extensions')}>Data &amp; Plugins</a>
       </nav>
       <div class="header-action">
@@ -1146,7 +1147,7 @@ def render_generator_page(
           <input type="hidden" name="sid" value="{e(sid)}">
           <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
             <h3 style="font-size:1.1rem;">{sp_heading} ({e(s['spell_type'].replace('_', ' ').title())})</h3>
-            <span class="section-meta mono">{e(slot_summary)}</span>
+            <span class="section-meta mono">{e(slot_summary)} · <a href="/spells?sid={quote(sid)}&amp;list={quote(str(s['spell_type']))}" style="color:var(--accent);text-decoration:none;font-weight:600;">Manage Spell Lists</a></span>
           </div>
           {''.join(groups_html) or '<p style="font-size:0.9rem;color:var(--ink-muted);">No spell slots unlocked at this level.</p>'}
           <div class="action-row"><button type="submit" class="btn btn-subtle">Save Spells</button></div>
@@ -2385,6 +2386,30 @@ def render_extensions_page(
     </div>
 
     {_render_extensions_quasi_classes_table(game)}
+
+    <section class="section-block" style="margin-bottom:24px;">
+      <div class="section-header">
+        <div>
+          <h2>Loaded Spell Lists ({len(game.spells)})</h2>
+          <span class="section-meta">View, edit, clone, import, create, or reset spell lists in the dedicated Spell Lists manager.</span>
+        </div>
+        <a href="/spells?sid={quote(sid)}" class="btn btn-subtle btn-sm">Manage Spell Lists</a>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>ID</th><th>Levels</th><th class="num-col">Spells</th><th>Source</th><th style="text-align:right;">Action</th></tr></thead>
+          <tbody>{''.join(
+              f'<tr><td><strong>{e((game.spell_list_meta.get(lid) or {}).get("name", lid.replace("_", " ").title()))}</strong></td>'
+              f'<td class="mono">{e(lid)}</td>'
+              f'<td class="mono" style="font-size:0.8rem;">{e(", ".join("L" + lv for lv in sorted(lv_map.keys(), key=lambda x: int(x) if str(x).isdigit() else 999)))}</td>'
+              f'<td class="num-col">{sum(len(v) for v in lv_map.values() if isinstance(v, list))}</td>'
+              f'<td style="font-size:0.84rem;color:var(--ink-2);">{e((game.spell_list_meta.get(lid) or {}).get("source", ""))}</td>'
+              f'<td style="text-align:right;"><a href="/spells?sid={quote(sid)}&amp;list={quote(lid)}" class="btn btn-subtle btn-sm">View / Edit</a></td></tr>'
+              for lid, lv_map in sorted(game.spells.items())
+          ) or '<tr><td colspan="6">No spell lists loaded.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>
 
     <section class="section-block" style="margin-bottom:24px;">
       <div class="section-header">
@@ -3712,3 +3737,513 @@ def render_encounter_print_html(encounter: dict[str, Any], print_mode: str = "st
 </body>
 </html>
 """
+
+
+SAMPLE_SPELL_LIST_JSON = json.dumps(
+    {
+        "id": "warlock",
+        "name": "Warlock",
+        "description": "Pact-bound caster wielding hexes, wards, and eldritch conjurations.",
+        "spells": {
+            "1": [
+                {
+                    "name": "Hex",
+                    "range": "60'",
+                    "duration": "1 turn/lvl",
+                    "desc": "Places a minor curse imposing -1 on the target's attack rolls and saving throws (save vs. Spells).",
+                },
+                {
+                    "name": "Eldritch Glow",
+                    "range": "30'",
+                    "duration": "6 turns",
+                    "desc": "Illuminates a 20' radius with pale green flame and outlines invisible foes.",
+                },
+            ],
+            "2": [
+                {
+                    "name": "Shadow Step",
+                    "range": "Self",
+                    "duration": "Instant",
+                    "desc": "Slip instantaneously between shadows up to 60' away.",
+                }
+            ],
+        },
+    },
+    indent=2,
+)
+
+
+def _spell_origin_badge(meta: dict[str, Any]) -> str:
+    origin = str(meta.get("origin", "custom"))
+    has_override = bool(meta.get("has_override"))
+    if has_override:
+        base_lbl = "Core" if origin == "core" else ("Core+Plugin" if origin == "core+plugin" else "Plugin")
+        return f'<span class="spell-meta-tag override">{e(base_lbl)} · Edited</span>'
+    if origin == "core":
+        return '<span class="spell-meta-tag">Core SRD</span>'
+    if origin == "core+plugin":
+        return '<span class="spell-meta-tag">Core + Plugin</span>'
+    if origin == "plugin":
+        return '<span class="spell-meta-tag">Plugin</span>'
+    return '<span class="spell-meta-tag custom">Custom</span>'
+
+
+def render_spells_page(
+    game: GameData,
+    sid: str,
+    notice: tuple[str, str] | None = None,
+    selected_list_id: str = "",
+    selected_level: str = "",
+    query: str = "",
+    edit_spell: str = "",
+    edit_level: str = "",
+) -> str:
+    sid_q = quote(sid)
+    sorted_ids = sorted(game.spells.keys())
+    active_id = selected_list_id.strip().lower()
+    if active_id not in game.spells:
+        active_id = sorted_ids[0] if sorted_ids else ""
+
+    # Directory table of all spell lists
+    dir_rows = []
+    clone_options = ['<option value="">— Start empty —</option>']
+    for lid in sorted_ids:
+        lv_map = game.spells[lid]
+        meta = game.spell_list_meta.get(lid) or {
+            "id": lid,
+            "name": lid.replace("_", " ").title(),
+            "description": "",
+            "origin": "custom",
+            "has_override": False,
+        }
+        lname = meta.get("name") or lid.replace("_", " ").title()
+        lv_keys = sorted(lv_map.keys(), key=lambda x: int(x) if str(x).isdigit() else 999)
+        lv_summary = ", ".join(f"L{k}" for k in lv_keys) if lv_keys else "Empty"
+        total_sp = sum(len(v) for v in lv_map.values() if isinstance(v, list))
+        row_cls = ' class="spell-dir-row-active"' if lid == active_id else ""
+        clone_options.append(f'<option value="{e(lid)}">{e(lname)} ({e(lid)} · {total_sp} spells)</option>')
+
+        reset_or_del = ""
+        if meta.get("has_override"):
+            reset_or_del = (
+                f'<form method="post" action="/action/delete_spell_list" style="display:inline;">'
+                f'<input type="hidden" name="sid" value="{e(sid)}">'
+                f'<input type="hidden" name="list_id" value="{e(lid)}">'
+                f'<button type="submit" class="btn btn-subtle btn-sm">Reset Default</button></form>'
+            )
+        elif meta.get("origin") == "custom":
+            reset_or_del = (
+                f'<form method="post" action="/action/delete_spell_list" style="display:inline;">'
+                f'<input type="hidden" name="sid" value="{e(sid)}">'
+                f'<input type="hidden" name="list_id" value="{e(lid)}">'
+                f'<button type="submit" class="btn btn-danger btn-sm">Delete</button></form>'
+            )
+
+        dir_rows.append(
+            f'<tr{row_cls}>'
+            f'<td><strong>{e(lname)}</strong><br>'
+            f'<span style="font-size:0.8rem;color:var(--ink-muted);">{e(meta.get("description") or "")}</span></td>'
+            f'<td class="mono">{e(lid)}</td>'
+            f'<td>{_spell_origin_badge(meta)}</td>'
+            f'<td class="mono" style="font-size:0.8rem;">{e(lv_summary)}</td>'
+            f'<td class="num-col">{total_sp}</td>'
+            f'<td style="text-align:right;white-space:nowrap;">'
+            f'<div class="spell-action-group">'
+            f'<a href="/spells?sid={sid_q}&amp;list={quote(lid)}#spell-workspace" class="btn {"btn-primary" if lid == active_id else "btn-subtle"} btn-sm">{"Viewing" if lid == active_id else "View / Edit"}</a>'
+            f'<a href="/export/spells/json?list={quote(lid)}" class="btn btn-subtle btn-sm">Export JSON</a>'
+            f'{reset_or_del}'
+            f'</div></td></tr>'
+        )
+
+    # Selected spell list workspace
+    workspace_html = ""
+    if active_id:
+        active_meta = game.spell_list_meta.get(active_id) or {
+            "id": active_id,
+            "name": active_id.replace("_", " ").title(),
+            "description": "",
+            "origin": "custom",
+            "has_override": False,
+            "source": "",
+        }
+        active_name = active_meta.get("name") or active_id.replace("_", " ").title()
+        active_desc = active_meta.get("description", "")
+        active_levels = game.spells.get(active_id) or {}
+        all_lv_keys = sorted(active_levels.keys(), key=lambda x: int(x) if str(x).isdigit() else 999)
+        total_active_spells = sum(len(v) for v in active_levels.values() if isinstance(v, list))
+
+        lv_filter = selected_level.strip()
+        if lv_filter and lv_filter not in all_lv_keys:
+            lv_filter = ""
+        q_clean = query.strip()
+        q_cf = q_clean.casefold()
+
+        # Check if editing an existing spell
+        editing_obj: dict[str, str] | None = None
+        editing_lv = ""
+        if edit_spell and edit_level in active_levels:
+            for sp in active_levels[edit_level]:
+                if str(sp.get("name", "")).strip().casefold() == edit_spell.strip().casefold():
+                    editing_obj = sp
+                    editing_lv = edit_level
+                    break
+
+        edit_panel_html = ""
+        if editing_obj is not None:
+            lv_opts = "".join(
+                f'<option value="{lv}"{" selected" if str(lv) == str(editing_lv) else ""}>Level {lv}{" (Cantrip / Orison)" if lv == 0 else ""}</option>'
+                for lv in range(0, 10)
+            )
+            edit_panel_html = f"""
+            <div class="spell-editor-panel" id="spell-editor">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                <h3 style="margin:0;font-size:1.05rem;">Edit Spell: {e(editing_obj["name"])}</h3>
+                <a href="/spells?sid={sid_q}&amp;list={quote(active_id)}#spell-workspace" class="btn btn-subtle btn-sm">Cancel Edit</a>
+              </div>
+              <form method="post" action="/action/save_spell">
+                <input type="hidden" name="sid" value="{e(sid)}">
+                <input type="hidden" name="list_id" value="{e(active_id)}">
+                <input type="hidden" name="original_name" value="{e(editing_obj['name'])}">
+                <input type="hidden" name="original_level" value="{e(editing_lv)}">
+                <div class="form-grid-4" style="margin-bottom:10px;">
+                  <div class="field">
+                    <label>Spell Name</label>
+                    <input type="text" name="spell_name" value="{e(editing_obj['name'])}" required maxlength="120">
+                  </div>
+                  <div class="field">
+                    <label>Spell Level</label>
+                    <select name="spell_level">{lv_opts}</select>
+                  </div>
+                  <div class="field">
+                    <label>Range</label>
+                    <input type="text" name="spell_range" value="{e(editing_obj.get('range', ''))}" maxlength="80" placeholder="e.g. 60', Touch, Self">
+                  </div>
+                  <div class="field">
+                    <label>Duration</label>
+                    <input type="text" name="spell_duration" value="{e(editing_obj.get('duration', ''))}" maxlength="80" placeholder="e.g. 1 turn/lvl, Instant">
+                  </div>
+                </div>
+                <div class="field" style="margin-bottom:10px;">
+                  <label>Description</label>
+                  <textarea name="spell_desc" rows="2" maxlength="1200" style="width:100%;font-family:inherit;">{e(editing_obj.get('desc', ''))}</textarea>
+                </div>
+                <div class="action-row">
+                  <button type="submit" class="btn btn-primary btn-sm">Save Spell Changes</button>
+                  <a href="/spells?sid={sid_q}&amp;list={quote(active_id)}#spell-workspace" class="btn btn-subtle btn-sm">Cancel</a>
+                </div>
+              </form>
+            </div>
+            """
+
+        add_lv_default = lv_filter if lv_filter.isdigit() else (all_lv_keys[0] if all_lv_keys else "1")
+        add_lv_opts = "".join(
+            f'<option value="{lv}"{" selected" if str(lv) == str(add_lv_default) else ""}>Level {lv}{" (Cantrip / Orison)" if lv == 0 else ""}</option>'
+            for lv in range(0, 10)
+        )
+
+        # Level tabs
+        tab_items = [
+            f'<a href="/spells?sid={sid_q}&amp;list={quote(active_id)}#spell-workspace" class="spell-level-tab{" active" if not lv_filter else ""}">All ({total_active_spells})</a>'
+        ]
+        for lv_k in all_lv_keys:
+            cnt = len(active_levels.get(lv_k) or [])
+            lbl = f"L0 ({cnt})" if lv_k == "0" else f"L{lv_k} ({cnt})"
+            tab_items.append(
+                f'<a href="/spells?sid={sid_q}&amp;list={quote(active_id)}&amp;level={quote(lv_k)}#spell-workspace" '
+                f'class="spell-level-tab{" active" if lv_filter == lv_k else ""}">{lbl}</a>'
+            )
+
+        # Filtered grouped spell tables
+        groups_html = []
+        shown_total = 0
+        for lv_k in all_lv_keys:
+            if lv_filter and lv_k != lv_filter:
+                continue
+            sp_list = active_levels.get(lv_k) or []
+            if q_cf:
+                sp_list = [
+                    sp
+                    for sp in sp_list
+                    if q_cf in str(sp.get("name", "")).casefold()
+                    or q_cf in str(sp.get("desc", "")).casefold()
+                    or q_cf in str(sp.get("range", "")).casefold()
+                ]
+            if not sp_list:
+                continue
+            shown_total += len(sp_list)
+            rows_html = []
+            for sp in sp_list:
+                sp_name = str(sp.get("name", ""))
+                edit_href = (
+                    f"/spells?sid={sid_q}&amp;list={quote(active_id)}"
+                    f"&amp;edit_level={quote(lv_k)}&amp;edit_spell={quote(sp_name)}#spell-editor"
+                )
+                rows_html.append(
+                    f'<tr>'
+                    f'<td style="white-space:nowrap;"><strong>{e(sp_name)}</strong></td>'
+                    f'<td class="mono" style="font-size:0.8rem;white-space:nowrap;">{e(sp.get("range", "") or "—")}</td>'
+                    f'<td class="mono" style="font-size:0.8rem;white-space:nowrap;">{e(sp.get("duration", "") or "—")}</td>'
+                    f'<td style="font-size:0.86rem;color:var(--ink-2);">{e(sp.get("desc", ""))}</td>'
+                    f'<td style="text-align:right;white-space:nowrap;">'
+                    f'<div class="spell-action-group">'
+                    f'<a href="{edit_href}" class="btn btn-subtle btn-sm">Edit</a>'
+                    f'<form method="post" action="/action/delete_spell" style="display:inline;">'
+                    f'<input type="hidden" name="sid" value="{e(sid)}">'
+                    f'<input type="hidden" name="list_id" value="{e(active_id)}">'
+                    f'<input type="hidden" name="spell_level" value="{e(lv_k)}">'
+                    f'<input type="hidden" name="spell_name" value="{e(sp_name)}">'
+                    f'<button type="submit" class="btn btn-danger btn-sm">Delete</button>'
+                    f'</form></div></td></tr>'
+                )
+            heading = f"Level 0 — Cantrips &amp; Orisons" if lv_k == "0" else f"Level {e(lv_k)} Spells"
+            groups_html.append(
+                f'<div class="spell-level-group">'
+                f'<div class="spell-level-head"><span>{heading}</span><span>{len(sp_list)} spell{"s" if len(sp_list) != 1 else ""}</span></div>'
+                f'<div style="overflow-x:auto;">'
+                f'<table class="data-table">'
+                f'<thead><tr><th>Spell</th><th>Range</th><th>Duration</th><th>Description</th><th style="text-align:right;">Actions</th></tr></thead>'
+                f'<tbody>{"".join(rows_html)}</tbody>'
+                f'</table></div></div>'
+            )
+
+        if not groups_html:
+            groups_html.append(
+                '<p style="font-size:0.9rem;color:var(--ink-muted);margin:12px 0;">'
+                + (
+                    f'No spells match "{e(q_clean)}".'
+                    if q_clean
+                    else "This spell list currently has no spells. Use Add New Spell below to populate it."
+                )
+                + "</p>"
+            )
+
+        raw_json_text = game.export_spell_list_json(active_id) or "{}"
+        header_reset_btn = ""
+        if active_meta.get("has_override"):
+            header_reset_btn = (
+                f'<form method="post" action="/action/delete_spell_list" style="display:inline;">'
+                f'<input type="hidden" name="sid" value="{e(sid)}">'
+                f'<input type="hidden" name="list_id" value="{e(active_id)}">'
+                f'<button type="submit" class="btn btn-subtle btn-sm">Reset to Default</button></form>'
+            )
+        elif active_meta.get("origin") == "custom":
+            header_reset_btn = (
+                f'<form method="post" action="/action/delete_spell_list" style="display:inline;">'
+                f'<input type="hidden" name="sid" value="{e(sid)}">'
+                f'<input type="hidden" name="list_id" value="{e(active_id)}">'
+                f'<button type="submit" class="btn btn-danger btn-sm">Delete List</button></form>'
+            )
+
+        workspace_html = f"""
+        <section class="section-block" id="spell-workspace">
+          <div class="section-header">
+            <div>
+              <h2 style="display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                {e(active_name)} Spell List {_spell_origin_badge(active_meta)}
+              </h2>
+              <div class="section-meta">
+                ID: <span class="mono">{e(active_id)}</span> · {total_active_spells} spell{"s" if total_active_spells != 1 else ""} · {e(active_meta.get("source", ""))}
+                {(' · ' + e(active_desc)) if active_desc else ''}
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <a href="/export/spells/json?list={quote(active_id)}" class="btn btn-subtle btn-sm">Export JSON</a>
+              {header_reset_btn}
+            </div>
+          </div>
+
+          {edit_panel_html}
+
+          <details class="spell-fold">
+            <summary>Add New Spell to {e(active_name)}</summary>
+            <div class="spell-fold-body">
+              <form method="post" action="/action/save_spell">
+                <input type="hidden" name="sid" value="{e(sid)}">
+                <input type="hidden" name="list_id" value="{e(active_id)}">
+                <div class="form-grid-4" style="margin-bottom:10px;">
+                  <div class="field">
+                    <label>Spell Name</label>
+                    <input type="text" name="spell_name" required maxlength="120" placeholder="e.g. Arcane Eye">
+                  </div>
+                  <div class="field">
+                    <label>Spell Level</label>
+                    <select name="spell_level">{add_lv_opts}</select>
+                  </div>
+                  <div class="field">
+                    <label>Range</label>
+                    <input type="text" name="spell_range" maxlength="80" placeholder="e.g. 60', Touch, Self">
+                  </div>
+                  <div class="field">
+                    <label>Duration</label>
+                    <input type="text" name="spell_duration" maxlength="80" placeholder="e.g. 1 turn/lvl, Instant">
+                  </div>
+                </div>
+                <div class="field" style="margin-bottom:10px;">
+                  <label>Description</label>
+                  <textarea name="spell_desc" rows="2" maxlength="1200" style="width:100%;font-family:inherit;" placeholder="Brief rules effect, saving throw, and area..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Add Spell</button>
+              </form>
+            </div>
+          </details>
+
+          <details class="spell-fold">
+            <summary>Edit List Metadata &amp; Clone “{e(active_name)}”</summary>
+            <div class="spell-fold-body">
+              <div class="form-grid">
+                <form method="post" action="/action/update_spell_list_meta">
+                  <input type="hidden" name="sid" value="{e(sid)}">
+                  <input type="hidden" name="list_id" value="{e(active_id)}">
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Display Name</label>
+                    <input type="text" name="name" value="{e(active_name)}" required maxlength="80">
+                  </div>
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Description</label>
+                    <input type="text" name="description" value="{e(active_desc)}" maxlength="500" placeholder="Short tradition summary">
+                  </div>
+                  <button type="submit" class="btn btn-subtle btn-sm">Save Metadata</button>
+                </form>
+                <form method="post" action="/action/clone_spell_list">
+                  <input type="hidden" name="sid" value="{e(sid)}">
+                  <input type="hidden" name="source_id" value="{e(active_id)}">
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>Clone as New ID</label>
+                    <input type="text" name="new_id" required pattern="[a-z0-9][a-z0-9_-]*" placeholder="e.g. {e(active_id)}_homebrew">
+                  </div>
+                  <div class="field" style="margin-bottom:8px;">
+                    <label>New Display Name</label>
+                    <input type="text" name="new_name" maxlength="80" placeholder="e.g. {e(active_name)} (House Rules)">
+                  </div>
+                  <button type="submit" class="btn btn-subtle btn-sm">Clone List</button>
+                </form>
+              </div>
+            </div>
+          </details>
+
+          <details class="spell-fold">
+            <summary>View / Bulk-Edit Raw JSON ({e(active_id)}.json)</summary>
+            <div class="spell-fold-body">
+              <p style="font-size:0.84rem;color:var(--ink-2);margin-top:0;">Edit the complete JSON for <strong>{e(active_name)}</strong> below and click Save Raw JSON. Saving writes to the custom overlay folder without altering core SRD or plugin files.</p>
+              <form method="post" action="/action/save_spell_list_json">
+                <input type="hidden" name="sid" value="{e(sid)}">
+                <input type="hidden" name="override_id" value="{e(active_id)}">
+                <textarea name="spell_list_json" class="code-editor" aria-label="Raw JSON for {e(active_name)} spell list" style="min-height:280px;">{e(raw_json_text)}</textarea>
+                <div class="action-row">
+                  <button type="submit" class="btn btn-primary btn-sm">Save Raw JSON</button>
+                  <a href="/export/spells/json?list={quote(active_id)}" class="btn btn-subtle btn-sm">Download .json</a>
+                </div>
+              </form>
+            </div>
+          </details>
+
+          <div class="spell-toolbar">
+            <div class="spell-level-tabs">{''.join(tab_items)}</div>
+            <form method="get" action="/spells" class="inline-form" style="gap:6px;">
+              <input type="hidden" name="sid" value="{e(sid)}">
+              <input type="hidden" name="list" value="{e(active_id)}">
+              <input type="hidden" name="level" value="{e(lv_filter)}">
+              <input type="text" name="q" value="{e(q_clean)}" placeholder="Filter spells..." aria-label="Filter spells" style="width:190px;min-height:32px;padding:4px 8px;">
+              <button type="submit" class="btn btn-subtle btn-sm">Search</button>
+              {f'<a href="/spells?sid={sid_q}&amp;list={quote(active_id)}#spell-workspace" class="btn btn-subtle btn-sm">Clear</a>' if q_clean else ''}
+            </form>
+          </div>
+
+          {''.join(groups_html)}
+        </section>
+        """
+
+    body = f"""
+    <section class="masthead" style="grid-template-columns:minmax(0,1.4fr) minmax(0,0.8fr);">
+      <div>
+        <div class="masthead-kicker">Grimoire &amp; Tradition Manager · Custom JSON Overlays</div>
+        <h1>Spell Lists</h1>
+        <p class="masthead-lead">View, search, edit, clone, import, export, and create spell lists across all core, plugin, and custom traditions. Edits save safely to a writable overlay directory (<span class="mono">custom_spells/</span>) so core SRD and plugin files stay untouched and can always be reset.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <a href="/export/spells/json" class="btn btn-primary">Export All Spell Lists (JSON)</a>
+          <a href="/extensions?sid={sid_q}" class="btn btn-subtle">Data &amp; Plugins</a>
+          <a href="/?sid={sid_q}" class="btn btn-subtle">Back to Generator</a>
+        </div>
+      </div>
+      <div class="masthead-art">
+        <img src="{GEAR_IMG}" class="ext-art" alt="Line-art sketch of adventuring gear including scroll and spell supplies" referrerpolicy="no-referrer">
+      </div>
+    </section>
+
+    <section class="section-block" style="margin-bottom:24px;">
+      <div class="section-header">
+        <h2>Loaded Spell Lists ({len(sorted_ids)})</h2>
+        <span class="section-meta">Select any tradition to inspect or edit its spells.</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Tradition</th><th>ID</th><th>Source</th><th>Levels</th><th class="num-col">Spells</th><th style="text-align:right;">Actions</th></tr></thead>
+          <tbody>{''.join(dir_rows) or '<tr><td colspan="6">No spell lists loaded.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="form-grid" style="margin-bottom:24px;">
+      <section class="section-block" style="margin-bottom:0;">
+        <div class="section-header">
+          <h2>Create New Spell List</h2>
+          <span class="section-meta">Start blank or clone an existing list</span>
+        </div>
+        <form method="post" action="/action/create_spell_list">
+          <input type="hidden" name="sid" value="{e(sid)}">
+          <div class="form-grid" style="margin-bottom:10px;">
+            <div class="field">
+              <label>List ID (lowercase)</label>
+              <input type="text" name="list_id" required pattern="[a-z0-9][a-z0-9_-]*" placeholder="e.g. warlock">
+            </div>
+            <div class="field">
+              <label>Display Name</label>
+              <input type="text" name="name" required maxlength="80" placeholder="e.g. Warlock">
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>Description</label>
+            <input type="text" name="description" maxlength="500" placeholder="Short summary of this spell tradition">
+          </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label>Optional Base Template (Clone Spells From)</label>
+            <select name="clone_from">{''.join(clone_options)}</select>
+          </div>
+          <button type="submit" class="btn btn-primary">Create Spell List</button>
+        </form>
+      </section>
+
+      <section class="section-block" style="margin-bottom:0;">
+        <div class="section-header">
+          <h2>Import Spell List (JSON)</h2>
+          <span class="section-meta">Upload a <span class="mono">.json</span> file or paste JSON below</span>
+        </div>
+        <form method="post" action="/action/import_spell_list" enctype="multipart/form-data">
+          <input type="hidden" name="sid" value="{e(sid)}">
+          <div class="form-grid" style="margin-bottom:10px;">
+            <div class="field">
+              <label>Override ID (optional)</label>
+              <input type="text" name="override_id" pattern="([a-z0-9][a-z0-9_-]*)?" placeholder="Required only for level-only JSON">
+            </div>
+            <div class="field">
+              <label>Override Name (optional)</label>
+              <input type="text" name="override_name" maxlength="80" placeholder="Uses JSON name if blank">
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>Upload .json File (optional)</label>
+            <input type="file" name="spell_file" accept=".json,application/json">
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label>Or Paste JSON (wrapped, plugin single-list, or full bundle)</label>
+            <textarea name="spell_list_json" class="code-editor" style="min-height:130px;" placeholder="{e(SAMPLE_SPELL_LIST_JSON)}"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Import Spell List</button>
+        </form>
+      </section>
+    </div>
+
+    {workspace_html}
+    """
+    return layout("Spell Lists", "spells", sid, body, notice)
+

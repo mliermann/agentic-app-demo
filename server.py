@@ -17,6 +17,8 @@ import threading
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
+from email import policy as email_policy
+from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
@@ -90,6 +92,7 @@ from bfrpg.templates import (
     render_party_print_html,
     render_roster_page,
     render_sheet_page,
+    render_spells_page,
 )
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -238,10 +241,40 @@ class FolioHandler(BaseHTTPRequestHandler):
 
     def _read_form(self) -> dict[str, list[str]]:
         length = int(self.headers.get("Content-Length", "0") or 0)
-        if length > 1_000_000:
+        if length <= 0 or length > 1_000_000:
             return {}
-        raw = self.rfile.read(length).decode("utf-8", errors="replace")
+        raw_bytes = self.rfile.read(length)
+        content_type = self.headers.get("Content-Type", "")
+        if "multipart/form-data" in content_type.lower():
+            return self._parse_multipart_form(content_type, raw_bytes)
+        raw = raw_bytes.decode("utf-8", errors="replace")
         return urllib.parse.parse_qs(raw, keep_blank_values=True)
+
+    @staticmethod
+    def _parse_multipart_form(content_type: str, body: bytes) -> dict[str, list[str]]:
+        """Parse multipart/form-data using stdlib email parser (no deprecated cgi module)."""
+        result: dict[str, list[str]] = {}
+        mime_head = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode("utf-8")
+        try:
+            msg = BytesParser(policy=email_policy.default).parsebytes(mime_head + body)
+        except Exception:
+            return result
+        if not msg.is_multipart():
+            return result
+        for part in msg.iter_parts():
+            name = part.get_param("name", header="Content-Disposition")
+            if not name:
+                continue
+            payload = part.get_payload(decode=True)
+            if payload is None:
+                text_val = ""
+            else:
+                text_val = payload.decode("utf-8", errors="replace")
+            result.setdefault(str(name), []).append(text_val)
+            filename = part.get_filename()
+            if filename:
+                result.setdefault(f"{name}__filename", []).append(str(filename))
+        return result
 
     def _first(self, form: dict[str, list[str]], key: str, default: str = "") -> str:
         vals = form.get(key)
@@ -920,6 +953,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                         "GET|POST /api/encounter": "Generate a random humanoid encounter (params: encounter_id, category, terrain, scale, include_magic_items, seed).",
                         "GET|POST /api/random_tables": "List loaded JSON random tables or roll on a table set (params: table_id, purpose, roll, seed).",
                         "GET|POST /api/rosters": "List persisted saved rosters or persist a new named roster from saved character IDs or member objects.",
+                        "GET|POST /api/spells": "List all loaded spell lists (or single list via ?list=<id>), or import/create spell list(s) via JSON POST.",
                         "GET /metrics": "Prometheus-compatible metrics exposition endpoint (text/plain; version=0.0.4).",
                     },
                     "magic_item_rule": "10% per level above 1 chance per class-appropriate item slot (L1=0%, L2=10%, L3=20%, L4=30%, ... capped at 100%).",
@@ -1071,6 +1105,43 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "system": "Basic Fantasy RPG",
                     "storage": STORAGE.info(),
                     "rosters": STORAGE.list_rosters(),
+                }
+            )
+            return
+
+        if path == "/api/spells":
+            req_list = self._first(qs, "list", "").strip().lower()
+            if req_list:
+                if req_list not in GAME.spells:
+                    self._send_json(
+                        {
+                            "error": f"Unknown spell list '{req_list}'.",
+                            "valid_lists": sorted(GAME.spells.keys()),
+                        },
+                        status=404,
+                    )
+                    return
+                meta = GAME.spell_list_meta.get(req_list) or {"id": req_list, "name": req_list}
+                self._send_json(
+                    {
+                        "system": "Basic Fantasy RPG",
+                        "spell_list": {
+                            **meta,
+                            "spells": GAME.spells[req_list],
+                        },
+                    }
+                )
+                return
+            self._send_json(
+                {
+                    "system": "Basic Fantasy RPG",
+                    "spell_lists": [
+                        {
+                            **(GAME.spell_list_meta.get(lid) or {"id": lid, "name": lid}),
+                            "spells": GAME.spells[lid],
+                        }
+                        for lid in sorted(GAME.spells.keys())
+                    ],
                 }
             )
             return
@@ -1511,6 +1582,47 @@ class FolioHandler(BaseHTTPRequestHandler):
             )
             return
 
+        if path == "/export/spells/json":
+            req_list = self._first(qs, "list", "").strip().lower()
+            if req_list:
+                exported = GAME.export_spell_list_json(req_list)
+                if exported is None:
+                    self._send_json(
+                        {"error": f"Unknown spell list '{req_list}'."},
+                        status=404,
+                    )
+                    return
+                fname = safe_filename(f"spells_{req_list}", "json")
+                self._send(
+                    exported,
+                    "application/json; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+                )
+                return
+            self._send(
+                GAME.export_all_spells_json(),
+                "application/json; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="bfrpg_spell_lists.json"'},
+            )
+            return
+
+        if path == "/spells":
+            sid, _, _ = self._get_or_create_session(qs)
+            notice = self._extract_notice(qs)
+            self._send(
+                render_spells_page(
+                    GAME,
+                    sid,
+                    notice=notice,
+                    selected_list_id=self._first(qs, "list", ""),
+                    selected_level=self._first(qs, "level", ""),
+                    query=self._first(qs, "q", ""),
+                    edit_spell=self._first(qs, "edit_spell", ""),
+                    edit_level=self._first(qs, "edit_level", ""),
+                )
+            )
+            return
+
         if path == "/extensions":
             sid, _, _ = self._get_or_create_session(qs)
             notice = self._extract_notice(qs)
@@ -1526,10 +1638,38 @@ class FolioHandler(BaseHTTPRequestHandler):
     def _do_POST_inner(self) -> None:
         path, _ = self._parse_qs()
 
-        if path in ("/api/character", "/api/party", "/api/funnel", "/api/encounter", "/api/random_tables", "/api/rosters"):
+        if path in ("/api/character", "/api/party", "/api/funnel", "/api/encounter", "/api/random_tables", "/api/rosters", "/api/spells"):
             body, err = self._read_json_body()
             if err is not None:
                 self._send_json({"error": err}, status=400)
+                return
+            if path == "/api/spells":
+                payload_in = body or {}
+                override_id = str(payload_in.pop("override_id", "") or "")
+                override_name = str(payload_in.pop("override_name", "") or "")
+                ok, msg, saved_ids = GAME.save_spell_list_json(
+                    json.dumps(payload_in),
+                    override_id=override_id,
+                    override_name=override_name,
+                )
+                if not ok:
+                    self._send_json({"error": msg}, status=400)
+                    return
+                self._send_json(
+                    {
+                        "system": "Basic Fantasy RPG",
+                        "message": msg,
+                        "saved_ids": saved_ids,
+                        "spell_lists": [
+                            {
+                                **(GAME.spell_list_meta.get(lid) or {"id": lid}),
+                                "spells": GAME.spells.get(lid, {}),
+                            }
+                            for lid in saved_ids
+                        ],
+                    },
+                    status=201,
+                )
                 return
             if path == "/api/rosters":
                 payload_in = body or {}
@@ -2664,6 +2804,122 @@ class FolioHandler(BaseHTTPRequestHandler):
             rtid = self._first(form, "table_id", "")
             ok, msg = GAME.delete_custom_random_table(rtid)
             self._redir_with_notice("/extensions", sid, msg, "info" if ok else "warn")
+            return
+
+        # ── Spell Lists Manager actions ──
+        if path == "/action/create_spell_list":
+            lid = self._first(form, "list_id", "").strip().lower()
+            name = self._first(form, "name", "").strip()
+            desc = self._first(form, "description", "").strip()
+            clone_from = self._first(form, "clone_from", "").strip().lower()
+            if clone_from:
+                ok, msg = GAME.clone_spell_list(clone_from, lid, name, desc)
+            else:
+                ok, msg = GAME.save_spell_list(lid, name, {}, desc)
+            q = {"sid": sid, "msg": msg, "kind": "ok" if ok else "warn"}
+            if ok and lid:
+                q["list"] = lid
+            self._redirect(f"/spells?{urllib.parse.urlencode(q)}#spell-workspace")
+            return
+
+        if path == "/action/update_spell_list_meta":
+            lid = self._first(form, "list_id", "").strip().lower()
+            name = self._first(form, "name", "").strip()
+            desc = self._first(form, "description", "").strip()
+            ok, msg = GAME.update_spell_list_meta(lid, name, desc)
+            q = {"sid": sid, "list": lid, "msg": msg, "kind": "ok" if ok else "warn"}
+            self._redirect(f"/spells?{urllib.parse.urlencode(q)}#spell-workspace")
+            return
+
+        if path == "/action/clone_spell_list":
+            src = self._first(form, "source_id", "").strip().lower()
+            new_id = self._first(form, "new_id", "").strip().lower()
+            new_name = self._first(form, "new_name", "").strip()
+            ok, msg = GAME.clone_spell_list(src, new_id, new_name)
+            q = {"sid": sid, "list": (new_id if ok else src), "msg": msg, "kind": "ok" if ok else "warn"}
+            self._redirect(f"/spells?{urllib.parse.urlencode(q)}#spell-workspace")
+            return
+
+        if path == "/action/import_spell_list":
+            override_id = self._first(form, "override_id", "").strip().lower()
+            override_name = self._first(form, "override_name", "").strip()
+            uploaded_content = self._first(form, "spell_file", "").strip()
+            uploaded_name = self._first(form, "spell_file__filename", "").strip()
+            pasted_json = self._first(form, "spell_list_json", "").strip()
+            raw_json = uploaded_content if uploaded_content else pasted_json
+            if not raw_json:
+                self._redir_with_notice(
+                    "/spells", sid, "Upload a .json file or paste spell list JSON to import.", "warn"
+                )
+                return
+            if uploaded_content and not override_id and uploaded_name.lower().endswith(".json"):
+                candidate_stem = Path(uploaded_name).stem.strip().lower()
+                # Only use filename stem as fallback for level-keyed raw JSON
+                try:
+                    preview = json.loads(raw_json)
+                    if isinstance(preview, dict) and preview and all(str(k).strip().isdigit() for k in preview.keys()):
+                        override_id = candidate_stem
+                except Exception:
+                    pass
+            ok, msg, saved_ids = GAME.save_spell_list_json(
+                raw_json, override_id=override_id, override_name=override_name
+            )
+            q = {"sid": sid, "msg": msg, "kind": "ok" if ok else "warn"}
+            if ok and saved_ids:
+                q["list"] = saved_ids[0]
+            self._redirect(f"/spells?{urllib.parse.urlencode(q)}#spell-workspace")
+            return
+
+        if path == "/action/save_spell_list_json":
+            override_id = self._first(form, "override_id", "").strip().lower()
+            raw_json = self._first(form, "spell_list_json", "")
+            ok, msg, saved_ids = GAME.save_spell_list_json(raw_json, override_id=override_id)
+            target_list = saved_ids[0] if (ok and saved_ids) else override_id
+            q = {"sid": sid, "msg": msg, "kind": "ok" if ok else "warn"}
+            if target_list:
+                q["list"] = target_list
+            self._redirect(f"/spells?{urllib.parse.urlencode(q)}#spell-workspace")
+            return
+
+        if path == "/action/delete_spell_list":
+            lid = self._first(form, "list_id", "").strip().lower()
+            ok, msg = GAME.delete_spell_list(lid)
+            q = {"sid": sid, "msg": msg, "kind": "info" if ok else "warn"}
+            if lid in GAME.spells:
+                q["list"] = lid
+            self._redirect(f"/spells?{urllib.parse.urlencode(q)}")
+            return
+
+        if path == "/action/save_spell":
+            lid = self._first(form, "list_id", "").strip().lower()
+            sp_level = self._first(form, "spell_level", "1").strip()
+            orig_name = self._first(form, "original_name", "").strip()
+            orig_level = self._first(form, "original_level", "").strip()
+            spell_obj = {
+                "name": self._first(form, "spell_name", ""),
+                "range": self._first(form, "spell_range", ""),
+                "duration": self._first(form, "spell_duration", ""),
+                "desc": self._first(form, "spell_desc", ""),
+            }
+            ok, msg = GAME.add_or_update_spell(
+                lid, sp_level, spell_obj, original_name=orig_name, original_level=orig_level
+            )
+            q = {"sid": sid, "list": lid, "msg": msg, "kind": "ok" if ok else "warn"}
+            if not ok and orig_name:
+                q["edit_spell"] = orig_name
+                q["edit_level"] = orig_level
+            elif ok:
+                q["level"] = sp_level
+            self._redirect(f"/spells?{urllib.parse.urlencode(q)}#spell-workspace")
+            return
+
+        if path == "/action/delete_spell":
+            lid = self._first(form, "list_id", "").strip().lower()
+            sp_level = self._first(form, "spell_level", "").strip()
+            sp_name = self._first(form, "spell_name", "").strip()
+            ok, msg = GAME.delete_spell(lid, sp_level, sp_name)
+            q = {"sid": sid, "list": lid, "msg": msg, "kind": "info" if ok else "warn"}
+            self._redirect(f"/spells?{urllib.parse.urlencode(q)}#spell-workspace")
             return
 
         self._redirect(f"/?sid={urllib.parse.quote(sid)}")
