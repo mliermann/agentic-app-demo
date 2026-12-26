@@ -61,7 +61,12 @@ class GameData:
             self.custom_encounters_dir = self.encounters_dir
             self.custom_random_tables_dir = self.random_tables_dir
             self.custom_quasi_classes_dir = self.data_dir / "quasi_classes"
-            self.custom_spells_dir = self.data_dir / "custom_spells"
+            self.custom_spells_dir = self.custom_data_dir / "spells"
+        self._legacy_custom_spells_dir = (
+            self.data_dir / "custom_spells"
+            if self.storage_dir.resolve() == self.data_dir.resolve()
+            else None
+        )
 
         if plugins_config is not None:
             self.plugins_config = Path(plugins_config)
@@ -271,8 +276,13 @@ class GameData:
                 }
 
             # Layer writable custom/edited spell list overlays (never mutates data/spells.json or plugins/)
+            overlay_dirs: list[Path] = []
+            if self._legacy_custom_spells_dir and self._legacy_custom_spells_dir.exists() and self._legacy_custom_spells_dir.is_dir():
+                overlay_dirs.append(self._legacy_custom_spells_dir)
             if self.custom_spells_dir.exists() and self.custom_spells_dir.is_dir():
-                for path in sorted(self.custom_spells_dir.glob("*.json")):
+                overlay_dirs.append(self.custom_spells_dir)
+            for overlay_dir in overlay_dirs:
+                for path in sorted(overlay_dir.glob("*.json")):
                     obj = self._read_json(path, None)
                     if obj is None:
                         continue
@@ -942,6 +952,19 @@ class GameData:
                 "spells": self.spells[lid],
             }
             return json.dumps(payload, indent=2) + "\n"
+
+    def ordered_spell_list_ids(self) -> list[str]:
+        """Return spell list IDs sorted consistently by origin (core, plugin, custom) then display name."""
+        origin_rank = {"core": 0, "core+plugin": 0, "plugin": 1, "custom": 2}
+        with self._lock:
+            return sorted(
+                self.spells.keys(),
+                key=lambda lid: (
+                    origin_rank.get(str((self.spell_list_meta.get(lid) or {}).get("origin", "custom")), 3),
+                    str((self.spell_list_meta.get(lid) or {}).get("name", lid)).lower(),
+                    lid,
+                ),
+            )
 
     def export_all_spells_json(self) -> str:
         with self._lock:

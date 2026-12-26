@@ -43,7 +43,7 @@ from bfrpg.metrics import (
     log_event,
     normalize_route_path,
 )
-from bfrpg.party import build_party_from_members, generate_party
+from bfrpg.party import DEFAULT_ROLE_RATIO, ROLE_ORDER, build_party_from_members, generate_party
 from bfrpg.pdf import export_character_pdf, export_funnel_squad_pdf, export_party_pdf, export_spells_pdf
 from bfrpg.plugins import (
     invoke_background_roller,
@@ -680,8 +680,48 @@ class FolioHandler(BaseHTTPRequestHandler):
             }
 
         size = clamp_int(params.get("size", params.get("party_size", 5)), 3, 10, 5)
-        min_level = clamp_int(params.get("min_level", 1), 1, 6, 1)
-        max_level = clamp_int(params.get("max_level", 3), 1, 6, 3)
+        min_level = clamp_int(params.get("min_level", 1), 1, 20, 1)
+        max_level = clamp_int(params.get("max_level", 3), 1, 20, 3)
+
+        role_ratio: dict[str, int] | None = None
+        raw_ratio = params.get("role_ratio", params.get("ratio"))
+        if raw_ratio not in (None, ""):
+            if isinstance(raw_ratio, dict):
+                try:
+                    role_ratio = {
+                        r: max(0, min(20, int(raw_ratio.get(r, 0))))
+                        for r in ROLE_ORDER
+                    }
+                except (TypeError, ValueError):
+                    return 400, {"error": "Invalid role_ratio object; values must be integers 0-20."}
+            elif isinstance(raw_ratio, str):
+                parts = [p.strip() for p in raw_ratio.replace("/", ":").replace(",", ":").split(":")]
+                if len(parts) != 3:
+                    return 400, {"error": "Invalid role_ratio format; expected 'fighter:spellcaster:specialist' (e.g. '4:2:1')."}
+                try:
+                    role_ratio = {
+                        role: max(0, min(20, int(parts[idx])))
+                        for idx, role in enumerate(ROLE_ORDER)
+                    }
+                except ValueError:
+                    return 400, {"error": "Invalid role_ratio format; weights must be integers 0-20."}
+            else:
+                return 400, {"error": "Invalid role_ratio; expected string 'f:c:s' or object."}
+        elif any(
+            k in params
+            for k in ("ratio_fighter", "fighter_ratio", "ratio_spellcaster", "spellcaster_ratio", "ratio_specialist", "specialist_ratio")
+        ):
+            try:
+                role_ratio = {
+                    "fighter": max(0, min(20, int(params.get("ratio_fighter", params.get("fighter_ratio", DEFAULT_ROLE_RATIO["fighter"]))))),
+                    "spellcaster": max(0, min(20, int(params.get("ratio_spellcaster", params.get("spellcaster_ratio", DEFAULT_ROLE_RATIO["spellcaster"]))))),
+                    "specialist": max(0, min(20, int(params.get("ratio_specialist", params.get("specialist_ratio", DEFAULT_ROLE_RATIO["specialist"]))))),
+                }
+            except (TypeError, ValueError):
+                return 400, {"error": "Invalid role ratio weights; must be integers 0-20."}
+        if role_ratio is not None and sum(role_ratio.values()) <= 0:
+            return 400, {"error": "Invalid role_ratio; at least one role weight must be greater than 0."}
+
         include_magic = self._parse_bool(
             params.get("include_magic_items", params.get("magic_items")), default=True
         )
@@ -706,6 +746,7 @@ class FolioHandler(BaseHTTPRequestHandler):
             method=raw_method,
             include_magic_items=include_magic,
             house_rules=hr,
+            role_ratio=role_ratio,
             rng=rng,
         )
         members_out = []
@@ -760,6 +801,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                 "min_level": party["min_level"],
                 "max_level": party["max_level"],
                 "roll_method": party["roll_method"],
+                "role_ratio": party.get("role_ratio", DEFAULT_ROLE_RATIO),
                 "counts": party["counts"],
                 "percentages": party["percentages"],
                 "house_rules": party.get("house_rules", hr),
@@ -949,7 +991,7 @@ class FolioHandler(BaseHTTPRequestHandler):
                     "endpoints": {
                         "GET /api/options": "List valid races, classes, roll methods, alignments, house-rule defaults, magic item profiles, and encounter types.",
                         "GET|POST /api/character": "Generate a random character (params: level 0-20, roll_method, race_id, class_id, include_magic_items, magic_chance_pct, include_retainers, retainer_count, include_familiar, max_hp_first, reroll_hp_1s, wis_mental_saves, strict_rules, include_coin_weight, show_descending_ac, dac_base, encumbrance_mode, seed).",
-                        "GET|POST /api/party": "Generate a balanced random party (params: size 3-10, min_level 1-6, max_level 1-6, roll_method, include_magic_items, max_hp_first, reroll_hp_1s, wis_mental_saves, include_coin_weight, show_descending_ac, dac_base, encumbrance_mode, seed).",
+                        "GET|POST /api/party": "Generate a balanced or custom-ratio random party (params: size 3-10, min_level 1-20, max_level 1-20, role_ratio 'f:c:s' or ratio_fighter/ratio_spellcaster/ratio_specialist 0-20, roll_method, include_magic_items, max_hp_first, reroll_hp_1s, wis_mental_saves, include_coin_weight, show_descending_ac, dac_base, encumbrance_mode, seed).",
                         "GET|POST /api/funnel": "Generate a Level-0 funnel squad of peons (params: count 1-10, roll_method, max_hp_first, reroll_hp_1s, wis_mental_saves, show_descending_ac, dac_base, encumbrance_mode, seed).",
                         "GET|POST /api/encounter": "Generate a random humanoid encounter (params: encounter_id, category, terrain, scale, include_magic_items, seed).",
                         "GET|POST /api/random_tables": "List loaded JSON random tables or roll on a table set (params: table_id, purpose, roll, seed).",
@@ -2598,9 +2640,18 @@ class FolioHandler(BaseHTTPRequestHandler):
         # ── Party Generator actions ──
         if path == "/action/generate_party":
             size = clamp_int(self._first(form, "party_size", "5"), 3, 10, 5)
-            min_lvl = clamp_int(self._first(form, "min_level", "1"), 1, 6, 1)
-            max_lvl = clamp_int(self._first(form, "max_level", "3"), 1, 6, 3)
+            min_lvl = clamp_int(self._first(form, "min_level", "1"), 1, 20, 1)
+            max_lvl = clamp_int(self._first(form, "max_level", "3"), 1, 20, 3)
             method = self._first(form, "roll_method", "4d6_drop_lowest")
+            r_ftr = clamp_int(self._first(form, "ratio_fighter", str(DEFAULT_ROLE_RATIO["fighter"])), 0, 20, DEFAULT_ROLE_RATIO["fighter"])
+            r_cst = clamp_int(self._first(form, "ratio_spellcaster", str(DEFAULT_ROLE_RATIO["spellcaster"])), 0, 20, DEFAULT_ROLE_RATIO["spellcaster"])
+            r_spc = clamp_int(self._first(form, "ratio_specialist", str(DEFAULT_ROLE_RATIO["specialist"])), 0, 20, DEFAULT_ROLE_RATIO["specialist"])
+            ratio_fallback = False
+            if r_ftr + r_cst + r_spc <= 0:
+                role_ratio = dict(DEFAULT_ROLE_RATIO)
+                ratio_fallback = True
+            else:
+                role_ratio = {"fighter": r_ftr, "spellcaster": r_cst, "specialist": r_spc}
             hr_updates: dict[str, Any] = {
                 "max_hp_first": self._first(form, "max_hp_first") == "1",
                 "reroll_hp_1s": self._first(form, "reroll_hp_1s") == "1",
@@ -2621,16 +2672,18 @@ class FolioHandler(BaseHTTPRequestHandler):
                 max_level=max_lvl,
                 method=method,
                 house_rules=party_hr,
+                role_ratio=role_ratio,
                 rng=rng,
             )
             STORAGE.save_party(sid, party)
             METRICS.inc_party_generated("web")
             c = party["counts"]
+            ratio_note = " (all-zero ratio reset to 5:2:2)" if ratio_fallback else ""
             self._redir_with_notice(
                 "/party",
                 sid,
-                f"Generated {party['size']} adventurers ({c['fighter']} fighters, {c['spellcaster']} spellcasters, {c['specialist']} specialists).",
-                "ok",
+                f"Generated {party['size']} adventurers ({c['fighter']} fighters, {c['spellcaster']} spellcasters, {c['specialist']} specialists){ratio_note}.",
+                "warn" if ratio_fallback else "ok",
             )
             return
 

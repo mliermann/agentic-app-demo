@@ -617,7 +617,8 @@ class TestNewRaceSupplementPlugins(unittest.TestCase):
     }
 
     def test_bundles_discovered_without_errors_and_disabled_by_default(self) -> None:
-        game = GameData(ROOT_DIR)
+        canonical_cfg = ROOT_DIR / "charts" / "bfrpg-folio" / "files" / "data" / "plugins_config.json"
+        game = GameData(ROOT_DIR, plugins_config=canonical_cfg)
         by_id = {p["id"]: p for p in game.plugins_meta}
         for pid in self.EXPECTED_BUNDLES:
             self.assertIn(pid, by_id)
@@ -774,7 +775,8 @@ class TestQuasiClassPlugins(unittest.TestCase):
 
 class TestSecondarySkillsAndCantripsPlugins(unittest.TestCase):
     def test_bundles_disabled_by_default_and_manifest_clean(self) -> None:
-        game = GameData(ROOT_DIR)
+        canonical_cfg = ROOT_DIR / "charts" / "bfrpg-folio" / "files" / "data" / "plugins_config.json"
+        game = GameData(ROOT_DIR, plugins_config=canonical_cfg)
         self.assertEqual(game.cantrip_slot_rules, {})
         self.assertNotIn("secondary_skills", game.random_tables)
         by_id = {p["id"]: p for p in game.plugins_meta}
@@ -1085,6 +1087,33 @@ class TestSpellListManagement(unittest.TestCase):
             ok, msg = gd.delete_spell_list("warlock")
             self.assertTrue(ok, msg)
             self.assertNotIn("warlock", gd.spells)
+
+            # Ordering helper ranks core/core+plugin before plugin before custom
+            gd.save_spell_list("zeta_custom", "Zeta Custom", {})
+            ordered = gd.ordered_spell_list_ids()
+            self.assertIn("cleric", ordered[:2])
+            self.assertIn("magic_user", ordered[:2])
+            self.assertEqual(ordered[-1], "zeta_custom")
+            gd.delete_spell_list("zeta_custom")
+
+    def test_colocated_custom_spells_dir_and_legacy_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            work = Path(td)
+            data_dir = work / "data"
+            shutil.copytree(
+                ROOT_DIR / "data",
+                data_dir,
+                ignore=shutil.ignore_patterns("sessions", "saved_characters", "saved_rosters", "parties", "encounter_sessions"),
+            )
+            legacy_dir = data_dir / "custom_spells"
+            legacy_dir.mkdir(parents=True, exist_ok=True)
+            (legacy_dir / "legacy_list.json").write_text(
+                json.dumps({"id": "legacy_list", "name": "Legacy List", "spells": {"1": [{"name": "Old Spark", "desc": "Legacy"}]}}),
+                encoding="utf-8",
+            )
+            gd = GameData(work, data_dir=data_dir, plugins_dir=ROOT_DIR / "plugins", storage_dir=data_dir)
+            self.assertEqual(gd.custom_spells_dir, data_dir / "spells")
+            self.assertIn("legacy_list", gd.spells)
 
     def test_clone_and_import_multiple_json_formats(self) -> None:
         with tempfile.TemporaryDirectory() as td:

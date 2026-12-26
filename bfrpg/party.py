@@ -1,4 +1,4 @@
-"""Balanced random party generator for Basic Fantasy RPG (3-10 characters, levels 1-6)."""
+"""Balanced random party generator for Basic Fantasy RPG (3-10 characters, levels 1-20)."""
 
 from __future__ import annotations
 
@@ -20,6 +20,14 @@ PARTY_ROLE_TABLE: dict[int, dict[str, int]] = {
     8: {"fighter": 4, "spellcaster": 2, "specialist": 2},
     9: {"fighter": 5, "spellcaster": 2, "specialist": 2},
     10: {"fighter": 5, "spellcaster": 3, "specialist": 2},
+}
+
+ROLE_ORDER: tuple[str, ...] = ("fighter", "spellcaster", "specialist")
+
+DEFAULT_ROLE_RATIO: dict[str, int] = {
+    "fighter": 5,
+    "spellcaster": 2,
+    "specialist": 2,
 }
 
 ROLE_LABELS = {
@@ -49,10 +57,57 @@ def get_class_role(cls_data: dict[str, Any]) -> str:
     return "specialist"
 
 
-def party_role_counts(size: int) -> dict[str, int]:
-    """Return balanced role counts for a party of 3-10 characters."""
+def normalize_role_ratio(role_ratio: dict[str, Any] | None) -> dict[str, int]:
+    """Clamp role ratio weights to 0..20 and fall back to DEFAULT_ROLE_RATIO if all zero/missing."""
+    if not role_ratio:
+        return dict(DEFAULT_ROLE_RATIO)
+    cleaned: dict[str, int] = {}
+    for role in ROLE_ORDER:
+        try:
+            val = int(role_ratio.get(role, 0))
+        except (TypeError, ValueError):
+            val = 0
+        cleaned[role] = max(0, min(20, val))
+    if sum(cleaned.values()) <= 0:
+        return dict(DEFAULT_ROLE_RATIO)
+    return cleaned
+
+
+def party_role_counts(size: int, role_ratio: dict[str, Any] | None = None) -> dict[str, int]:
+    """Return role counts summing to party size (3-10), honoring optional custom composition weights.
+
+    When ``role_ratio`` is omitted or matches ``DEFAULT_ROLE_RATIO`` (5:2:2), returns the classic
+    ``PARTY_ROLE_TABLE`` allocation. Otherwise distributes slots via largest-remainder
+    apportionment, assigning exactly 0 slots to any role with weight 0.
+    """
     clamped = max(3, min(10, int(size)))
-    return dict(PARTY_ROLE_TABLE[clamped])
+    if role_ratio is None:
+        return dict(PARTY_ROLE_TABLE[clamped])
+    ratio = normalize_role_ratio(role_ratio)
+    if ratio == DEFAULT_ROLE_RATIO:
+        return dict(PARTY_ROLE_TABLE[clamped])
+
+    total_weight = sum(ratio.values())
+    counts: dict[str, int] = {}
+    remainders: list[tuple[float, int, str]] = []
+    assigned = 0
+    for idx, role in enumerate(ROLE_ORDER):
+        w = ratio[role]
+        if w <= 0:
+            counts[role] = 0
+            continue
+        exact = (w / total_weight) * clamped
+        base = int(exact)
+        counts[role] = base
+        assigned += base
+        remainders.append((exact - base, -idx, role))
+
+    leftover = clamped - assigned
+    remainders.sort(reverse=True)
+    for i in range(leftover):
+        _, _, role = remainders[i % len(remainders)]
+        counts[role] += 1
+    return counts
 
 
 def _role_class_pools(game: GameData) -> dict[str, list[str]]:
@@ -72,16 +127,18 @@ def generate_party(
     include_magic_items: bool = True,
     rng: random.Random | None = None,
     house_rules: dict[str, Any] | None = None,
+    role_ratio: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Generate a balanced random adventuring party with full character sheets."""
+    """Generate a balanced random adventuring party with full character sheets (levels 1-20)."""
     rng = rng or random.Random()
     size = max(3, min(10, int(size)))
-    lo = max(1, min(6, int(min_level)))
-    hi = max(1, min(6, int(max_level)))
+    lo = max(1, min(20, int(min_level)))
+    hi = max(1, min(20, int(max_level)))
     if lo > hi:
         lo, hi = hi, lo
 
-    counts = party_role_counts(size)
+    effective_ratio = normalize_role_ratio(role_ratio)
+    counts = party_role_counts(size, role_ratio=effective_ratio)
     pools = _role_class_pools(game)
     all_cids = list(game.classes.keys())
 
@@ -128,7 +185,7 @@ def generate_party(
 
     percentages = {
         role: round((counts[role] / size) * 100)
-        for role in ("fighter", "spellcaster", "specialist")
+        for role in ROLE_ORDER
     }
 
     level_label = f"Level {lo}" if lo == hi else f"Levels {lo}-{hi}"
@@ -140,6 +197,7 @@ def generate_party(
         "max_level": hi,
         "roll_method": method,
         "house_rules": dict(house_rules or {}),
+        "role_ratio": effective_ratio,
         "counts": counts,
         "percentages": percentages,
         "members": members,
@@ -173,7 +231,7 @@ def build_party_from_members(
     hi = max(levels) if levels else 1
     percentages = {
         role: (round((counts[role] / size) * 100) if size > 0 else 0)
-        for role in ("fighter", "spellcaster", "specialist")
+        for role in ROLE_ORDER
     }
     level_label = f"Level {lo}" if lo == hi else f"Levels {lo}-{hi}"
     clean_name = (name or "").strip() or f"Saved Roster Party ({size} · {level_label})"
@@ -185,6 +243,7 @@ def build_party_from_members(
         "min_level": lo,
         "max_level": hi,
         "roll_method": "saved_roster",
+        "role_ratio": dict(counts) if sum(counts.values()) > 0 else dict(DEFAULT_ROLE_RATIO),
         "counts": counts,
         "percentages": percentages,
         "members": annotated,

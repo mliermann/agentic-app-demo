@@ -13,7 +13,7 @@ A native Python character, party, and encounter generator with archival printabl
   - Flat post-Level-9 HP gains (no CON modifier after Level 9), Level 1–6 spell slots and spell lists, scaling Turn Undead and Thief skills, racial saving throw bonuses, encumbrance, and movement rates.
   - Level-scaled classic B/X random magic items (**10% per level above 1** per class-appropriate item slot, e.g., Fighter weapons/armor/potions/misc vs. arcane wands/scrolls/rings/misc).
   - Optional **Retainers & Stronghold Followers** during character generation (retainers at **Level 2+** capped by Charisma `1..7` at up to half the employer's level, `Loyalty 7 + CHA mod`, `1/2 XP` and `15%` treasure share; **Level 9+** stronghold followers such as `3d6` Fighter, `2d8` Cleric, `2d6` Thief, or `1d8` Magic-User led by a named lieutenant), plus interactive Section 5 rolling/dismissal controls and an **optional Retinue & Stronghold Followers companion sheet** selectable via zero-JS checkbox across PDF, printable HTML, JSON, Plain Text, and CSV exports whenever present.
-- **Balanced party generator & packets:** Generate parties of 3–10 adventurers across Levels 1–6 (`40–60%` fighters, `20–30%` spellcasters, remainder thieves & specialists), complete with a **Party Overview & Summary Sheet** cover page, per-member **Select All** / **Clear** controls (`?select=all` / `?select=none`), member-filtered exports/saving, optional retinue companion sheets, and multi-selected **Saved Roster** party packets.
+- **Balanced party generator & packets:** Generate parties of 3–10 adventurers across Levels 1–20 with a customizable **Fighters : Spellcasters : Specialists** composition ratio (defaults to `5 : 2 : 2`, set `0` to exclude a role), complete with a **Party Overview & Summary Sheet** cover page, per-member **Select All** / **Clear** controls (`?select=all` / `?select=none`), member-filtered exports/saving, optional retinue companion sheets, and multi-selected **Saved Roster** party packets.
 - **Human & humanoid encounter generator:** Roll frontier caravans, mercenary bands, pilgrims, refugees, vagabonds, soldiers, bandits, explorers, raiders, or goblin/hobgoblin/orc warbands across road, wilderness, borderland, dungeon, and settlement terrains—complete with leader stats, retainers, wagons/mounts, morale, disposition, treasure, and printable overviews.
 - **Declarative JSON plugin & random-table system:**
   - Add core JSON definitions under `data/races/`, `data/classes/`, `data/encounters/`, or `data/random_tables/`.
@@ -71,7 +71,7 @@ helm test bfrpg
 | `/api` | `GET` | API index and endpoint summary |
 | `/api/options` | `GET` | Active races, classes, roll methods, encounter types, and plugin states |
 | `/api/character` | `GET` / `POST` | Random or parameterized character generation (`seed`, `level` 0–20, `race_id`, `class_id`, `roll_method`, `include_magic_items`, `include_retainers`, `retainer_count`, `include_familiar`, house-rule flags) |
-| `/api/party` | `GET` / `POST` | Balanced random party generation (`size`, `min_level`, `max_level`, `roll_method`, `include_magic_items`, house-rule flags, `seed`) |
+| `/api/party` | `GET` / `POST` | Balanced or custom-ratio random party generation (`size`, `min_level` 1–20, `max_level` 1–20, `role_ratio` `'f:c:s'` / object or `ratio_fighter`/`ratio_spellcaster`/`ratio_specialist`, `roll_method`, `include_magic_items`, house-rule flags, `seed`) |
 | `/api/funnel` | `GET` / `POST` | Level-0 Funnel squad generation (`count` 1–10, `roll_method`, house-rule flags, `seed`) |
 | `/api/encounter` | `GET` / `POST` | Random or filtered human/humanoid encounter generation (`encounter_id`, `category`, `terrain`, `scale`, `seed`) |
 | `/api/random_tables` | `GET` / `POST` | List active JSON random table sets or roll by `table_id`, `purpose`, and optional `seed` |
@@ -98,7 +98,7 @@ The automated test suite uses Python's built-in `unittest` module (zero extra de
 python3 -m unittest discover -s tests -v
 ```
 
-Test modules under `tests/` (118 tests total):
+Test modules under `tests/` (122 tests total):
 - `test_rules.py` — ability rolling, modifiers, post-L9 HP, B/X race-as-class caps & non-double-counted saves, house rules & strict/relaxed validation, guided level-up/revert, Level-0 Funnel peons & graduation, racial `hit_die_step` (`+1`/`-1`), starter packs, retainer/stronghold follower eligibility & generation, and deterministic generation.
 - `test_plugins_and_data.py` — `JsonPluginFactory`, `PluginRegistry`, `RandomTableHandler` (weighted/ranged/`[[NdS]]` dice/`{{ref}}` validation and character note hooks), extended JSON `backgrounds_quirks` & `pocket_curiosities` bundles, official new race supplement bundles (`supplement_dokkalfar`, `supplement_half_humans`, `supplement_new_races`), `class_familiars.py` Python hook eligibility/traditions/level-scaling/toggling, malformed bundle isolation, `adnd_hit_dice` overrides & race HD cap bypass, split ConfigMap/PVC storage overlay, and custom race/class/encounter/random-table CRUD.
 - `test_magic_items_and_party.py` — level-scaled magic item probabilities/profiles and balanced party role composition.

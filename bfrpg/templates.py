@@ -2525,6 +2525,11 @@ def render_party_page(
     members = party.get("members", [])
     member_checked = " checked" if select_mode != "none" else ""
 
+    cur_ratio = party.get("role_ratio") or {"fighter": 5, "spellcaster": 2, "specialist": 2}
+    r_ftr = max(0, min(20, int(cur_ratio.get("fighter", 5))))
+    r_cst = max(0, min(20, int(cur_ratio.get("spellcaster", 2))))
+    r_spc = max(0, min(20, int(cur_ratio.get("specialist", 2))))
+
     roll_methods = [m for m in game.rules.get("roll_methods", []) if m["id"] != "manual"]
     size_opts = "".join(
         f'<option value="{n}"{" selected" if n == size else ""}>{n} Characters</option>'
@@ -2532,11 +2537,11 @@ def render_party_page(
     )
     min_lvl_opts = "".join(
         f'<option value="{lv}"{" selected" if lv == min_level else ""}>Level {lv}</option>'
-        for lv in range(1, 7)
+        for lv in range(1, 21)
     )
     max_lvl_opts = "".join(
         f'<option value="{lv}"{" selected" if lv == max_level else ""}>Level {lv}</option>'
-        for lv in range(1, 7)
+        for lv in range(1, 21)
     )
     method_opts = "".join(
         f'<option value="{e(m["id"])}"{" selected" if m["id"] == cur_method else ""}>{e(m["label"])}</option>'
@@ -2611,9 +2616,9 @@ def render_party_page(
     body = f"""
     <section class="masthead" style="grid-template-columns:minmax(0,1.45fr) minmax(0,0.85fr);">
       <div>
-        <div class="masthead-kicker">Balanced Company Generator · 3–10 Adventurers · Levels 1–6</div>
+        <div class="masthead-kicker">Balanced Company Generator · 3–10 Adventurers · Levels 1–20</div>
         <h1>Party Generator &amp; Packet Export</h1>
-        <p class="masthead-lead">Roll a balanced adventuring company ready for dungeon delves—targeting 40–60% fighters and frontliners, 20–30% spellcasters, and the remainder thieves and specialists across core and enabled supplement classes.</p>
+        <p class="masthead-lead">Roll a custom or balanced adventuring company across Levels 1–20—defaults to 5 : 2 : 2 (fighters : spellcasters : specialists), or adjust the role ratio below across core and enabled supplement classes.</p>
         <div class="masthead-actions">
           <a href="/export/party/pdf?sid={sid_q}" class="btn btn-primary">Download PDF Packet</a>
           <a href="/export/party/pdf?sid={sid_q}&print_mode=ink_saver" class="btn btn-subtle">PDF (Ink-Saver)</a>
@@ -2651,6 +2656,26 @@ def render_party_page(
         <div class="field">
           <label for="party_roll_method">Rolling Method</label>
           <select id="party_roll_method" name="roll_method">{method_opts}</select>
+        </div>
+        <div class="field-full">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:10px 12px;border:1px solid var(--border);background:var(--surface-alt,#f8f5ef);">
+            <div style="min-width:190px;flex:1 1 220px;">
+              <div style="font-size:0.78rem;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink);">Composition Ratio (F : C : S)</div>
+              <div style="font-size:0.76rem;color:var(--ink-muted);margin-top:2px;">Weights 0–20 (set 0 to exclude a role; default 5 : 2 : 2).</div>
+            </div>
+            <div class="field" style="width:96px;margin:0;">
+              <label for="ratio_fighter">Fighters</label>
+              <input id="ratio_fighter" name="ratio_fighter" type="number" min="0" max="20" value="{r_ftr}">
+            </div>
+            <div class="field" style="width:106px;margin:0;">
+              <label for="ratio_spellcaster">Spellcasters</label>
+              <input id="ratio_spellcaster" name="ratio_spellcaster" type="number" min="0" max="20" value="{r_cst}">
+            </div>
+            <div class="field" style="width:100px;margin:0;">
+              <label for="ratio_specialist">Specialists</label>
+              <input id="ratio_specialist" name="ratio_specialist" type="number" min="0" max="20" value="{r_spc}">
+            </div>
+          </div>
         </div>
         <div class="field-full">
           <details class="house-rules-details">
@@ -4164,7 +4189,7 @@ def render_spells_page(
       <div>
         <div class="masthead-kicker">Grimoire &amp; Tradition Manager · Custom JSON Overlays</div>
         <h1>Spell Lists</h1>
-        <p class="masthead-lead">View, search, edit, clone, import, export, and create spell lists across all core, plugin, and custom traditions. Edits save safely to a writable overlay directory (<span class="mono">custom_spells/</span>) so core SRD and plugin files stay untouched and can always be reset.</p>
+        <p class="masthead-lead">View, search, edit, clone, import, export, and create spell lists across all core, plugin, and custom traditions. Edits save safely to a writable overlay directory (<span class="mono">{e(game.custom_spells_dir.name)}/</span>) so core SRD and plugin files stay untouched and can always be reset.</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <a href="/export/spells/html" class="btn btn-primary">Printable All Lists</a>
           <a href="/export/spells/html?print_mode=ink_saver" class="btn btn-subtle">Ink-Saver Print</a>
@@ -4275,13 +4300,7 @@ def render_spell_list_print_html(
         q_part = f"?list={quote(target_id)}"
         q_amp = f"{q_part}&amp;"
     else:
-        list_ids = sorted(
-            game.spells.keys(),
-            key=lambda lid: (
-                {"core": 0, "plugin": 1, "custom": 2}.get(str((game.spell_list_meta.get(lid) or {}).get("origin", "custom")), 3),
-                str((game.spell_list_meta.get(lid) or {}).get("name", lid)).lower(),
-            ),
-        )
+        list_ids = game.ordered_spell_list_ids()
         doc_title = "Complete Spell Lists Grimoire"
         q_part = ""
         q_amp = "?"

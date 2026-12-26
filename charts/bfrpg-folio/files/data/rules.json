@@ -128,105 +128,152 @@
         "stronghold": "Keep or Castle",
         "title": "Men-at-Arms & Archers",
         "roles": ["Heavy Footman", "Longbowman", "Scout", "Shieldbearer"],
-        "lieutenant": "Sergeant-at-Arms"
+        "lieutenant": "Sergeant-at-Arms",
+        "unit": {"ac": 15, "hd": "1d8", "hp_each": 5, "attack": "+1 (Spear/Sword 1d6/1d8)", "equip": "Chain mail, shield, spear or longsword"}
       },
       "barbarian": {
         "dice": "3d6",
         "stronghold": "Highland Hall or War-Camp",
         "title": "Clansfolk & Berserkers",
         "roles": ["Hill Warrior", "Spear-Skirmisher", "Tracker", "Shieldmaiden"],
-        "lieutenant": "War-Skald Champion"
+        "lieutenant": "War-Skald Champion",
+        "unit": {"ac": 13, "hd": "1d8", "hp_each": 6, "attack": "+1 (Battleaxe/Javelin 1d8/1d6)", "equip": "Hide armor, round shield, axe & javelins"}
       },
       "ranger": {
         "dice": "3d6",
         "stronghold": "Border Watchtower or Timber Lodge",
         "title": "Foresters & Border Scouts",
         "roles": ["Woodland Archer", "Trailblazer", "Hound-Handler", "Pike Guard"],
-        "lieutenant": "Warden-Lieutenant"
+        "lieutenant": "Warden-Lieutenant",
+        "unit": {"ac": 14, "hd": "1d8", "hp_each": 5, "attack": "+1 (Longbow/Sword 1d6/1d8)", "equip": "Leather armor, longbow, 20 arrows, cloak"}
       },
       "paladin": {
         "dice": "3d6",
         "stronghold": "Bastion Chapel",
         "title": "Sworn Men-at-Arms & Squires",
         "roles": ["Squire", "Crossbowman", "Watch-Knight", "Bannerman"],
-        "lieutenant": "Knight-Errant"
+        "lieutenant": "Knight-Errant",
+        "unit": {"ac": 15, "hd": "1d8", "hp_each": 5, "attack": "+1 (Longsword/Crossbow 1d8)", "equip": "Chain mail, surcoat, shield, longsword"}
       },
       "cleric": {
         "dice": "2d8",
         "stronghold": "Temple or Abbey",
         "title": "Acolytes & Temple Wardens",
         "roles": ["Acolyte", "Zealot", "Temple Guard", "Novice Healer"],
-        "lieutenant": "Curate"
+        "lieutenant": "Curate",
+        "unit": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+0 (Mace 1d6)", "equip": "Chain mail or leather, mace, holy symbol"}
       },
       "druid": {
         "dice": "2d8",
         "stronghold": "Sacred Grove",
         "title": "Initiates & Grove Wardens",
         "roles": ["Druid Initiate", "Slinger Warden", "Herb-Gatherer", "Beast-Tender"],
-        "lieutenant": "Grove Keeper"
+        "lieutenant": "Grove Keeper",
+        "unit": {"ac": 13, "hd": "1d6", "hp_each": 4, "attack": "+0 (Sling/Staff 1d4/1d6)", "equip": "Leather armor, oak staff, sling, mistletoe"}
       },
       "thief": {
         "dice": "2d6",
         "stronghold": "Guildhall or Safehouse",
         "title": "Guild Rogues & Lookouts",
         "roles": ["Cutpurse", "Burglar", "Street Lookout", "Fence"],
-        "lieutenant": "Guildmaster's Second"
+        "lieutenant": "Guildmaster's Second",
+        "unit": {"ac": 13, "hd": "1d4", "hp_each": 3, "attack": "+0 (Shortsword/Dagger 1d6/1d4)", "equip": "Leather armor, shortsword, thieves' tools"}
       },
       "assassin": {
         "dice": "2d6",
         "stronghold": "Shadow Den or Safe-Manor",
         "title": "Agents & Informers",
         "roles": ["Footpad", "Spy", "Poison-Mixer", "Roof-Runner"],
-        "lieutenant": "Blade-Captain"
+        "lieutenant": "Blade-Captain",
+        "unit": {"ac": 13, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Crossbow 1d4/1d6)", "equip": "Dark leather, light crossbow, twin daggers"}
+      },
+      "thug": {
+        "dice": "2d6",
+        "stronghold": "Back-Alley Garrison or Den",
+        "title": "Enforcers & Bruisers",
+        "roles": ["Enforcer", "Lookout", "Clubman", "Debt-Collector"],
+        "lieutenant": "Boss-Lieutenant",
+        "unit": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+1 (Club/Shortsword 1d4/1d6)", "equip": "Leather or chain, club, crowbar, rope"}
       },
       "magic_user": {
         "dice": "1d8",
         "stronghold": "Wizard's Tower or Sanctum",
         "title": "Apprentices & Arcane Guards",
         "roles": ["Apprentice", "Scribe", "Component Runner", "Tower Guard"],
-        "lieutenant": "Senior Apprentice"
+        "lieutenant": "Senior Apprentice",
+        "unit": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Staff/Dagger 1d6/1d4)", "equip": "Robes or leather guard gear, staff, spell-notes"}
       },
       "necromancer": {
         "dice": "1d8",
         "stronghold": "Ossuary Tower or Crypt",
         "title": "Disciples & Tomb-Watchers",
         "roles": ["Initiate", "Bone-Scribe", "Lantern-Bearer", "Crypt Guard"],
-        "lieutenant": "Acolyte of Shadows"
+        "lieutenant": "Acolyte of Shadows",
+        "unit": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Club 1d4)", "equip": "Cowl, lantern, iron-shod staff, scroll case"}
+      },
+      "illusionist": {
+        "dice": "1d8",
+        "stronghold": "Mirage Tower or Theater-Sanctum",
+        "title": "Apprentices & Stage-Wardens",
+        "roles": ["Stagehand", "Apprentice", "Mirror-Scribe", "Curtain Guard"],
+        "lieutenant": "Master of Revels",
+        "unit": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Cloak, mirrored brooch, dagger, theatrical pouch"}
+      },
+      "warlock_bfrpg": {
+        "dice": "1d8",
+        "stronghold": "Veiled Sanctum or Covenant Hall",
+        "title": "Initiates & Pact-Watchers",
+        "roles": ["Initiate", "Sigil-Scribe", "Lantern-Acolyte", "Sanctum Guard"],
+        "lieutenant": "First Acolyte",
+        "unit": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Hooded mantle, rite-pouch, dagger, tallow candles"}
+      },
+      "witch_bfrpg": {
+        "dice": "1d8",
+        "stronghold": "Coven Cottage or Hedge-Sanctum",
+        "title": "Coven Initiates & Herb-Keepers",
+        "roles": ["Initiate", "Herbalist", "Candle-Bearer", "Hedge-Guard"],
+        "lieutenant": "Coven Second",
+        "unit": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Shawl, herb satchel, dagger, silver charm"}
       },
       "dwarf_bx": {
         "dice": "3d6",
         "stronghold": "Mountain Delve or Stone Hold",
         "title": "Dwarven Hold-Guard",
         "roles": ["Axe-Warden", "Crossbowman", "Sapper", "Shield-Bearer"],
-        "lieutenant": "Thane-Captain"
+        "lieutenant": "Thane-Captain",
+        "unit": {"ac": 15, "hd": "1d8", "hp_each": 6, "attack": "+1 (Battleaxe/Crossbow 1d8/1d6)", "equip": "Chain mail, shield, battleaxe, miner's gear"}
       },
       "elf_bx": {
         "dice": "2d6",
         "stronghold": "Forest Canopy Hold",
         "title": "Elven Wardens & Spell-Blades",
         "roles": ["Forest Archer", "Spell-Blade", "Tree-Scout", "Lore-Scribe"],
-        "lieutenant": "Captain of the Watch"
+        "lieutenant": "Captain of the Watch",
+        "unit": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+1 (Longbow/Longsword 1d6/1d8)", "equip": "Chain or leather, longbow, longsword, cloak"}
       },
       "fighter_magic_user": {
         "dice": "2d6",
         "stronghold": "Ward-Tower & Barracks",
         "title": "Arcane Blades & Squires",
         "roles": ["Sword-Ward", "Apprentice Scribe", "Tower Archer", "Scout"],
-        "lieutenant": "Spell-Sergeant"
+        "lieutenant": "Spell-Sergeant",
+        "unit": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+1 (Longsword/Bow 1d8/1d6)", "equip": "Chain or leather, longsword, scroll case"}
       },
       "magic_user_thief": {
         "dice": "2d6",
         "stronghold": "Hidden Archive",
         "title": "Shadow Scholars & Lookouts",
         "roles": ["Vault Scribe", "Street Informer", "Night-Watch", "Lock-Pick"],
-        "lieutenant": "Archivist's Agent"
+        "lieutenant": "Archivist's Agent",
+        "unit": {"ac": 13, "hd": "1d4", "hp_each": 3, "attack": "+0 (Shortsword/Dagger 1d6/1d4)", "equip": "Dark leather, shortsword, ink & picks"}
       },
       "default": {
         "dice": "2d6",
         "stronghold": "Frontier Stronghold",
         "title": "Loyal Stronghold Followers",
         "roles": ["Man-at-Arms", "Scout", "Archer", "Steward"],
-        "lieutenant": "Trusted Lieutenant"
+        "lieutenant": "Trusted Lieutenant",
+        "unit": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+0 (Spear/Shortsword 1d6)", "equip": "Leather armor, shield, spear, bedroll"}
       }
     }
   }

@@ -1278,13 +1278,7 @@ def export_spells_pdf(
         _draw_spell_list_on_canvas(canvas, game, target_id)
         return canvas.to_bytes()
 
-    all_ids = sorted(
-        game.spells.keys(),
-        key=lambda lid: (
-            {"core": 0, "plugin": 1, "custom": 2}.get(str((game.spell_list_meta.get(lid) or {}).get("origin", "custom")), 3),
-            str((game.spell_list_meta.get(lid) or {}).get("name", lid)).lower(),
-        ),
-    )
+    all_ids = game.ordered_spell_list_ids()
     canvas = _PdfCanvas(title="Basic Fantasy RPG - All Spell Lists", ink_saver=ink_saver)
     if not all_ids:
         canvas.text(MARGIN_X, MARGIN_TOP, "No spell lists loaded.", font_key="serif_bold", size=14.0, color=canvas.clr_ink)

@@ -105,6 +105,12 @@ class TestHelmChartStructureAndTemplates(unittest.TestCase):
         chart_core = sorted(p.name for p in chart_data.glob("*.json"))
         self.assertEqual(chart_core, core_json)
 
+        # Static core JSONs must stay content-identical; plugins_config.json is mutable runtime toggle state.
+        for fname in ("rules.json", "equipment.json", "magic_items.json", "names.json", "spells.json"):
+            live_obj = json.loads((ROOT_DIR / "data" / fname).read_text(encoding="utf-8"))
+            chart_obj = json.loads((chart_data / fname).read_text(encoding="utf-8"))
+            self.assertEqual(chart_obj, live_obj, f"Out-of-sync JSON: {fname}")
+
         for sub in ("races", "classes", "encounters"):
             live_files = sorted(p.name for p in (ROOT_DIR / "data" / sub).glob("*.json"))
             chart_files = sorted(p.name for p in (chart_data / sub).glob("*.json"))

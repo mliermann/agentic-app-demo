@@ -19,7 +19,7 @@
 | **Plugins Discovered** | **24 total** (**18 enabled**, **6 disabled**) | `data/plugins_config.json` is mutable runtime state (see §8). Zero `load_errors`. |
 | **Active Loaded Totals** | 8 races, 47 classes, 0 quasi-classes, 21 encounters, 3 random tables, 7 spell lists | Reflects the 18 currently enabled plugins; changes whenever `plugins_config.json` is toggled. |
 | **Active Spell Lists** | `cleric` 54 (`48+6 L0`), `druid` 69 (`63+6 L0`), `illusionist` 60, `magic_user` 75 (`69+6 L0`), `necromancer` 64 (`58+6 L0`), `warlock_bfrpg` 52, `witch_bfrpg` 66 | L0 cantrips/orisons (`6` each on `cleric`, `druid`, `magic_user`, `necromancer`) come from `supplement_cantrips`. |
-| **Test Suite** | **118 tests** (`tests/`, `unittest` stdlib) | **115/118 passing** right now; the 3 failures (`test_bundles_discovered_without_errors_and_disabled_by_default`, `test_bundles_disabled_by_default_and_manifest_clean`, `test_secondary_skills_and_cantrips_web_and_api`) assert that `supplement_dokkalfar` and `supplement_cantrips` are disabled in live `data/plugins_config.json`, which is currently toggled ON in this workspace (see §10 #5). |
+| **Test Suite** | **122 tests** (`tests/`, `unittest` stdlib) | Verified green (`122/122`) after completing §11 High-Priority refactorings and party generator updates (`max_level=20` & custom `role_ratio`). |
 | **Completed Milestones** | v1.3 (`Phase 1.1–1.4`), v1.4 `PR 2.1` (`ADR-0001`), `PR 2.2` (`ADR-0002`), `PR 2.3` (`ADR-0003`), Extra Classes, Illusionist & Spell Alignment, Spell Lists Manager + Print/PDF, Thug / Warlock (BFRPG) / Witch (BFRPG) | See `docs/ROADMAP.md` and `docs/DEV_DIARY.md`. |
 
 ### Live Entrypoints & Commands
@@ -134,7 +134,7 @@ Every change **must** preserve these four invariants unless explicitly instructe
 - Also supports `/export/spells/json` (single `?list_id=` or full bundle) and REST `GET|POST /api/spells`.
 
 ### 4.5 Party, Funnel & Encounter Subsystems (`bfrpg/party.py`, `bfrpg/encounters.py`)
-- **Parties:** 3–10 balanced adventurers (default L1–6, `40–60%` fighters, `20–30%` casters, remainder thieves/specialists), cover summary sheet, `?select=all|none` member filtering, optional `?retinue_sheet=1|0`, and multi-character **Saved Rosters**.
+- **Parties:** 3–10 balanced or custom-ratio adventurers (Levels `1–20`; default `5:2:2` fighters : spellcasters : specialists via `PARTY_ROLE_TABLE`, customizable weights `0–20` with largest-remainder apportionment and zero-weight role exclusion), cover summary sheet, `?select=all|none` member filtering, optional `?retinue_sheet=1|0`, and multi-character **Saved Rosters**.
 - **Funnel Squads:** Lives on `/party#funnel` (`funnel_sessions` storage). 1–10 Level-0 peons, 4-Up compact `2 × 2` US Letter HTML/PDF grid (`/export/funnel/*`), inline **Graduate to Level 1** form (`/action/graduate_peon`).
 - **Encounters:** Filters by `encounter_id`, `category`, `terrain` (road, wilderness, borderland, dungeon, settlement), `scale`, and `seed`; printable HTML, JSON, and Plain Text exports.
 
@@ -308,19 +308,13 @@ All project docs are synced with the current codebase state (updated alongside t
 
 These strictly address code quality, correctness, consistency, maintainability, performance, and test reliability in **existing** functionality:
 
-### High Priority (Correctness & Drift)
-1. **Sync Helm chart `data/spells.json` & tighten parity test** (`charts/bfrpg-folio/files/data/`, `tests/test_packaging_and_helm.py:104-116`).
-   - Sync `charts/bfrpg-folio/files/data/spells.json` with `data/spells.json` and extend `test_chart_json_files_match_live_data_directory()` to compare parsed JSON content for `rules.json`, `equipment.json`, `magic_items.json`, `names.json`, and `spells.json` (and decide explicitly whether `plugins_config.json` should be pinned to a canonical default rather than drifting with local runtime toggles).
-2. **Reconcile `_FOLLOWER_ARCHETYPE_STATS` vs. `data/rules.json`** (`bfrpg/rules.py:137`, `data/rules.json`).
-   - Currently `_FOLLOWER_ARCHETYPE_STATS` contains `illusionist`, `thug`, `warlock_bfrpg`, `witch_bfrpg` (absent from `data/rules.json`'s `retinue_rules.stronghold_followers`), while `data/rules.json` contains `elf_bx`, `fighter_magic_user`, `magic_user_thief` (absent from `_FOLLOWER_ARCHETYPE_STATS`). Consolidate to a single authoritative source (prefer `data/rules.json` with minimal fallback default) so followers behave consistently.
-3. **Unify `custom_spells_dir` path resolution across split & co-located modes** (`bfrpg/data_loader.py:55-64`).
-   - Split storage uses `<storage>/custom_data/spells`, whereas co-located storage uses `<data>/custom_spells`. Standardizing (with backward-compatible read fallback) avoids confusion for operators and tests switching between `BFRPG_STORAGE_DIR` layouts.
-4. **Deduplicate `Read Magic` starter-spell initialization** (`bfrpg/rules.py:530-539`, `1342-1348`, `1869-1877`).
-   - Extract a single helper (e.g. `_assign_initial_spells(spell_type, spell_slots, game, rng, ...)`), removing the three duplicated `("magic_user", "necromancer", "illusionist", "witch_bfrpg")` tuples so future caster classes or exceptions (like `warlock_bfrpg`) only update one place.
-5. **Deduplicate spell-list sort key helper** (`bfrpg/pdf.py:1284-1285`, `bfrpg/templates.py:4281-4282`).
-   - Both modules repeat `{"core": 0, "plugin": 1, "custom": 2}.get(..., 3)` sorting; move into a shared helper on `GameData` (e.g. `ordered_spell_list_ids()`).
-6. **Decouple plugin-default tests from mutable runtime state & improve determinism** (`tests/test_plugins_and_data.py`, `tests/test_server_api.py`).
-   - Isolate the 3 tests currently reading live `data/plugins_config.json` (lines `626`, `778`, `1025`) so user UI toggles do not break the suite, and give `test_class_familiars_python_hook_web_and_api` a deterministic seed or explicit ability scores instead of relying on unseeded RNG rolls to satisfy class minimums.
+### High Priority (Completed)
+1. **Synced Helm chart `data/spells.json` & `data/rules.json` + tightened parity test** (`charts/bfrpg-folio/files/data/`, `tests/test_packaging_and_helm.py`).
+2. **Consolidated stronghold follower unit stats into `data/rules.json`** (removed duplicated `_FOLLOWER_ARCHETYPE_STATS` from `bfrpg/rules.py`; single source of truth covering all 18 classes + `default`).
+3. **Unified `custom_spells_dir` path resolution** (`bfrpg/data_loader.py` now uses `custom_data_dir / "spells"` in both split and co-located modes, with read-only legacy fallback to `data/custom_spells/`).
+4. **Deduplicated `Read Magic` starter-spell initialization** (`READ_MAGIC_TRADITIONS` + `_assign_initial_spells()` in `bfrpg/rules.py` reused across creation, starter packs, and funnel graduation).
+5. **Deduplicated spell-list ordering helper** (`GameData.ordered_spell_list_ids()` reused in `bfrpg/pdf.py` and `bfrpg/templates.py`).
+6. **Decoupled plugin-default tests from mutable `data/plugins_config.json` & eliminated familiar test flake** (`tests/test_plugins_and_data.py`, `tests/test_server_api.py`).
 
 ### Medium Priority (Modularity & Maintainability)
 7. **Split monolithic UI & server modules without changing public URLs/imports:**

@@ -443,9 +443,16 @@ class TestServerHttpAndApi(unittest.TestCase):
         _, _, raw_fgt = self._get("/api/character?class_id=fighter&race_id=human&level=5&include_familiar=true&seed=7")
         self.assertNotIn("class_familiars", json.loads(raw_fgt)["character"]["plugin_data"])
 
-        # Web actions: set class to magic_user, summon familiar, dismiss familiar, and check fighter rejection
+        # Web actions: set valid abilities deterministically, switch to magic_user, summon/dismiss familiar
         code, loc = self._post_form_noredirect(
-            "/action/update_race_class", {"sid": "fam_sess_1", "race_id": "human", "class_id": "magic_user"}
+            "/action/update_abilities",
+            {"sid": "fam_sess_1", "STR": "12", "INT": "14", "WIS": "11", "DEX": "12", "CON": "11", "CHA": "10"},
+        )
+        self.assertEqual(code, 303)
+        real_sid = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)["sid"][0]
+
+        code, loc = self._post_form_noredirect(
+            "/action/update_race_class", {"sid": real_sid, "race_id": "human", "class_id": "magic_user"}
         )
         self.assertEqual(code, 303)
         real_sid = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)["sid"][0]
@@ -1019,15 +1026,20 @@ class TestServerHttpAndApi(unittest.TestCase):
     def test_secondary_skills_and_cantrips_web_and_api(self) -> None:
         from bfrpg.plugins import read_enabled_plugins, write_enabled_plugins
 
-        # Disabled by default: /api/options reports false / empty
-        _, _, opts_off_raw = self._get("/api/options")
-        opts_off = json.loads(opts_off_raw)
-        self.assertFalse(opts_off["cantrip_slots_enabled"])
-        self.assertEqual(opts_off["secondary_skills_tables"], [])
-
         orig_enabled = read_enabled_plugins(server.GAME.plugins_config)
         try:
-            enabled = set(orig_enabled)
+            # Ensure disabled baseline regardless of workspace data/plugins_config.json state
+            base_off = set(orig_enabled)
+            base_off.difference_update({"supplement_secondary_skills", "supplement_cantrips"})
+            write_enabled_plugins(server.GAME.plugins_config, base_off)
+            server.GAME.reload()
+
+            _, _, opts_off_raw = self._get("/api/options")
+            opts_off = json.loads(opts_off_raw)
+            self.assertFalse(opts_off["cantrip_slots_enabled"])
+            self.assertEqual(opts_off["secondary_skills_tables"], [])
+
+            enabled = set(base_off)
             enabled.update({"supplement_secondary_skills", "supplement_cantrips"})
             write_enabled_plugins(server.GAME.plugins_config, enabled)
             server.GAME.reload()
@@ -1326,6 +1338,64 @@ class TestServerHttpAndApi(unittest.TestCase):
                 self.assertGreater(len(raw_pdf), 1000)
             finally:
                 conn.close()
+
+
+    def test_party_level_20_and_custom_ratio_web_and_api(self) -> None:
+        # API GET with level 20 and custom ratio string
+        st, _, raw = self._get("/api/party?size=6&min_level=15&max_level=20&role_ratio=2:1:0&seed=55")
+        self.assertEqual(st, 200)
+        data = json.loads(raw)
+        self.assertEqual(data["party"]["min_level"], 15)
+        self.assertEqual(data["party"]["max_level"], 20)
+        self.assertEqual(data["party"]["counts"], {"fighter": 4, "spellcaster": 2, "specialist": 0})
+        self.assertEqual(data["party"]["role_ratio"], {"fighter": 2, "spellcaster": 1, "specialist": 0})
+        self.assertTrue(
+            all(
+                15 <= m["character"].get("requested_level", m["character"]["level"]) <= 20
+                and m["computed"]["level"] <= m["character"].get("requested_level", m["character"]["level"])
+                for m in data["members"]
+            )
+        )
+
+        # API POST with object role_ratio
+        st_post, post_data = self._post_json(
+            "/api/party",
+            {"size": 4, "min_level": 20, "max_level": 20, "role_ratio": {"fighter": 0, "spellcaster": 1, "specialist": 1}, "seed": 8},
+        )
+        self.assertEqual(st_post, 200)
+        self.assertEqual(post_data["party"]["counts"], {"fighter": 0, "spellcaster": 2, "specialist": 2})
+
+        # Invalid API ratios return 400
+        for bad_q in ("role_ratio=0:0:0", "role_ratio=abc", "role_ratio=1:2"):
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(self.base_url + f"/api/party?{bad_q}", timeout=10)
+            self.assertEqual(ctx.exception.code, 400)
+
+        # Web UI /party exposes Level 20 and ratio controls with zero <script>
+        code, loc = self._post_form_noredirect(
+            "/action/generate_party",
+            {
+                "sid": "party_lvl20_ratio",
+                "party_size": "6",
+                "min_level": "18",
+                "max_level": "20",
+                "ratio_fighter": "1",
+                "ratio_spellcaster": "2",
+                "ratio_specialist": "0",
+            },
+        )
+        self.assertEqual(code, 303)
+        self.assertIn("2+fighters", loc)
+        self.assertIn("4+spellcasters", loc)
+        self.assertIn("0+specialists", loc)
+        real_sid = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)["sid"][0]
+
+        _, _, party_html = self._get(f"/party?sid={real_sid}")
+        self.assertIn('<option value="20" selected>Level 20</option>', party_html)
+        self.assertIn('name="ratio_fighter"', party_html)
+        self.assertIn('name="ratio_spellcaster"', party_html)
+        self.assertIn('name="ratio_specialist"', party_html)
+        self.assertNotIn("<script", party_html.lower())
 
 
 if __name__ == "__main__":

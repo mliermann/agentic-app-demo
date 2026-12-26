@@ -149,6 +149,40 @@ class TestPartyGenerator(unittest.TestCase):
             self.assertEqual(member["house_rules"]["encumbrance_mode"], "slots")
             self.assertTrue(member["house_rules"]["show_descending_ac"])
 
+    def test_custom_role_ratios_and_zero_exclusion(self) -> None:
+        # 2:1:0 excludes specialists completely
+        counts = party_role_counts(6, role_ratio={"fighter": 2, "spellcaster": 1, "specialist": 0})
+        self.assertEqual(counts, {"fighter": 4, "spellcaster": 2, "specialist": 0})
+
+        # 1:1:1 even split on 6 members
+        counts_even = party_role_counts(6, role_ratio={"fighter": 1, "spellcaster": 1, "specialist": 1})
+        self.assertEqual(counts_even, {"fighter": 2, "spellcaster": 2, "specialist": 2})
+
+        # All-zero safely falls back to default balanced table
+        counts_zero = party_role_counts(5, role_ratio={"fighter": 0, "spellcaster": 0, "specialist": 0})
+        self.assertEqual(counts_zero, party_role_counts(5))
+
+        # Generated party honors custom ratio and persists role_ratio
+        party = generate_party(
+            self.game,
+            size=6,
+            min_level=1,
+            max_level=2,
+            role_ratio={"fighter": 1, "spellcaster": 2, "specialist": 0},
+            rng=random.Random(7),
+        )
+        self.assertEqual(party["counts"], {"fighter": 2, "spellcaster": 4, "specialist": 0})
+        self.assertEqual(party["role_ratio"], {"fighter": 1, "spellcaster": 2, "specialist": 0})
+        self.assertEqual(sum(1 for m in party["members"] if m["party_role"] == "spellcaster"), 4)
+
+    def test_generate_party_up_to_level_20(self) -> None:
+        party = generate_party(self.game, size=4, min_level=12, max_level=20, rng=random.Random(99))
+        self.assertEqual(party["min_level"], 12)
+        self.assertEqual(party["max_level"], 20)
+        for m in party["members"]:
+            self.assertGreaterEqual(m["level"], 12)
+            self.assertLessEqual(m["level"], 20)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,91 +1,147 @@
 {
   "magic_user": {
     "1": [
-      {"name": "Read Magic", "range": "Self", "duration": "1 turn", "desc": "Decipher magical inscriptions and scrolls. Every Magic-User begins with this spell."},
-      {"name": "Charm Person", "range": "120'", "duration": "Special", "desc": "Causes a living humanoid to regard the caster as a trusted friend (save vs. Spells)."},
-      {"name": "Detect Magic", "range": "60'", "duration": "2 turns", "desc": "Reveals magical enchantments on creatures, objects, or areas."},
-      {"name": "Floating Disc", "range": "6'", "duration": "6 turns", "desc": "Conjures a horizontal force disc carrying up to 500 lbs behind the caster."},
-      {"name": "Hold Portal", "range": "10'", "duration": "2d6 turns", "desc": "Magically bars a door, gate, or similar closure against normal opening."},
-      {"name": "Light", "range": "120'", "duration": "6 turns + 1/lvl", "desc": "Creates bright illumination (20' radius) or blinds a creature (save vs. Spells)."},
-      {"name": "Magic Missile", "range": "150'", "duration": "Instant", "desc": "Launches an unerring bolt dealing 1d6+1 damage (more missiles at higher levels)."},
-      {"name": "Protection from Evil", "range": "Touch", "duration": "6 turns", "desc": "+1 AC and saves against evil creatures; blocks enchanted summons."},
-      {"name": "Read Languages", "range": "Self", "duration": "2 turns", "desc": "Allows reading of any non-magical written language or cipher."},
-      {"name": "Shield", "range": "Self", "duration": "2 turns", "desc": "Sets AC to 18 against missiles and 16 against melee attacks."},
-      {"name": "Sleep", "range": "90'", "duration": "5 min/lvl", "desc": "Puts 2d6+3 HD of creatures (up to 4 HD) into magical slumber; no saving throw."},
-      {"name": "Ventriloquism", "range": "60'", "duration": "2 turns", "desc": "Throws the caster's voice from a distant point, statue, or creature."}
+      {"name": "Read Magic", "range": "Self", "duration": "Permanent", "desc": "Decipher magical texts, scrolls, and spellbooks. Every Magic-User begins play knowing this spell."},
+      {"name": "Charm Person", "range": "30'", "duration": "Special", "desc": "Charms one humanoid (4 HD or less) or PC/NPC as a trusted friend (save vs. Spells; +5 if hostile)."},
+      {"name": "Detect Magic", "range": "60'", "duration": "2 turns", "desc": "Reveals enchanted objects and creatures with a pale glow; invisible things appear as amorphous fog (-2 to attack)."},
+      {"name": "Floating Disc", "range": "0", "duration": "5 turns + 1/lvl", "desc": "Invisible 3' horizontal disc of force carrying up to 500 lbs within 10' of the caster."},
+      {"name": "Hold Portal", "range": "100' + 10'/lvl", "duration": "1 round/lvl", "desc": "Magically secures a door, gate, or shutter against normal opening."},
+      {"name": "Light", "range": "120'", "duration": "6 turns + 1/lvl", "desc": "Creates 30' bright + 20' dim illumination, or blinds a target (save vs. Death Ray; reversible: Darkness)."},
+      {"name": "Magic Missile", "range": "100' + 10'/lvl", "duration": "Instant", "desc": "Unerring bolt dealing 1d6+1 damage; +1 missile at L4, L7, L10, and L13 (max 5 missiles)."},
+      {"name": "Magic Mouth", "range": "30'", "duration": "Special", "desc": "Programmed illusory mouth appears when triggered and speaks up to 3 words per caster level."},
+      {"name": "Protection from Evil", "range": "Touch", "duration": "1 turn/lvl", "desc": "+2 AC and +2 saves vs. evil; blocks charm, possession, and touch of summoned/evil extraplanars (reversible: Protection from Good)."},
+      {"name": "Read Languages", "range": "0", "duration": "Special", "desc": "Read written texts (1 turn/lvl), a book (3 hrs/lvl), or one sheet/scroll (permanent)."},
+      {"name": "Shield", "range": "Self", "duration": "5 rounds + 1/lvl", "desc": "Blocks magic missile from all directions; +3 AC vs. melee and +6 AC vs. missiles from the front."},
+      {"name": "Sleep", "range": "90'", "duration": "5 rounds/lvl", "desc": "30' area puts creatures of 3 HD or less (or one 4 HD creature) to sleep (save vs. Spells)."},
+      {"name": "Ventriloquism", "range": "60'", "duration": "2 turns", "desc": "Throws the caster's voice up to 60' away from a distant point, statue, or creature."}
     ],
     "2": [
-      {"name": "Detect Invisible", "range": "10'/lvl", "duration": "6 turns", "desc": "Reveals invisible creatures and objects within range."},
-      {"name": "Invisibility", "range": "Touch", "duration": "Special", "desc": "Makes target unseen until they attack or cast a spell."},
-      {"name": "Knock", "range": "60'", "duration": "1 round", "desc": "Unlocks, unbars, or opens stuck and locked doors or chests."},
-      {"name": "Levitate", "range": "Self", "duration": "6 turns + 1/lvl", "desc": "Move vertically up or down at 20' per round."},
-      {"name": "Mirror Image", "range": "Self", "duration": "6 turns", "desc": "Creates 1d4 illusory duplicates to draw enemy attacks."},
-      {"name": "Web", "range": "10'", "duration": "4d8 turns", "desc": "Fills an area with thick, sticky, flammable webbing."}
+      {"name": "Continual Light", "range": "360'", "duration": "1 year/lvl", "desc": "30' daylight + 60' dim radius, or blinds a creature (save vs. Death Ray; reversible: Continual Darkness)."},
+      {"name": "Detect Evil", "range": "60'", "duration": "1 round/lvl", "desc": "Reveals overwhelming evil aura on creatures, objects, or areas (reversible: Detect Good)."},
+      {"name": "Detect Invisible", "range": "60'", "duration": "1 turn/lvl", "desc": "Reveals invisible creatures and objects within range as transparent outlines."},
+      {"name": "Invisibility", "range": "Touch", "duration": "Special", "desc": "Target is invisible up to 24 hours; ends if the target attacks or casts a spell."},
+      {"name": "Knock", "range": "30'", "duration": "Special", "desc": "Opens one lock, bar, stuck door, or hold portal (suppresses wizard lock for 1 turn)."},
+      {"name": "Levitate", "range": "Touch", "duration": "1 turn/lvl", "desc": "Vertical movement up to 20'/round (-1 cumulative attack penalty per round, max -5)."},
+      {"name": "Locate Object", "range": "360'", "duration": "1 round/lvl", "desc": "Senses direction to a known or clearly pictured object; blocked by thin lead or gold."},
+      {"name": "Mind Reading", "range": "60'", "duration": "1 turn/lvl", "desc": "Hears surface thoughts of a creature (blocked by more than 2\" rock or thin lead/gold)."},
+      {"name": "Mirror Image", "range": "Self", "duration": "1 turn/lvl", "desc": "Creates 1d4 + 1 per 3 levels illusory duplicates (max 8) to draw attacks."},
+      {"name": "Phantasmal Force", "range": "180'", "duration": "Concentration", "desc": "Purely visual 20'x20'x20' illusion (AC 11; illusory damage heals after 2d8 rounds)."},
+      {"name": "Web", "range": "10'", "duration": "2 turns/lvl", "desc": "Fills an area with thick, sticky, flammable webbing that snares creatures."},
+      {"name": "Wizard Lock", "range": "10'", "duration": "Permanent", "desc": "Magically locks a door or gate; bypassed freely by caster or a Magic-User 3+ levels higher."}
     ],
     "3": [
-      {"name": "Dispel Magic", "range": "120'", "duration": "Instant", "desc": "Cancels spells and magical effects in a 20' cube."},
-      {"name": "Fireball", "range": "240'", "duration": "Instant", "desc": "Explosive 20' radius sphere dealing 1d6 fire damage per caster level."},
-      {"name": "Fly", "range": "Touch", "duration": "1d6 turns + 1/lvl", "desc": "Grants flight at 40' per round."},
-      {"name": "Haste", "range": "240'", "duration": "3 turns", "desc": "Doubles movement and attacks for up to 24 creatures."},
-      {"name": "Lightning Bolt", "range": "180'", "duration": "Instant", "desc": "60' bolt dealing 1d6 damage per caster level (save for half)."}
+      {"name": "Clairvoyance", "range": "60'", "duration": "12 turns", "desc": "See through the eyes of a living creature within 60'."},
+      {"name": "Darkvision", "range": "Touch", "duration": "1 hour/lvl", "desc": "Grants the recipient 60' darkvision."},
+      {"name": "Dispel Magic", "range": "120'", "duration": "Instant", "desc": "Cancels magic on a target or 20' cube (5% failure chance per level above caster)."},
+      {"name": "Fireball", "range": "100' + 10'/lvl", "duration": "Instant", "desc": "20' radius blast dealing 1d6 fire damage per caster level (save vs. Spells for half)."},
+      {"name": "Fly", "range": "Touch", "duration": "1 turn/lvl", "desc": "Grants flight at normal movement rate (descend 2x, ascend 1/2)."},
+      {"name": "Haste", "range": "30' + 10'/lvl", "duration": "1 round/lvl", "desc": "1 creature/lvl doubles movement and attacks (reversible: Slow, save vs. Spells)."},
+      {"name": "Hold Person", "range": "180'", "duration": "2d8 turns", "desc": "Paralyzes 1 humanoid (save -2) or 1d4 humanoids of ogre size or smaller."},
+      {"name": "Invisibility 10' Radius", "range": "Touch", "duration": "1 turn/lvl", "desc": "All creatures within 10' of the target become invisible until attacking or casting."},
+      {"name": "Lightning Bolt", "range": "100' + 10'/lvl", "duration": "Instant", "desc": "60' x 5' bolt dealing 1d6 damage per caster level (save vs. Spells half; 20' sphere in water)."},
+      {"name": "Protection from Evil 10' Radius", "range": "Touch", "duration": "1 turn/lvl", "desc": "As Protection from Evil in a 10' radius (reversible: Protection from Good 10' Radius)."},
+      {"name": "Protection from Normal Missiles", "range": "Self", "duration": "1 turn/lvl", "desc": "Immunity to non-magical small missiles (arrows, bolts, bullets, and daggers)."},
+      {"name": "Water Breathing", "range": "Touch", "duration": "6 turns/lvl", "desc": "Enables the recipient to breathe underwater freely as if on land."}
     ],
     "4": [
-      {"name": "Confusion", "range": "120'", "duration": "12 rounds", "desc": "Causes enemies in a 30' area to act erratically."},
-      {"name": "Dimension Door", "range": "10'", "duration": "Instant", "desc": "Teleports caster or target up to 360'."},
-      {"name": "Ice Storm", "range": "120'", "duration": "1 round", "desc": "Pummels a 20' area with hail dealing 3d6 cold damage."},
-      {"name": "Polymorph Self", "range": "Self", "duration": "6 turns + 1/lvl", "desc": "Transforms the caster into another creature form."}
+      {"name": "Charm Monster", "range": "30'", "duration": "Special", "desc": "Charms 3d6 HD of creatures (3 HD or less) or one creature over 3 HD (save vs. Spells)."},
+      {"name": "Confusion", "range": "280' + 10'/lvl", "duration": "2 rounds + 1/lvl", "desc": "Up to 3d6 living creatures in a 30' radius act randomly on d10 table (save vs. Spells)."},
+      {"name": "Dimension Door", "range": "10'", "duration": "Instant", "desc": "Teleports caster or target up to 200' + 20'/lvl (unwilling save vs. Spells)."},
+      {"name": "Growth of Plants", "range": "120'", "duration": "Permanent", "desc": "Overgrows 1,000 sq ft per 5 levels, slowing movement to 5'/round (reversible: Shrink Plants)."},
+      {"name": "Hallucinatory Terrain", "range": "400' + 40'/lvl", "duration": "12 turns/lvl", "desc": "Disguises one 10-yard cube/lvl of outdoor terrain with sight, sound, and smell."},
+      {"name": "Ice Storm", "range": "300' + 30'/lvl", "duration": "1 round", "desc": "20' radius by 40' tall hailstorm dealing 5d6 cold damage (save vs. Spells for half)."},
+      {"name": "Massmorph", "range": "100' + 10'/lvl", "duration": "1 hour/lvl", "desc": "Disguises 1d4+1 creatures per 4 levels as natural terrain features such as trees."},
+      {"name": "Polymorph Other", "range": "30'", "duration": "Permanent", "desc": "Changes a living creature into another form while retaining HP (save vs. Paralysis)."},
+      {"name": "Polymorph Self", "range": "Self", "duration": "1 hour/lvl", "desc": "Assumes physical form of a creature up to caster level HD (no breath or spell abilities)."},
+      {"name": "Remove Curse", "range": "30'", "duration": "Instant", "desc": "Removes curses on a creature or object (reversible: Bestow Curse, save vs. Spells)."},
+      {"name": "Wall of Fire", "range": "60'", "duration": "Concentration", "desc": "Conjures a curtain or ring of fire that blocks sight and burns creatures passing through."},
+      {"name": "Wizard Eye", "range": "240'", "duration": "6 turns", "desc": "Creates an invisible floating sensory eye that relays sight back to the caster."}
     ],
     "5": [
-      {"name": "Animate Dead", "range": "60'", "duration": "Permanent", "desc": "Raises skeletons or zombies from bones or corpses."},
-      {"name": "Cloudkill", "range": "30'", "duration": "6 turns", "desc": "Drifting deadly green fog slaying creatures under 5 HD."},
-      {"name": "Telekinesis", "range": "120'", "duration": "6 turns", "desc": "Moves objects or creatures mentally with force."},
-      {"name": "Teleport", "range": "Touch", "duration": "Instant", "desc": "Transports caster instantaneously to a known place."}
+      {"name": "Animate Dead", "range": "30'", "duration": "Special", "desc": "Animates 2x caster level HD of skeletons or zombies (max 4x level HD controlled)."},
+      {"name": "Cloudkill", "range": "100' + 10'/lvl", "duration": "6 rounds/lvl", "desc": "Moving 20' cube poison cloud; slays 3 HD or less (4+ HD save vs. Poison or die)."},
+      {"name": "Conjure Elemental", "range": "240'", "duration": "Special", "desc": "Summons an elemental (once per type per day); requires full concentration to control."},
+      {"name": "Feeblemind", "range": "180'", "duration": "Permanent", "desc": "Drops INT and CHA to 1 (save vs. Spells; -4 for spellcasters; reversible: Restoremind)."},
+      {"name": "Hold Monster", "range": "180'", "duration": "2d8 turns", "desc": "As Hold Person, except affects any living creature (save vs. Spells)."},
+      {"name": "Magic Jar", "range": "60'", "duration": "Special", "desc": "Stores caster's soul in a vessel to attempt possession of living hosts (save vs. Spells)."},
+      {"name": "Passwall", "range": "30'", "duration": "3 turns", "desc": "Opens a 10' deep passage through wood, plaster, or stone (+10' per 3 levels above 9th)."},
+      {"name": "Telekinesis", "range": "Self", "duration": "3 turns", "desc": "Moves up to 50 lbs/lvl mentally at 20'/round (unwilling save vs. Death Ray)."},
+      {"name": "Teleport", "range": "Touch", "duration": "Instant", "desc": "Transports caster instantaneously to a known location (accuracy depends on familiarity)."},
+      {"name": "Wall of Stone", "range": "60'", "duration": "Permanent", "desc": "Raises a solid stone wall or barrier from available earth and rock."}
     ],
     "6": [
-      {"name": "Anti-Magic Shell", "range": "Self", "duration": "12 turns", "desc": "Blocks all magical effects inside a 10' sphere."},
-      {"name": "Death Spell", "range": "240'", "duration": "Instant", "desc": "Slays 4d8 HD of creatures in a 60' cube."},
-      {"name": "Disintegrate", "range": "60'", "duration": "Instant", "desc": "Turns one creature or object into fine dust (save vs. Spells)."},
-      {"name": "Stone to Flesh", "range": "120'", "duration": "Permanent", "desc": "Restores petrified creatures (or reverses flesh to stone)."}
+      {"name": "Anti-Magic Shell", "range": "10' radius", "duration": "1 turn/lvl", "desc": "Suppresses all magic and spellcasting within a 10' radius of the caster."},
+      {"name": "Death Spell", "range": "240'", "duration": "Instant", "desc": "Slays 3d12 HD of creatures (7 HD or less) in a 30' radius (save vs. Death Ray)."},
+      {"name": "Disintegrate", "range": "60'", "duration": "Instant", "desc": "Turns one creature or a 10' cube of non-living matter into dust (save vs. Spells)."},
+      {"name": "Flesh to Stone", "range": "30'/lvl", "duration": "Permanent", "desc": "Petrifies a target into solid stone (save vs. Petrification; reversible: Stone to Flesh)."},
+      {"name": "Geas", "range": "5'/lvl", "duration": "Special", "desc": "Compels a task or service (save vs. Spells); -2 to all abilities/day (max -8) if disobeyed."},
+      {"name": "Invisible Stalker", "range": "0", "duration": "Special", "desc": "Summons an invisible stalker bound to perform a single stated task."},
+      {"name": "Lower Water", "range": "20'/lvl", "duration": "1 turn/lvl", "desc": "Lowers water up to 2'/lvl in a 10'/lvl radius; slows water elementals."},
+      {"name": "Projected Image", "range": "240'", "duration": "6 turns", "desc": "Multisensory illusory double; the caster's spells appear to originate from it."},
+      {"name": "Reincarnate", "range": "Touch", "duration": "Instant", "desc": "Returns a humanoid dead 7 days or less in a rolled new body (-1 level or -2 CON)."},
+      {"name": "Wall of Iron", "range": "60'", "duration": "Permanent", "desc": "Creates a thick solid iron barrier to block passage or missiles."}
     ]
   },
   "cleric": {
     "1": [
-      {"name": "Cure Light Wounds", "range": "Touch", "duration": "Instant", "desc": "Restores 1d6+1 hit points (reverse deals 1d6+1 damage)."},
-      {"name": "Detect Evil", "range": "120'", "duration": "6 turns", "desc": "Highlights evil intent, traps, or enchanted objects."},
-      {"name": "Detect Magic", "range": "60'", "duration": "2 turns", "desc": "Reveals magical auras within range."},
-      {"name": "Light", "range": "120'", "duration": "6 turns + 1/lvl", "desc": "Illuminates a 20' radius (reverse creates darkness)."},
-      {"name": "Protection from Evil", "range": "Touch", "duration": "12 turns", "desc": "+1 AC and saves vs. evil foes; bars summoned creatures."},
-      {"name": "Purify Food and Water", "range": "10'", "duration": "Permanent", "desc": "Renders spoiled or poisoned rations and water safe to consume."},
-      {"name": "Remove Fear", "range": "Touch", "duration": "2 turns", "desc": "Calms natural or magical fear (reverse instills fear)."},
-      {"name": "Resist Cold", "range": "30'", "duration": "6 turns", "desc": "Grants +2 saves vs. cold and halves cold damage."}
+      {"name": "Cure Light Wounds", "range": "Touch", "duration": "Instant", "desc": "Heals 1d6+1 HP (reversible: Cause Light Wounds, attack roll, 1d6+1 dmg; inverted on undead)."},
+      {"name": "Detect Evil", "range": "60'", "duration": "1 round/lvl", "desc": "Reveals overwhelming evil aura on creatures, objects, or areas (reversible: Detect Good)."},
+      {"name": "Detect Magic", "range": "60'", "duration": "2 turns", "desc": "Reveals enchanted objects and creatures with a pale glow; invisible things show as amorphous fog (-2 to attack)."},
+      {"name": "Light", "range": "120'", "duration": "6 turns + 1/lvl", "desc": "Creates 30' bright + 20' dim radius, or blinds a target (save vs. Death Ray; reversible: Darkness)."},
+      {"name": "Protection from Evil", "range": "Touch", "duration": "1 turn/lvl", "desc": "+2 AC and +2 saves vs. evil; blocks charm, possession, and touch of summoned/evil extraplanars (reversible: Protection from Good)."},
+      {"name": "Purify Food and Water", "range": "10'", "duration": "Instant", "desc": "Purifies ~2 lbs of food/drink per caster level; ruins unholy water."},
+      {"name": "Remove Fear", "range": "Touch", "duration": "Instant", "desc": "Grants new save vs. Spells (+1/lvl) against fear (reversible: Cause Fear, 120', 2 turns, <6 HD flee)."},
+      {"name": "Resist Cold", "range": "Touch", "duration": "1 round/lvl", "desc": "Immunity to normal cold; +3 saves and half damage vs. magical cold (1/4 on save)."}
     ],
     "2": [
-      {"name": "Bless", "range": "60'", "duration": "6 turns", "desc": "+1 to attack rolls, damage, and morale for allies."},
-      {"name": "Find Traps", "range": "30'", "duration": "2 turns", "desc": "Causes magical and mechanical traps to glow dimly."},
-      {"name": "Hold Person", "range": "180'", "duration": "9 turns", "desc": "Paralyzes up to 1d4 humanoids (save vs. Spells)."},
-      {"name": "Silence 15' Radius", "range": "180'", "duration": "12 turns", "desc": "Prevents all sound and spellcasting inside the zone."},
-      {"name": "Speak with Animals", "range": "30'", "duration": "6 turns", "desc": "Allows conversation with normal beasts."}
+      {"name": "Bless", "range": "50' radius", "duration": "1 min/lvl", "desc": "+1 attack, morale, and saves vs. fear (+2 at L7+, morale stays +1; reversible: Bane)."},
+      {"name": "Charm Animal", "range": "60'", "duration": "lvl + 1d4 rounds", "desc": "Charms 1 HD of normal or giant animals per caster level (no save for normal/giant)."},
+      {"name": "Find Traps", "range": "30'", "duration": "3 turns", "desc": "Mechanical and magical traps glow greenish-blue within 30'."},
+      {"name": "Hold Person", "range": "180'", "duration": "2d8 turns", "desc": "Paralyzes 1 humanoid (save -2) or 1d4 humanoids of ogre size or smaller."},
+      {"name": "Resist Fire", "range": "Touch", "duration": "1 round/lvl", "desc": "Immunity to normal heat/fire; +3 saves and half damage vs. magical fire (1/4 on save)."},
+      {"name": "Silence 15' Radius", "range": "360'", "duration": "2 rounds/lvl", "desc": "15' radius total silence blocking sound and spellcasting (save vs. Spells if unwilling/held)."},
+      {"name": "Speak with Animals", "range": "Special", "duration": "1 turn/4 lvls", "desc": "Speak with normal or giant animals in sight and hearing; switch species 1/round."},
+      {"name": "Spiritual Hammer", "range": "30'", "duration": "1 round/lvl", "desc": "Magical force hammer strikes with caster AB for 1d6 + 1 per 3 levels (max +5)."}
     ],
     "3": [
-      {"name": "Cure Disease", "range": "Touch", "duration": "Instant", "desc": "Cures any mundane or magical affliction."},
-      {"name": "Locate Object", "range": "120'", "duration": "6 turns", "desc": "Senses the direction of a known or described item."},
-      {"name": "Remove Curse", "range": "Touch", "duration": "Instant", "desc": "Breaks a single curse on a creature or item."},
-      {"name": "Striking", "range": "30'", "duration": "1 turn", "desc": "Enchants a weapon for +1d6 bonus damage."}
+      {"name": "Continual Light", "range": "360'", "duration": "1 year/lvl", "desc": "30' daylight + 60' dim radius, or blinds a target (save vs. Death Ray; reversible: Continual Darkness)."},
+      {"name": "Cure Blindness", "range": "Touch", "duration": "Instant", "desc": "Cures natural or magical blindness (reversible: Cause Blindness, attack roll, no save)."},
+      {"name": "Cure Disease", "range": "Touch", "duration": "Instant", "desc": "Cures diseases and parasites (reversible: Cause Disease, 1d10 days, -2 atk/AC/saves, 1d6/day if exerted)."},
+      {"name": "Growth of Animals", "range": "60' + 10'/lvl", "duration": "1 turn/lvl", "desc": "Doubles animal size (8x weight), 2x damage, +2 AC, and 2x carrying capacity."},
+      {"name": "Locate Object", "range": "360'", "duration": "1 round/lvl", "desc": "Senses direction to a known or clearly pictured object; blocked by thin lead or gold."},
+      {"name": "Remove Curse", "range": "Touch", "duration": "Instant", "desc": "Removes curses (reversible: Bestow Curse, 30', save vs. Spells: -4 stat, -4 atk/saves, or 50% inaction)."},
+      {"name": "Speak with Dead", "range": "10'", "duration": "3 rounds/lvl", "desc": "Intact corpse answers 1 question per 2 caster levels (usable once per 7 days)."},
+      {"name": "Striking", "range": "Touch", "duration": "1 round/lvl", "desc": "Weapon deals +1d6 bonus damage and strikes creatures hit only by magic weapons."}
     ],
     "4": [
-      {"name": "Cure Serious Wounds", "range": "Touch", "duration": "Instant", "desc": "Restores 2d6+2 hit points."},
-      {"name": "Neutralize Poison", "range": "Touch", "duration": "Instant", "desc": "Detoxifies venoms and saves poisoned victims."},
-      {"name": "Protection from Evil 10' Radius", "range": "Touch", "duration": "12 turns", "desc": "Shields a group against evil creatures."}
+      {"name": "Animate Dead", "range": "30'", "duration": "Special", "desc": "Animates 2x caster level HD of skeletons or zombies (max 4x level HD controlled)."},
+      {"name": "Create Water", "range": "10'", "duration": "Permanent", "desc": "Creates 1 gallon of clean, drinkable water per caster level."},
+      {"name": "Cure Serious Wounds", "range": "Touch", "duration": "Instant", "desc": "Heals 2d6 + 1/lvl HP (reversible: Cause Serious Wounds, attack roll)."},
+      {"name": "Dispel Magic", "range": "120'", "duration": "Instant", "desc": "Cancels magic on a target or 20' cube (5% failure chance per level above caster)."},
+      {"name": "Neutralize Poison", "range": "Touch", "duration": "Instant", "desc": "Neutralizes poison; revives slain within 10 rounds at 1 HP (reversible: Poison, attack roll, save or die)."},
+      {"name": "Protection from Evil 10' Radius", "range": "Touch", "duration": "1 turn/lvl", "desc": "As Protection from Evil in a 10' radius (reversible: Protection from Good 10' Radius)."},
+      {"name": "Speak with Plants", "range": "20'", "duration": "1 turn", "desc": "Allows conversation with a single normal or animate plant."},
+      {"name": "Sticks to Snakes", "range": "120'", "duration": "6 turns", "desc": "Turns sticks into 1d4 HD of normal snakes per 4 caster levels."}
     ],
     "5": [
-      {"name": "Commune", "range": "Self", "duration": "3 rounds", "desc": "Ask three yes-or-no questions of your deity."},
-      {"name": "Raise Dead", "range": "120'", "duration": "Instant", "desc": "Returns a fallen ally to life."},
-      {"name": "True Seeing", "range": "Touch", "duration": "1 round/lvl", "desc": "Reveals illusions, alignments, and hidden truths."}
+      {"name": "Commune", "range": "Self", "duration": "1 round/lvl", "desc": "Deity or servant answers 1 yes/no question per caster level (1 turn ritual)."},
+      {"name": "Create Food", "range": "10'", "duration": "Permanent", "desc": "Creates wholesome rations to feed 3 men or 1 horse per caster level for 1 day."},
+      {"name": "Dispel Evil", "range": "Touch", "duration": "1 round/lvl", "desc": "+4 AC vs. evil; attack banishes evil extraplanar (save vs. Spells) or touch dispels evil spell."},
+      {"name": "Insect Plague", "range": "300' + 30'/lvl", "duration": "1 round/lvl", "desc": "Summons 1 locust swarm per 3 caster levels (max 6 swarms)."},
+      {"name": "Quest", "range": "5'/lvl", "duration": "Special", "desc": "Compels a task (save vs. Spells); 3d6 dmg/day penalty for disobeying (reversible)."},
+      {"name": "Raise Dead", "range": "Touch", "duration": "Instant", "desc": "Raises humanoid dead <= caster lvl days (-1 lvl or -1 CON; reversible: Slay Living, save vs. Spells or die, 2d6 on save)."},
+      {"name": "True Seeing", "range": "Touch", "duration": "1 round/lvl", "desc": "Reveals illusions, disguises, alignments, invisibility, and secret doors."},
+      {"name": "Wall of Fire", "range": "60'", "duration": "Concentration", "desc": "Creates a curtain or ring of fire blocking sight and burning those who pass through."}
     ],
     "6": [
-      {"name": "Blade Barrier", "range": "60'", "duration": "12 turns", "desc": "Whirling wall of force blades dealing 7d10 damage."},
-      {"name": "Heal", "range": "Touch", "duration": "Instant", "desc": "Restores all but 1d4 lost hit points and clears maladies."},
-      {"name": "Speak with Monsters", "range": "30'", "duration": "3 turns", "desc": "Converse with any intelligent or monstrous creature."}
+      {"name": "Animate Objects", "range": "100' + 10'/lvl", "duration": "1 round/lvl", "desc": "Animates 1 object/lvl (up to 25 lbs/lvl) dealing 1d4 to 1d8 damage."},
+      {"name": "Blade Barrier", "range": "90'", "duration": "1 round/lvl", "desc": "Wall or ring of whirling blades; 1d6/lvl dmg (max 15d6, save vs. Death Ray half); -4 ranged through."},
+      {"name": "Find the Path", "range": "Touch", "duration": "1 turn/lvl", "desc": "Reveals shortest route, secret doors, and passwords to a named destination."},
+      {"name": "Heal", "range": "Touch", "duration": "Permanent", "desc": "Cures all wounds (leaving 1d4 lost HP) and maladies (reversible: Harm, leaves 1d4 HP; inverted on undead)."},
+      {"name": "Regenerate", "range": "Touch", "duration": "Permanent", "desc": "Regrows severed limbs or organs and heals 3d8 hit points."},
+      {"name": "Restoration", "range": "Touch", "duration": "Permanent", "desc": "Removes 1 negative level (2 at L16+) or restores 2d4 temp / 1 perm drained ability point."},
+      {"name": "Speak with Monsters", "range": "Special", "duration": "1 turn/5 lvls", "desc": "Speak with any living monster in sight and hearing; switch species 1/round."},
+      {"name": "Word of Recall", "range": "Self", "duration": "Instant", "desc": "Teleports caster instantaneously back to a previously prepared sanctuary."}
     ]
   }
 }

@@ -120,24 +120,81 @@ _RETAINER_DEMEANORS = [
     "Stout-hearted sell-sword loyal to fair shares",
 ]
 
-_FOLLOWER_ARCHETYPE_STATS = {
-    "fighter": {"ac": 15, "hd": "1d8", "hp_each": 5, "attack": "+1 (Spear/Sword 1d6/1d8)", "equip": "Chain mail, shield, spear or longsword"},
-    "barbarian": {"ac": 13, "hd": "1d8", "hp_each": 6, "attack": "+1 (Battleaxe/Javelin 1d8/1d6)", "equip": "Hide armor, round shield, axe & javelins"},
-    "ranger": {"ac": 14, "hd": "1d8", "hp_each": 5, "attack": "+1 (Longbow/Sword 1d6/1d8)", "equip": "Leather armor, longbow, 20 arrows, cloak"},
-    "paladin": {"ac": 15, "hd": "1d8", "hp_each": 5, "attack": "+1 (Longsword/Crossbow 1d8)", "equip": "Chain mail, surcoat, shield, longsword"},
-    "dwarf_bx": {"ac": 15, "hd": "1d8", "hp_each": 6, "attack": "+1 (Battleaxe/Crossbow 1d8/1d6)", "equip": "Chain mail, shield, battleaxe, miner's gear"},
-    "cleric": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+0 (Mace 1d6)", "equip": "Chain mail or leather, mace, holy symbol"},
-    "druid": {"ac": 13, "hd": "1d6", "hp_each": 4, "attack": "+0 (Sling/Staff 1d4/1d6)", "equip": "Leather armor, oak staff, sling, mistletoe"},
-    "thief": {"ac": 13, "hd": "1d4", "hp_each": 3, "attack": "+0 (Shortsword/Dagger 1d6/1d4)", "equip": "Leather armor, shortsword, thieves' tools"},
-    "assassin": {"ac": 13, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Crossbow 1d4/1d6)", "equip": "Dark leather, light crossbow, twin daggers"},
-    "magic_user": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Staff/Dagger 1d6/1d4)", "equip": "Robes or leather guard gear, staff, spell-notes"},
-    "necromancer": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Club 1d4)", "equip": "Cowl, lantern, iron-shod staff, scroll case"},
-    "illusionist": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Cloak, mirrored brooch, dagger, theatrical pouch"},
-    "thug": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+1 (Club/Shortsword 1d4/1d6)", "equip": "Leather or chain, club, crowbar, rope"},
-    "warlock_bfrpg": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Hooded mantle, rite-pouch, dagger, tallow candles"},
-    "witch_bfrpg": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Shawl, herb satchel, dagger, silver charm"},
-    "default": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+0 (Spear/Shortsword 1d6)", "equip": "Leather armor, shield, spear, bedroll"},
+# Traditions that start with Read Magic when present in their L1 spell list.
+# Note: warlock_bfrpg is intentionally excluded per BF-Warlock-Supplement-r2.pdf p. 1.
+READ_MAGIC_TRADITIONS: tuple[str, ...] = ("magic_user", "necromancer", "illusionist", "witch_bfrpg")
+
+_DEFAULT_FOLLOWER_UNIT: dict[str, Any] = {
+    "ac": 14,
+    "hd": "1d6",
+    "hp_each": 4,
+    "attack": "+0 (Spear/Shortsword 1d6)",
+    "equip": "Leather armor, shield, spear, bedroll",
 }
+
+
+def _assign_initial_spells(
+    spell_type: str | None,
+    spell_slots: dict[str, int],
+    game: GameData,
+    rng: random.Random,
+    *,
+    level_one_only: bool = False,
+    deterministic_first: bool = False,
+) -> tuple[list[str], list[str]]:
+    """Populate initial cantrips (L0) and leveled spells (L1-L6) for a spellcasting class."""
+    cantrips_known: list[str] = []
+    spells_known: list[str] = []
+    if not spell_type:
+        return cantrips_known, spells_known
+
+    sp_book = game.spells.get(spell_type) or {}
+    c0_slots = int(spell_slots.get("0", 0))
+    if c0_slots > 0 and not deterministic_first:
+        c0_list = [sp["name"] for sp in sp_book.get("0", [])]
+        if c0_list:
+            cantrips_known.extend(rng.sample(c0_list, min(c0_slots, len(c0_list))))
+
+    if spell_type in READ_MAGIC_TRADITIONS:
+        l1_list = [sp["name"] for sp in sp_book.get("1", [])]
+        if "Read Magic" in l1_list:
+            spells_known.append("Read Magic")
+            others = [sp for sp in l1_list if sp != "Read Magic"]
+            if others:
+                if deterministic_first:
+                    spells_known.append(others[0])
+                elif level_one_only:
+                    spells_known.append(rng.choice(others))
+                else:
+                    want_extra = max(1, int(spell_slots.get("1", 1)))
+                    spells_known.extend(rng.sample(others, min(want_extra, len(others))))
+        elif l1_list:
+            if deterministic_first or level_one_only:
+                spells_known.append(l1_list[0])
+            else:
+                spells_known.extend(
+                    rng.sample(l1_list, min(max(2, int(spell_slots.get("1", 1))), len(l1_list)))
+                )
+        if not level_one_only and not deterministic_first:
+            for sp_lvl, count in spell_slots.items():
+                if sp_lvl in ("0", "1"):
+                    continue
+                sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
+                if sp_list:
+                    spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
+    elif deterministic_first:
+        l1_list = [sp["name"] for sp in sp_book.get("1", [])]
+        if l1_list:
+            spells_known.append(l1_list[0])
+    else:
+        for sp_lvl, count in spell_slots.items():
+            if sp_lvl == "0":
+                continue
+            sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
+            if sp_list:
+                spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
+
+    return cantrips_known, spells_known
 
 
 def ability_mod(score: int, game: GameData) -> int:
@@ -516,40 +573,9 @@ def create_random_character(
     bonus_languages = rng.sample(lang_pool, min(lang_slots, len(lang_pool))) if lang_slots else []
 
     # Populate cantrips (Option B: separate cantrips_known) and leveled spells (1-6)
-    cantrips_known: list[str] = []
-    spells_known: list[str] = []
     spell_type = None if is_peon else cls_data.get("spellcaster")
     spell_slots = {} if is_peon else get_spell_slots(cls_data, level, game=game)
-    if spell_type:
-        sp_book = game.spells.get(spell_type) or {}
-        c0_slots = int(spell_slots.get("0", 0))
-        if c0_slots > 0:
-            c0_list = [sp["name"] for sp in sp_book.get("0", [])]
-            if c0_list:
-                cantrips_known.extend(rng.sample(c0_list, min(c0_slots, len(c0_list))))
-        if spell_type in ("magic_user", "necromancer", "illusionist", "witch_bfrpg"):
-            l1_list = [sp["name"] for sp in sp_book.get("1", [])]
-            if "Read Magic" in l1_list:
-                spells_known.append("Read Magic")
-                others = [sp for sp in l1_list if sp != "Read Magic"]
-                want_extra = max(1, int(spell_slots.get("1", 1)))
-                if others:
-                    spells_known.extend(rng.sample(others, min(want_extra, len(others))))
-            elif l1_list:
-                spells_known.extend(rng.sample(l1_list, min(max(2, int(spell_slots.get("1", 1))), len(l1_list))))
-            for sp_lvl, count in spell_slots.items():
-                if sp_lvl in ("0", "1"):
-                    continue
-                sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
-                if sp_list:
-                    spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
-        else:
-            for sp_lvl, count in spell_slots.items():
-                if sp_lvl == "0":
-                    continue
-                sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
-                if sp_list:
-                    spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
+    cantrips_known, spells_known = _assign_initial_spells(spell_type, spell_slots, game, rng)
 
     xp = 0 if is_peon else int((cls_data.get("levels", {}).get(str(level), {}) or {}).get("xp", 0))
 
@@ -853,7 +879,8 @@ def generate_character_followers(
     total_count = max(1, sum(rolls) + bonus)
 
     cid = str(cls_data.get("id", "fighter"))
-    arch = _FOLLOWER_ARCHETYPE_STATS.get(cid, _FOLLOWER_ARCHETYPE_STATS["default"])
+    raw_unit = spec.get("unit") if isinstance(spec, dict) else None
+    arch = raw_unit if isinstance(raw_unit, dict) else _DEFAULT_FOLLOWER_UNIT
     morale = min(12, max(6, elig["loyalty"] + 1))
 
     # Appoint 1 named Lieutenant (Level 2 or 3) + distribute remaining ranks across unit roles
@@ -1337,19 +1364,14 @@ def apply_starter_pack(char: dict[str, Any], game: GameData) -> tuple[bool, str]
     char["weapons"] = chosen_weapons
     char["gear"] = chosen_gear
 
-    # Keep spellbook aligned if class casts arcane/necromantic/illusionist/druid spells
+    # Keep spellbook aligned if class casts arcane/necromantic/illusionist/witch/druid spells
     sp_type = cls_data.get("spellcaster")
-    if sp_type in ("magic_user", "necromancer", "illusionist", "witch_bfrpg") and not char.get("spells_known"):
-        sp_list = [sp["name"] for sp in (game.spells.get(sp_type) or {}).get("1", [])]
-        if "Read Magic" in sp_list:
-            second = next((n for n in sp_list if n != "Read Magic"), "Read Magic")
-            char["spells_known"] = ["Read Magic", second]
-        elif sp_list:
-            char["spells_known"] = [sp_list[0]]
-    elif sp_type == "druid" and not char.get("spells_known"):
-        sp_list = [sp["name"] for sp in (game.spells.get("druid") or {}).get("1", [])]
-        if sp_list:
-            char["spells_known"] = [sp_list[0]]
+    if (sp_type in READ_MAGIC_TRADITIONS or sp_type == "druid") and not char.get("spells_known"):
+        _, init_spells = _assign_initial_spells(
+            sp_type, {"1": 1}, game, random.Random(), level_one_only=True, deterministic_first=True
+        )
+        if init_spells:
+            char["spells_known"] = init_spells
 
     return True, f"Equipped {pack.get('label', 'Starter Pack')} ({int(cost)} gp spent)."
 
@@ -1858,30 +1880,9 @@ def graduate_funnel_character(
     spell_type = cls_data.get("spellcaster")
     spell_slots = get_spell_slots(cls_data, 1, game=game)
     if spell_type:
-        sp_book = game.spells.get(spell_type) or {}
-        cantrips_known: list[str] = []
-        c0_slots = int(spell_slots.get("0", 0))
-        if c0_slots > 0:
-            c0_list = [sp["name"] for sp in sp_book.get("0", [])]
-            if c0_list:
-                cantrips_known.extend(rng.sample(c0_list, min(c0_slots, len(c0_list))))
-        spells_known: list[str] = []
-        if spell_type in ("magic_user", "necromancer", "illusionist", "witch_bfrpg"):
-            l1_list = [sp["name"] for sp in sp_book.get("1", [])]
-            if "Read Magic" in l1_list:
-                spells_known.append("Read Magic")
-                others = [sp for sp in l1_list if sp != "Read Magic"]
-                if others:
-                    spells_known.append(rng.choice(others))
-            elif l1_list:
-                spells_known.append(l1_list[0])
-        else:
-            for sp_lvl, count in spell_slots.items():
-                if sp_lvl == "0":
-                    continue
-                sp_list = [sp["name"] for sp in sp_book.get(sp_lvl, [])]
-                if sp_list:
-                    spells_known.extend(rng.sample(sp_list, min(count, len(sp_list))))
+        cantrips_known, spells_known = _assign_initial_spells(
+            spell_type, spell_slots, game, rng, level_one_only=True
+        )
         char["cantrips_known"] = cantrips_known
         char["spells_known"] = spells_known
         cantrips_added = list(cantrips_known)
