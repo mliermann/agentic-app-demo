@@ -133,6 +133,9 @@ _FOLLOWER_ARCHETYPE_STATS = {
     "magic_user": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Staff/Dagger 1d6/1d4)", "equip": "Robes or leather guard gear, staff, spell-notes"},
     "necromancer": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Club 1d4)", "equip": "Cowl, lantern, iron-shod staff, scroll case"},
     "illusionist": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Cloak, mirrored brooch, dagger, theatrical pouch"},
+    "thug": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+1 (Club/Shortsword 1d4/1d6)", "equip": "Leather or chain, club, crowbar, rope"},
+    "warlock_bfrpg": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Hooded mantle, rite-pouch, dagger, tallow candles"},
+    "witch_bfrpg": {"ac": 12, "hd": "1d4", "hp_each": 3, "attack": "+0 (Dagger/Staff 1d4/1d6)", "equip": "Shawl, herb satchel, dagger, silver charm"},
     "default": {"ac": 14, "hd": "1d6", "hp_each": 4, "attack": "+0 (Spear/Shortsword 1d6)", "equip": "Leather armor, shield, spear, bedroll"},
 }
 
@@ -524,7 +527,7 @@ def create_random_character(
             c0_list = [sp["name"] for sp in sp_book.get("0", [])]
             if c0_list:
                 cantrips_known.extend(rng.sample(c0_list, min(c0_slots, len(c0_list))))
-        if spell_type in ("magic_user", "necromancer", "illusionist"):
+        if spell_type in ("magic_user", "necromancer", "illusionist", "witch_bfrpg"):
             l1_list = [sp["name"] for sp in sp_book.get("1", [])]
             if "Read Magic" in l1_list:
                 spells_known.append("Read Magic")
@@ -1336,7 +1339,7 @@ def apply_starter_pack(char: dict[str, Any], game: GameData) -> tuple[bool, str]
 
     # Keep spellbook aligned if class casts arcane/necromantic/illusionist/druid spells
     sp_type = cls_data.get("spellcaster")
-    if sp_type in ("magic_user", "necromancer", "illusionist") and not char.get("spells_known"):
+    if sp_type in ("magic_user", "necromancer", "illusionist", "witch_bfrpg") and not char.get("spells_known"):
         sp_list = [sp["name"] for sp in (game.spells.get(sp_type) or {}).get("1", [])]
         if "Read Magic" in sp_list:
             second = next((n for n in sp_list if n != "Read Magic"), "Read Magic")
@@ -1863,7 +1866,7 @@ def graduate_funnel_character(
             if c0_list:
                 cantrips_known.extend(rng.sample(c0_list, min(c0_slots, len(c0_list))))
         spells_known: list[str] = []
-        if spell_type in ("magic_user", "necromancer", "illusionist"):
+        if spell_type in ("magic_user", "necromancer", "illusionist", "witch_bfrpg"):
             l1_list = [sp["name"] for sp in sp_book.get("1", [])]
             if "Read Magic" in l1_list:
                 spells_known.append("Read Magic")

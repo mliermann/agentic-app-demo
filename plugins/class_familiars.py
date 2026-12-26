@@ -33,12 +33,14 @@ ARCANE_CLASS_IDS = frozenset(
         "elf_bx",
         "illusionist",
         "mage",
+        "witch_bfrpg",
+        "warlock_bfrpg",
     }
 )
 NECROMANTIC_CLASS_IDS = frozenset({"necromancer"})
 SYLVAN_CLASS_IDS = frozenset({"druid"})
 
-ARCANE_SPELLCASTERS = frozenset({"magic_user", "illusionist", "mage", "wizard", "arcane", "witch", "warlock"})
+ARCANE_SPELLCASTERS = frozenset({"magic_user", "illusionist", "mage", "wizard", "arcane", "witch", "warlock", "witch_bfrpg", "warlock_bfrpg"})
 NECROMANTIC_SPELLCASTERS = frozenset({"necromancer", "necromancy"})
 SYLVAN_SPELLCASTERS = frozenset({"druid", "sylvan"})
 

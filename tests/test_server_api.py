@@ -1266,6 +1266,67 @@ class TestServerHttpAndApi(unittest.TestCase):
             for tid in ("test_witch", "test_bard", "test_mystic"):
                 server.GAME.delete_spell_list(tid)
 
+    def test_spell_lists_print_and_pdf_exports(self) -> None:
+        # 1. /spells page exposes print & PDF controls
+        st, _, html = self._get("/spells?sid=sp_print_1&list=cleric")
+        self.assertEqual(st, 200)
+        self.assertIn("/export/spells/html", html)
+        self.assertIn("/export/spells/html?print_mode=ink_saver", html)
+        self.assertIn("/export/spells/pdf", html)
+        self.assertIn("/export/spells/pdf?print_mode=ink_saver", html)
+        self.assertIn("/export/spells/html?list=cleric", html)
+        self.assertIn("/export/spells/pdf?list=cleric&amp;print_mode=ink_saver", html)
+        self.assertNotIn("<script", html.lower())
+
+        # 2. Printable HTML — single list (standard & ink_saver) and all lists
+        st1, ct1, p_std = self._get("/export/spells/html?list=cleric")
+        self.assertEqual(st1, 200)
+        self.assertIn("text/html", ct1)
+        self.assertIn("Cleric Spell List", p_std)
+        self.assertIn("Cure Light Wounds", p_std)
+        self.assertIn("Word of Recall", p_std)
+        self.assertNotIn('class="ink-saver"', p_std)
+        self.assertNotIn("<script", p_std.lower())
+
+        st2, _, p_ink = self._get("/export/spells/html?list=cleric&print_mode=ink_saver")
+        self.assertEqual(st2, 200)
+        self.assertIn('class="ink-saver"', p_ink)
+        self.assertIn("Ink-Saver B&W", p_ink)
+        self.assertNotIn("<script", p_ink.lower())
+
+        st_all, _, p_all = self._get("/export/spells/html")
+        self.assertEqual(st_all, 200)
+        self.assertIn("Complete Spell Lists Grimoire", p_all)
+        self.assertIn("Witch (BFRPG) Spell List", p_all)
+        self.assertIn("Warlock (BFRPG) Spell List", p_all)
+
+        # 3. Unknown list returns 404
+        with self.assertRaises(urllib.error.HTTPError) as ctx_html:
+            self._get("/export/spells/html?list=does_not_exist")
+        self.assertEqual(ctx_html.exception.code, 404)
+        with self.assertRaises(urllib.error.HTTPError) as ctx_pdf:
+            self._get("/export/spells/pdf?list=does_not_exist")
+        self.assertEqual(ctx_pdf.exception.code, 404)
+
+        # 4. PDF downloads — single & all, standard & ink_saver
+        for path in (
+            "/export/spells/pdf?list=cleric",
+            "/export/spells/pdf?list=cleric&print_mode=ink_saver",
+            "/export/spells/pdf?list=witch_bfrpg",
+            "/export/spells/pdf",
+            "/export/spells/pdf?print_mode=ink_saver",
+        ):
+            conn = urllib.request.urlopen(self.base_url + path, timeout=15)
+            try:
+                raw_pdf = conn.read()
+                ctype = conn.headers.get("Content-Type", "")
+                self.assertEqual(conn.status, 200)
+                self.assertEqual(ctype, "application/pdf")
+                self.assertTrue(raw_pdf.startswith(b"%PDF-"), f"Invalid PDF for {path}")
+                self.assertGreater(len(raw_pdf), 1000)
+            finally:
+                conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

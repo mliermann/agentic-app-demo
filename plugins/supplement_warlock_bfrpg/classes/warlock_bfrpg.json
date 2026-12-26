@@ -1,0 +1,66 @@
+{
+  "id": "warlock_bfrpg",
+  "name": "Warlock (BFRPG)",
+  "role": "spellcaster",
+  "source": "Plugin: Warlock Supplement r2 (BF-Warlock-Supplement-r2)",
+  "description": "Arcane pact-caster bound to an otherworldly Patron. Draws borrowed rites from a Patron's domain and may sacrifice vitality to empower or manifest spells, but cannot read magic or craft scrolls.",
+  "hit_die": 4,
+  "hp_after_9": 1,
+  "prime_requisites": [
+    "INT",
+    "WIS"
+  ],
+  "ability_min": {
+    "INT": 9,
+    "WIS": 9
+  },
+  "armor_allowed": [
+    "none"
+  ],
+  "shield_allowed": false,
+  "weapon_restriction": "mu_only",
+  "turn_undead": false,
+  "spellcaster": "warlock_bfrpg",
+  "features": [
+    "Patron Pact: Chooses one of 9 Patrons (Aberrant, Arcane, Celestial, Draconic, Elemental, Fey, Infernal, Nature, or Undead) determining available rites and pact expectations.",
+    "Ritebook (No Read Magic): Copies Patron rites at 200 gp and 1 day per spell level; cannot cast Read Magic, create spell scrolls, or learn spells directly from other Magic-Users.",
+    "Personal Sacrifice: May accept negative levels to Empower a prepared spell (+1 effective level) or Manifest an unprepared rite; save vs. Spells once per day to clear 1 negative level.",
+    "Sacrificial Request: Spend 1 turn and 300 gp per spell level (halved with a Specific Rite) to swap a prepared spell for another known Patron rite.",
+    "No Armor or Shields: Cannot wear armor or carry a shield; restricted to Magic-User weapons.",
+    "Post-9th Level HP: Gains +1 HP per level after Level 9 (no CON modifier)."
+  ],
+  "followers": {
+    "dice": "1d6",
+    "stronghold": "Pact Shrine, Obsidian Sanctum, or Cult Enclave",
+    "title": "Acolytes & Pact-Sworn",
+    "roles": [
+      "Rite Scribe",
+      "Acolyte",
+      "Censer Bearer",
+      "Sanctum Guard"
+    ],
+    "lieutenant": "Voice of the Patron"
+  },
+  "levels": {
+    "1": {"xp": 0, "attack_bonus": 0, "saves": {"death_ray_poison": 13, "magic_wands": 14, "paralysis_petrify": 13, "dragon_breath": 16, "spells": 15}, "spells_l1": 1, "spell_slots": {"1": 1}},
+    "2": {"xp": 3000, "attack_bonus": 1, "saves": {"death_ray_poison": 13, "magic_wands": 14, "paralysis_petrify": 13, "dragon_breath": 15, "spells": 14}, "spells_l1": 2, "spell_slots": {"1": 2}},
+    "3": {"xp": 6000, "attack_bonus": 1, "saves": {"death_ray_poison": 13, "magic_wands": 14, "paralysis_petrify": 13, "dragon_breath": 15, "spells": 14}, "spells_l1": 2, "spell_slots": {"1": 2, "2": 1}},
+    "4": {"xp": 12000, "attack_bonus": 2, "saves": {"death_ray_poison": 12, "magic_wands": 13, "paralysis_petrify": 12, "dragon_breath": 15, "spells": 13}, "spells_l1": 2, "spell_slots": {"1": 2, "2": 2}},
+    "5": {"xp": 24000, "attack_bonus": 2, "saves": {"death_ray_poison": 12, "magic_wands": 13, "paralysis_petrify": 12, "dragon_breath": 15, "spells": 13}, "spells_l1": 2, "spell_slots": {"1": 2, "2": 2, "3": 1}},
+    "6": {"xp": 48000, "attack_bonus": 3, "saves": {"death_ray_poison": 12, "magic_wands": 12, "paralysis_petrify": 11, "dragon_breath": 14, "spells": 13}, "spells_l1": 3, "spell_slots": {"1": 3, "2": 2, "3": 2}},
+    "7": {"xp": 96000, "attack_bonus": 3, "saves": {"death_ray_poison": 12, "magic_wands": 12, "paralysis_petrify": 11, "dragon_breath": 14, "spells": 13}, "spells_l1": 3, "spell_slots": {"1": 3, "2": 2, "3": 2, "4": 1}},
+    "8": {"xp": 192000, "attack_bonus": 3, "saves": {"death_ray_poison": 11, "magic_wands": 12, "paralysis_petrify": 11, "dragon_breath": 14, "spells": 12}, "spells_l1": 3, "spell_slots": {"1": 3, "2": 3, "3": 2, "4": 2}},
+    "9": {"xp": 384000, "attack_bonus": 4, "saves": {"death_ray_poison": 11, "magic_wands": 12, "paralysis_petrify": 11, "dragon_breath": 14, "spells": 12}, "spells_l1": 3, "spell_slots": {"1": 3, "2": 3, "3": 2, "4": 2, "5": 1}},
+    "10": {"xp": 576000, "attack_bonus": 4, "saves": {"death_ray_poison": 11, "magic_wands": 12, "paralysis_petrify": 11, "dragon_breath": 14, "spells": 12}, "spells_l1": 4, "spell_slots": {"1": 4, "2": 3, "3": 3, "4": 2, "5": 2}},
+    "11": {"xp": 768000, "attack_bonus": 4, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 8, "dragon_breath": 11, "spells": 8}, "spells_l1": 4, "spell_slots": {"1": 4, "2": 4, "3": 3, "4": 2, "5": 2, "6": 1}},
+    "12": {"xp": 960000, "attack_bonus": 4, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 8, "dragon_breath": 11, "spells": 8}, "spells_l1": 4, "spell_slots": {"1": 4, "2": 4, "3": 3, "4": 3, "5": 2, "6": 2}},
+    "13": {"xp": 1152000, "attack_bonus": 5, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 8, "dragon_breath": 11, "spells": 8}, "spells_l1": 4, "spell_slots": {"1": 4, "2": 4, "3": 4, "4": 3, "5": 2, "6": 2}},
+    "14": {"xp": 1344000, "attack_bonus": 5, "saves": {"death_ray_poison": 8, "magic_wands": 9, "paralysis_petrify": 8, "dragon_breath": 11, "spells": 8}, "spells_l1": 4, "spell_slots": {"1": 4, "2": 4, "3": 4, "4": 3, "5": 3, "6": 2}},
+    "15": {"xp": 1536000, "attack_bonus": 5, "saves": {"death_ray_poison": 7, "magic_wands": 8, "paralysis_petrify": 7, "dragon_breath": 10, "spells": 7}, "spells_l1": 5, "spell_slots": {"1": 5, "2": 4, "3": 4, "4": 3, "5": 3, "6": 2}},
+    "16": {"xp": 1728000, "attack_bonus": 6, "saves": {"death_ray_poison": 7, "magic_wands": 8, "paralysis_petrify": 7, "dragon_breath": 10, "spells": 7}, "spells_l1": 5, "spell_slots": {"1": 5, "2": 5, "3": 4, "4": 3, "5": 3, "6": 2}},
+    "17": {"xp": 1920000, "attack_bonus": 6, "saves": {"death_ray_poison": 7, "magic_wands": 8, "paralysis_petrify": 7, "dragon_breath": 10, "spells": 7}, "spells_l1": 5, "spell_slots": {"1": 5, "2": 5, "3": 4, "4": 4, "5": 3, "6": 3}},
+    "18": {"xp": 2112000, "attack_bonus": 6, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 6, "dragon_breath": 8, "spells": 6}, "spells_l1": 6, "spell_slots": {"1": 6, "2": 5, "3": 4, "4": 4, "5": 3, "6": 3}},
+    "19": {"xp": 2304000, "attack_bonus": 7, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 6, "dragon_breath": 8, "spells": 6}, "spells_l1": 6, "spell_slots": {"1": 6, "2": 5, "3": 5, "4": 4, "5": 3, "6": 3}},
+    "20": {"xp": 2496000, "attack_bonus": 7, "saves": {"death_ray_poison": 6, "magic_wands": 7, "paralysis_petrify": 6, "dragon_breath": 8, "spells": 6}, "spells_l1": 6, "spell_slots": {"1": 6, "2": 5, "3": 5, "4": 4, "5": 4, "6": 3}}
+  }
+}

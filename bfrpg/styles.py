@@ -1827,6 +1827,77 @@ body.ink-saver .peon-notes-box {
   align-items: center;
   flex-wrap: nowrap;
 }
+
+.spell-print-sheet {
+  max-width: 820px;
+  margin: 0 auto 24px;
+  background: #FFFFFF;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  padding: 22px 24px;
+}
+
+.spell-print-section {
+  break-inside: auto;
+  margin-bottom: 14px;
+}
+
+.spell-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  margin-top: 4px;
+}
+
+.spell-print-table th,
+.spell-print-table td {
+  border: 1px solid #C8C0B2;
+  padding: 4px 6px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.spell-print-table th {
+  background: #F4F0E8;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.spell-print-table tbody tr:nth-child(even) td {
+  background: #FAF8F4;
+}
+
+.spell-print-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.spell-print-page-break {
+  break-before: page;
+  page-break-before: always;
+}
+
+@media print {
+  .spell-print-sheet {
+    max-width: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+  }
+}
+
+body.ink-saver .spell-print-sheet,
+body.ink-saver .spell-print-table th,
+body.ink-saver .spell-print-table td {
+  background: #FFFFFF !important;
+  color: #000000 !important;
+  border-color: #000000 !important;
+}
+
+body.ink-saver .spell-print-table th {
+  border-width: 1.5px !important;
+}
 """
-
-

@@ -1008,7 +1008,7 @@ class TestIllusionistAndExpandedSpells(unittest.TestCase):
             "Death Spell",
             "Anti-Magic Shell",
             "Disintegrate",
-            "Stone to Flesh",
+            "Flesh to Stone",
         ):
             self.assertIn(expected, necro_names, f"Missing necromancer spell: {expected}")
 
@@ -1137,6 +1137,130 @@ class TestSpellListManagement(unittest.TestCase):
             self.assertIsNotNone(exported)
             assert exported is not None
             self.assertEqual(json.loads(exported)["spells"]["1"][0]["name"], "Mind Thrust")
+
+
+class TestBfrpgCoreSpellsAndNewSupplements(unittest.TestCase):
+    def test_core_cleric_and_magic_user_spell_lists_complete(self) -> None:
+        gd = GameData(ROOT_DIR, data_dir=ROOT_DIR / "data", plugins_dir=ROOT_DIR / "plugins")
+        cleric = gd.spells["cleric"]
+        mu = gd.spells["magic_user"]
+
+        # Cleric: 8 spells at every level L1-L6 (48 total)
+        for lv in ("1", "2", "3", "4", "5", "6"):
+            self.assertEqual(len(cleric[lv]), 8, f"Expected 8 Cleric L{lv} spells")
+        cleric_names = [sp["name"] for lv in ("1", "2", "3", "4", "5", "6") for sp in cleric[lv]]
+        self.assertEqual(len(cleric_names), len(set(cleric_names)), "Duplicate Cleric spell")
+        for expected in (
+            "Cure Light Wounds", "Charm Animal", "Spiritual Hammer", "Growth of Animals",
+            "Animate Dead", "Create Water", "Sticks to Snakes", "Create Food",
+            "Dispel Evil", "Quest", "Animate Objects", "Regenerate", "Restoration", "Word of Recall",
+        ):
+            self.assertIn(expected, cleric_names)
+
+        # Magic-User: 13 (12 + Read Magic) / 12 / 12 / 12 / 10 / 10 = 69 total
+        expected_mu_counts = {"1": 13, "2": 12, "3": 12, "4": 12, "5": 10, "6": 10}
+        for lv, cnt in expected_mu_counts.items():
+            self.assertEqual(len(mu[lv]), cnt, f"Expected {cnt} Magic-User L{lv} spells")
+        mu_names = [sp["name"] for lv in ("1", "2", "3", "4", "5", "6") for sp in mu[lv]]
+        self.assertEqual(len(mu_names), len(set(mu_names)), "Duplicate Magic-User spell")
+        self.assertEqual(mu["1"][0]["name"], "Read Magic")
+        for expected in (
+            "Magic Mouth", "Mind Reading", "Clairvoyance", "Darkvision", "Charm Monster",
+            "Growth of Plants", "Massmorph", "Polymorph Other", "Conjure Elemental",
+            "Feeblemind", "Hold Monster", "Magic Jar", "Passwall", "Flesh to Stone",
+            "Geas", "Invisible Stalker", "Lower Water", "Projected Image", "Reincarnate",
+        ):
+            self.assertIn(expected, mu_names)
+
+    def test_derived_lists_match_core_spell_stats(self) -> None:
+        gd = GameData(ROOT_DIR, data_dir=ROOT_DIR / "data", plugins_dir=ROOT_DIR / "plugins")
+        core_by_name: dict[str, dict[str, str]] = {}
+        for tradition in ("cleric", "magic_user"):
+            for lv, sp_list in gd.spells[tradition].items():
+                for sp in sp_list:
+                    core_by_name.setdefault(sp["name"], sp)
+
+        for derived in ("druid", "illusionist", "necromancer", "witch_bfrpg"):
+            for lv, sp_list in gd.spells[derived].items():
+                for sp in sp_list:
+                    if sp["name"] in core_by_name and "shared " in sp.get("desc", "").lower():
+                        core_sp = core_by_name[sp["name"]]
+                        self.assertEqual(
+                            sp["range"],
+                            core_sp["range"],
+                            f"Range mismatch for {derived} {sp['name']}",
+                        )
+
+    def test_thug_warlock_bfrpg_and_witch_bfrpg_plugins(self) -> None:
+        from plugins.class_familiars import ARCANE_CLASS_IDS, ARCANE_SPELLCASTERS
+        from bfrpg.magic_items import get_magic_profile_key
+
+        gd = GameData(ROOT_DIR, data_dir=ROOT_DIR / "data", plugins_dir=ROOT_DIR / "plugins")
+        plugin_ids = {p["id"] for p in gd.plugins_meta if not p.get("error")}
+        self.assertIn("supplement_thug", plugin_ids)
+        self.assertIn("supplement_warlock_bfrpg", plugin_ids)
+        self.assertIn("supplement_witch_bfrpg", plugin_ids)
+
+        # Thug
+        thug = gd.classes["thug"]
+        self.assertEqual(thug["name"], "Thug")
+        self.assertEqual(thug["hit_die"], 6)
+        self.assertEqual(thug["hp_after_9"], 1)
+        self.assertTrue(thug["shield_allowed"])
+        self.assertIn("metal", thug["armor_allowed"])
+        self.assertEqual(set(thug["thief_skills"]["1"].keys()), {"Climb Walls", "Hide", "Listen"})
+        self.assertIn("thug", gd.equipment.get("starter_packs", {}))
+
+        # Warlock (BFRPG) — tagged BFRPG, coexists with Extra Classes witch_warlock, NO Read Magic
+        self.assertIn("witch_warlock", gd.classes)
+        warlock = gd.classes["warlock_bfrpg"]
+        self.assertEqual(warlock["name"], "Warlock (BFRPG)")
+        self.assertEqual(warlock["hit_die"], 4)
+        self.assertEqual(warlock["ability_min"], {"INT": 9, "WIS": 9})
+        self.assertIn("warlock_bfrpg", gd.spells)
+        warlock_l1 = [sp["name"] for sp in gd.spells["warlock_bfrpg"]["1"]]
+        self.assertNotIn("Read Magic", warlock_l1)
+        self.assertIn("warlock_bfrpg", ARCANE_CLASS_IDS)
+        self.assertEqual(get_magic_profile_key(warlock), "spellcaster_arcane")
+        self.assertIn("warlock_bfrpg", gd.equipment.get("starter_packs", {}))
+
+        w_char = create_random_character(
+            gd,
+            rng=random.Random(42),
+            method="4d6_drop_low",
+            level=1,
+            forced_race_id="human",
+            allowed_class_ids=["warlock_bfrpg"],
+        )
+        self.assertEqual(w_char["class_id"], "warlock_bfrpg")
+        self.assertNotIn("Read Magic", w_char["spells_known"])
+
+        # Witch (BFRPG) — tagged BFRPG, 66 spells L1-L6, Forage skill, starts with Read Magic
+        witch = gd.classes["witch_bfrpg"]
+        self.assertEqual(witch["name"], "Witch (BFRPG)")
+        self.assertEqual(witch["hit_die"], 4)
+        self.assertEqual(witch["ability_min"], {"INT": 11, "WIS": 11})
+        self.assertEqual(witch["thief_skills"]["1"]["Forage"], 20)
+        self.assertIn("witch_bfrpg", ARCANE_CLASS_IDS)
+        self.assertIn("witch_bfrpg", ARCANE_SPELLCASTERS)
+        self.assertEqual(get_magic_profile_key(witch), "spellcaster_arcane")
+        self.assertIn("witch_bfrpg", gd.equipment.get("starter_packs", {}))
+
+        witch_spells = gd.spells["witch_bfrpg"]
+        total_witch = sum(len(witch_spells[lv]) for lv in ("1", "2", "3", "4", "5", "6"))
+        self.assertEqual(total_witch, 66)
+        self.assertIn("Read Magic", [sp["name"] for sp in witch_spells["1"]])
+
+        wt_char = create_random_character(
+            gd,
+            rng=random.Random(7),
+            method="4d6_drop_low",
+            level=1,
+            forced_race_id="human",
+            allowed_class_ids=["witch_bfrpg"],
+        )
+        self.assertEqual(wt_char["class_id"], "witch_bfrpg")
+        self.assertIn("Read Magic", wt_char["spells_known"])
 
 
 if __name__ == "__main__":

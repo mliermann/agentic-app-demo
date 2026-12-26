@@ -26,7 +26,7 @@ def get_magic_profile_key(cls_data: dict[str, Any]) -> str:
     spell_type = str(cls_data.get("spellcaster") or "").strip().lower()
     if role == "fighter" or cls_data.get("id") in ("fighter", "barbarian", "ranger", "paladin", "fighter_magic_user"):
         return "fighter"
-    if spell_type in ("magic_user", "necromancer", "illusionist"):
+    if spell_type in ("magic_user", "necromancer", "illusionist", "witch_bfrpg", "warlock_bfrpg"):
         return "spellcaster_arcane"
     if spell_type in ("cleric", "druid"):
         return "spellcaster_divine"

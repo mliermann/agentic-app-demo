@@ -62,3 +62,11 @@ Expanded from **21 → 58 spells** (all 21 original spells preserved; zero dupli
 - No core `data/*.json` files other than `data/plugins_config.json` were modified, preserving Helm chart parity tests.
 - `plugins/supplement_cantrips/` was left untouched to preserve the existing 4-spell-list contract test.
 - Added comprehensive unit tests in `tests/test_plugins_and_data.py` (`TestIllusionistAndExpandedSpells`) covering Illusionist class/spell/pack loading, `Read Magic` handling, arcane familiar & magic item scroll integration, `adnd_hit_dice` compatibility, and expanded Druid/Necromancer shared spell coverage and uniqueness.
+
+---
+
+## 5. Subsequent Core Alignment Note
+After `data/spells.json` was populated with the full core BFRPG lists (**Cleric**: 48 spells L1–L6; **Magic-User**: 69 spells L1–L6) and `supplement_thug`, `supplement_warlock_bfrpg`, and `supplement_witch_bfrpg` were added:
+- Necromancer's Level 6 spell originally listed above as *Stone to Flesh* was renamed to canonical **Flesh to Stone** (reversible to *Stone to Flesh*).
+- Current leveled spell counts (excluding optional Level-0 cantrips from `supplement_cantrips`): **Druid** 63 (`14/14/11/10/8/6`), **Illusionist** 60 (`13/12/11/9/8/7`), **Necromancer** 58 (`15/11/10/8/8/6`), **Warlock (BFRPG)** 52 (`10/10/9/8/8/7`, no *Read Magic*), **Witch (BFRPG)** 66 (`14/14/12/10/8/8`, includes *Read Magic*).
+- The three `Read Magic` checks in `bfrpg/rules.py` now cover `("magic_user", "necromancer", "illusionist", "witch_bfrpg")`, explicitly excluding `"warlock_bfrpg"`.

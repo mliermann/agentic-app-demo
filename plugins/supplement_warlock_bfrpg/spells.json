@@ -1,0 +1,68 @@
+{
+  "warlock_bfrpg": {
+    "1": [
+      {"name": "Charm Person", "range": "30'", "duration": "Special", "desc": "Charms one humanoid (4 HD or less) or PC/NPC as a trusted friend (save vs. Spells; +5 if hostile; Patron rite)."},
+      {"name": "Cure Light Wounds", "range": "Touch", "duration": "Instant", "desc": "Heals 1d6+1 HP (reversible: Cause Light Wounds; Celestial/Nature Patron rite)."},
+      {"name": "Detect Evil", "range": "60'", "duration": "1 round/lvl", "desc": "Reveals overwhelming evil aura on creatures, objects, or areas (reversible: Detect Good; Patron rite)."},
+      {"name": "Detect Magic", "range": "60'", "duration": "2 turns", "desc": "Reveals enchanted objects and creatures with a pale glow (shared Cleric & Magic-User rite)."},
+      {"name": "Light", "range": "120'", "duration": "6 turns + 1/lvl", "desc": "Creates 30' bright + 20' dim radius, or blinds a target (reversible: Darkness; Patron rite)."},
+      {"name": "Magic Missile", "range": "100' + 10'/lvl", "duration": "Instant", "desc": "Unerring bolt dealing 1d6+1 damage; +1 missile at L4, L7, L10, L13 (Arcane/Draconic Patron rite)."},
+      {"name": "Protection from Evil", "range": "Touch", "duration": "1 turn/lvl", "desc": "+2 AC and +2 saves vs. evil; blocks charm, possession, and extraplanar touch (reversible; Patron rite)."},
+      {"name": "Remove Fear", "range": "Touch", "duration": "Instant", "desc": "New save vs. Spells (+1/lvl) vs. fear (reversible: Cause Fear, 120', 2 turns, <6 HD flee; Patron rite)."},
+      {"name": "Shield", "range": "Self", "duration": "5 rounds + 1/lvl", "desc": "Blocks magic missile; +3 AC vs. melee and +6 AC vs. missiles from front (Patron rite)."},
+      {"name": "Sleep", "range": "90'", "duration": "5 rounds/lvl", "desc": "30' area puts 3 HD or less creatures (or one 4 HD) to sleep (save vs. Spells; Fey/Arcane Patron rite)."}
+    ],
+    "2": [
+      {"name": "Continual Light", "range": "360'", "duration": "1 year/lvl", "desc": "30' daylight + 60' dim radius, or blinds a target (reversible: Continual Darkness; Patron rite)."},
+      {"name": "Detect Invisible", "range": "60'", "duration": "1 turn/lvl", "desc": "Reveals invisible creatures and objects as transparent outlines (Patron rite)."},
+      {"name": "Hold Person", "range": "180'", "duration": "2d8 turns", "desc": "Paralyzes 1 humanoid (save -2) or 1d4 humanoids (Patron rite)."},
+      {"name": "Invisibility", "range": "Touch", "duration": "Special", "desc": "Target is invisible up to 24 hours; ends on attack or spellcast (Fey/Arcane Patron rite)."},
+      {"name": "Mind Reading", "range": "60'", "duration": "1 turn/lvl", "desc": "Hears surface thoughts of a creature (Aberrant/Arcane Patron rite)."},
+      {"name": "Mirror Image", "range": "Self", "duration": "1 turn/lvl", "desc": "Creates 1d4 + 1 per 3 levels illusory duplicates (max 8; Fey/Arcane Patron rite)."},
+      {"name": "Phantasmal Force", "range": "180'", "duration": "Concentration", "desc": "Purely visual 20'x20'x20' illusion (AC 11; Aberrant/Fey Patron rite)."},
+      {"name": "Resist Fire", "range": "Touch", "duration": "1 round/lvl", "desc": "Immune to normal fire; +3 saves and half damage vs. magical fire (Draconic/Elemental/Infernal rite)."},
+      {"name": "Silence 15' Radius", "range": "360'", "duration": "2 rounds/lvl", "desc": "15' radius total silence blocking sound and spellcasting (Patron rite)."},
+      {"name": "Web", "range": "10'", "duration": "2 turns/lvl", "desc": "Fills an area with thick, sticky, flammable webbing (Patron rite)."}
+    ],
+    "3": [
+      {"name": "Clairvoyance", "range": "60'", "duration": "12 turns", "desc": "See through the eyes of a living creature within 60' (Aberrant/Arcane Patron rite)."},
+      {"name": "Darkvision", "range": "Touch", "duration": "1 hour/lvl", "desc": "Grants the recipient 60' darkvision (Undead/Infernal Patron rite)."},
+      {"name": "Dispel Magic", "range": "120'", "duration": "Instant", "desc": "Cancels magic on a target or 20' cube (5% fail per level above caster; Patron rite)."},
+      {"name": "Fireball", "range": "100' + 10'/lvl", "duration": "Instant", "desc": "20' radius blast dealing 1d6 fire damage/lvl (Draconic/Elemental/Infernal Patron rite)."},
+      {"name": "Fly", "range": "Touch", "duration": "1 turn/lvl", "desc": "Grants flight at normal movement rate (Patron rite)."},
+      {"name": "Lightning Bolt", "range": "100' + 10'/lvl", "duration": "Instant", "desc": "60' x 5' bolt dealing 1d6 damage/lvl (Draconic/Elemental/Nature Patron rite)."},
+      {"name": "Remove Curse", "range": "Touch", "duration": "Instant", "desc": "Removes curses (reversible: Bestow Curse, save vs. Spells; Patron rite)."},
+      {"name": "Speak with Dead", "range": "10'", "duration": "3 rounds/lvl", "desc": "Intact corpse answers 1 question per 2 caster levels (Undead Patron rite)."},
+      {"name": "Water Breathing", "range": "Touch", "duration": "6 turns/lvl", "desc": "Enables the recipient to breathe underwater (Elemental/Nature Patron rite)."}
+    ],
+    "4": [
+      {"name": "Animate Dead", "range": "30'", "duration": "Special", "desc": "Animates 2x caster level HD of skeletons or zombies (Undead Patron rite)."},
+      {"name": "Charm Monster", "range": "30'", "duration": "Special", "desc": "Charms 3d6 HD (<=3 HD) or one >3 HD living creature (save vs. Spells; Patron rite)."},
+      {"name": "Confusion", "range": "280' + 10'/lvl", "duration": "2 rounds + 1/lvl", "desc": "Up to 3d6 living creatures in 30' radius act randomly (Aberrant/Fey Patron rite)."},
+      {"name": "Dimension Door", "range": "10'", "duration": "Instant", "desc": "Teleports caster or target up to 200' + 20'/lvl (Patron rite)."},
+      {"name": "Ice Storm", "range": "300' + 30'/lvl", "duration": "1 round", "desc": "20' radius x 40' tall hail dealing 5d6 cold damage (Elemental/Draconic Patron rite)."},
+      {"name": "Polymorph Other", "range": "30'", "duration": "Permanent", "desc": "Changes living creature into another form (save vs. Paralysis; Fey/Nature Patron rite)."},
+      {"name": "Polymorph Self", "range": "Self", "duration": "1 hour/lvl", "desc": "Assumes physical form of creature <= caster level HD (Patron rite)."},
+      {"name": "Wall of Fire", "range": "60'", "duration": "Concentration", "desc": "Curtain or ring of fire blocking sight and burning passersby (Infernal/Elemental Patron rite)."}
+    ],
+    "5": [
+      {"name": "Cloudkill", "range": "100' + 10'/lvl", "duration": "6 rounds/lvl", "desc": "Moving 20' cube poison cloud; slays <=3 HD (Infernal/Undead Patron rite)."},
+      {"name": "Commune", "range": "Self", "duration": "1 round/lvl", "desc": "Patron answers 1 yes/no question per caster level (1 turn ritual; Patron rite)."},
+      {"name": "Conjure Elemental", "range": "240'", "duration": "Special", "desc": "Summons an elemental (1/type/day; requires concentration; Elemental Patron rite)."},
+      {"name": "Dispel Evil", "range": "Touch", "duration": "1 round/lvl", "desc": "+4 AC vs. evil; banishes evil extraplanar or dispels evil spell (Celestial Patron rite)."},
+      {"name": "Feeblemind", "range": "180'", "duration": "Permanent", "desc": "Drops INT and CHA to 1 (save vs. Spells; -4 for casters; Aberrant/Fey Patron rite)."},
+      {"name": "Hold Monster", "range": "180'", "duration": "2d8 turns", "desc": "As Hold Person, affects any living creature (Patron rite)."},
+      {"name": "Magic Jar", "range": "60'", "duration": "Special", "desc": "Stores soul in a vessel to possess living hosts (Undead/Infernal Patron rite)."},
+      {"name": "Teleport", "range": "Touch", "duration": "Instant", "desc": "Instant travel to a known location (Arcane/Patron rite)."}
+    ],
+    "6": [
+      {"name": "Anti-Magic Shell", "range": "10' radius", "duration": "1 turn/lvl", "desc": "Suppresses all magic within a 10' radius (Arcane Patron rite)."},
+      {"name": "Death Spell", "range": "240'", "duration": "Instant", "desc": "Slays 3d12 HD (<=7 HD) in 30' radius (save vs. Death Ray; Undead/Infernal Patron rite)."},
+      {"name": "Disintegrate", "range": "60'", "duration": "Instant", "desc": "Turns one creature or 10' cube into dust (save vs. Spells; Patron rite)."},
+      {"name": "Geas", "range": "5'/lvl", "duration": "Special", "desc": "Compels task or service (save vs. Spells; -2 all abilities/day if disobeyed; Patron rite)."},
+      {"name": "Invisible Stalker", "range": "0", "duration": "Special", "desc": "Summons an invisible stalker bound to a task (Elemental/Arcane Patron rite)."},
+      {"name": "Reincarnate", "range": "Touch", "duration": "Instant", "desc": "Returns humanoid dead <=7 days in a rolled new body (Nature/Fey Patron rite)."},
+      {"name": "Speak with Monsters", "range": "Special", "duration": "1 turn/5 lvls", "desc": "Speak with any living monster in sight and hearing (Patron rite)."}
+    ]
+  }
+}

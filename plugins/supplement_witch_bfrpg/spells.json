@@ -1,0 +1,82 @@
+{
+  "witch_bfrpg": {
+    "1": [
+      {"name": "Change Self", "range": "Self", "duration": "1 turn/lvl", "desc": "Alters the witch's apparent height, features, voice, and clothing within humanoid bounds."},
+      {"name": "Charm Person", "range": "30'", "duration": "Special", "desc": "Charms one humanoid (4 HD or less) or PC/NPC as a trusted friend (save vs. Spells; +5 if hostile; shared Magic-User spell)."},
+      {"name": "Chill", "range": "10'", "duration": "2 rounds", "desc": "Numbs one creature with sudden bitter frost, inflicting combat penalties (save vs. Spells)."},
+      {"name": "Dancing Lights", "range": "40' + 10'/lvl", "duration": "2 rounds/lvl", "desc": "Creates up to four floating lights or a faintly glowing humanoid silhouette."},
+      {"name": "Detect Magic", "range": "60'", "duration": "2 turns", "desc": "Reveals enchanted objects and creatures with a pale glow (shared Cleric & Magic-User spell)."},
+      {"name": "Entangle", "range": "200'", "duration": "3 rounds/lvl", "desc": "Plants, vines, and roots grasp creatures in the area (save vs. Spells)."},
+      {"name": "Evil Eye", "range": "60'", "duration": "2 rounds + 1/lvl", "desc": "Hexing gaze imposes penalties on a target's rolls and luck (save vs. Spells)."},
+      {"name": "Protection from Evil", "range": "Touch", "duration": "1 turn/lvl", "desc": "+2 AC and +2 saves vs. evil; blocks charm, possession, and extraplanar touch (reversible; shared Cleric & Magic-User spell)."},
+      {"name": "Read Languages", "range": "0", "duration": "Special", "desc": "Read written texts (1 turn/lvl), a book (3 hrs/lvl), or one sheet/scroll (permanent; shared Magic-User spell)."},
+      {"name": "Read Magic", "range": "Self", "duration": "Permanent", "desc": "Decipher magical texts, scrolls, and spellbooks. Every Witch begins play knowing this spell (shared Magic-User spell)."},
+      {"name": "Remove Fear", "range": "Touch", "duration": "Instant", "desc": "Grants new save vs. Spells (+1/lvl) vs. fear (reversible: Cause Fear, 120', 2 turns, <6 HD flee; shared Cleric spell)."},
+      {"name": "Stench", "range": "Self", "duration": "1 turn/lvl", "desc": "Radiates a foul miasma that sickens and repels nearby creatures (save vs. Poison)."},
+      {"name": "Unseen Servant", "range": "50'", "duration": "1 hour/lvl", "desc": "Summons an invisible, mindless force that performs simple chores and carries light items."},
+      {"name": "Ventriloquism", "range": "60'", "duration": "2 turns", "desc": "Throws the caster's voice up to 60' away from a distant point, statue, or creature (shared Magic-User spell)."}
+    ],
+    "2": [
+      {"name": "Analyze Magic", "range": "5'", "duration": "Special", "desc": "Examines an enchanted object or potion closely to learn its general magical properties."},
+      {"name": "Cripple", "range": "60'", "duration": "1 round/lvl", "desc": "Twists a target's limbs with pain, slowing movement and hindering attacks (save vs. Spells)."},
+      {"name": "Detect Invisible", "range": "60'", "duration": "1 turn/lvl", "desc": "Reveals invisible creatures and objects as transparent outlines (shared Magic-User spell)."},
+      {"name": "Find Traps", "range": "30'", "duration": "3 turns", "desc": "Mechanical and magical traps glow greenish-blue within 30' (shared Cleric spell)."},
+      {"name": "Hold Person", "range": "180'", "duration": "2d8 turns", "desc": "Paralyzes 1 humanoid (save -2) or 1d4 humanoids of ogre size or smaller (shared Cleric & Magic-User spell)."},
+      {"name": "Invisibility", "range": "Touch", "duration": "Special", "desc": "Target is invisible up to 24 hours; ends if the target attacks or casts a spell (shared Magic-User spell)."},
+      {"name": "Knock", "range": "30'", "duration": "Special", "desc": "Opens one lock, bar, stuck door, or hold portal (suppresses wizard lock for 1 turn; shared Magic-User spell)."},
+      {"name": "Locate Object", "range": "360'", "duration": "1 round/lvl", "desc": "Senses direction to a known or clearly pictured object; blocked by thin lead or gold (shared Cleric & Magic-User spell)."},
+      {"name": "Maggot Spray", "range": "10'", "duration": "1 round/lvl", "desc": "Projects a disgusting swarm of biting vermin that distracts and damages foes."},
+      {"name": "Mind Reading", "range": "60'", "duration": "1 turn/lvl", "desc": "Hears surface thoughts of a creature (blocked by >2\" rock or thin lead/gold; shared Magic-User spell)."},
+      {"name": "Obscuring Mist", "range": "20' radius", "duration": "1 turn/lvl", "desc": "Summons dense bank of fog around the caster obscuring vision and missiles."},
+      {"name": "Shield of Thorns", "range": "Touch", "duration": "1 turn/lvl", "desc": "Surrounds the recipient in briars that injure melee attackers striking them."},
+      {"name": "Warping", "range": "10' radius", "duration": "Instant", "desc": "Twists and bends wooden objects, doors, shafts, and shields within a 10' radius."},
+      {"name": "Web", "range": "10'", "duration": "2 turns/lvl", "desc": "Fills an area with thick, sticky, flammable webbing (shared Magic-User spell)."}
+    ],
+    "3": [
+      {"name": "Call Shadow Wolves", "range": "60'", "duration": "1 turn/lvl", "desc": "Summons spectral shadow wolves bound to hunt and fight for the witch."},
+      {"name": "Clairvoyance", "range": "60'", "duration": "12 turns", "desc": "See through the eyes of a living creature within 60' (shared Magic-User spell)."},
+      {"name": "Cure Blindness", "range": "Touch", "duration": "Instant", "desc": "Cures natural or magical blindness (reversible: Cause Blindness; shared Cleric spell)."},
+      {"name": "Cure Disease", "range": "Touch", "duration": "Instant", "desc": "Cures diseases and parasites (reversible: Cause Disease; shared Cleric spell)."},
+      {"name": "Darkvision", "range": "Touch", "duration": "1 hour/lvl", "desc": "Grants the recipient 60' darkvision (shared Magic-User spell)."},
+      {"name": "Dispel Magic", "range": "120'", "duration": "Instant", "desc": "Cancels magic on a target or 20' cube (5% fail per level above caster; shared Cleric & Magic-User spell)."},
+      {"name": "Fly", "range": "Touch", "duration": "1 turn/lvl", "desc": "Grants flight at normal movement rate (descend 2x, ascend 1/2; shared Magic-User spell)."},
+      {"name": "Gaseous Form", "range": "Touch", "duration": "1 turn/lvl", "desc": "Transforms a willing creature and worn gear into an intangible drifting vapor."},
+      {"name": "Protection from Normal Missiles", "range": "Self", "duration": "1 turn/lvl", "desc": "Immunity to non-magical small missiles (shared Magic-User spell)."},
+      {"name": "Remove Curse", "range": "Touch", "duration": "Instant", "desc": "Removes curses (reversible: Bestow Curse, save vs. Spells; shared Cleric & Magic-User spell)."},
+      {"name": "Tongues", "range": "Touch", "duration": "1 turn/lvl", "desc": "Enables the recipient to speak and understand any spoken language."},
+      {"name": "Wicked Blade", "range": "Touch", "duration": "1 turn", "desc": "Enchants a weapon with dark hex-fire for bonus combat power."}
+    ],
+    "4": [
+      {"name": "Black Tentacles", "range": "100' + 10'/lvl", "duration": "1 round/lvl", "desc": "Rubbery dark tentacles erupt to grapple, crush, and restrain foes in the area."},
+      {"name": "Blight", "range": "Touch", "duration": "Instant", "desc": "Withers plants and drains vitality from living creatures with a necrotic touch."},
+      {"name": "Charm Monster", "range": "30'", "duration": "Special", "desc": "Charms 3d6 HD (<=3 HD) or one >3 HD living creature (save vs. Spells; shared Magic-User spell)."},
+      {"name": "Confusion", "range": "280' + 10'/lvl", "duration": "2 rounds + 1/lvl", "desc": "Up to 3d6 living creatures in 30' radius act randomly (save vs. Spells; shared Magic-User spell)."},
+      {"name": "Detect Lie", "range": "30'", "duration": "1 turn/lvl", "desc": "Reveals deliberate falsehoods spoken by a creature within range (reversible)."},
+      {"name": "Magic Mirror", "range": "10'", "duration": "1 round/lvl", "desc": "Enchants a reflective surface for scrying distant places and creatures."},
+      {"name": "Neutralize Poison", "range": "Touch", "duration": "Instant", "desc": "Neutralizes poison; revives slain within 10 rounds at 1 HP (reversible: Poison; shared Cleric spell)."},
+      {"name": "Polymorph Other", "range": "30'", "duration": "Permanent", "desc": "Changes living creature into another form while keeping HP (save vs. Paralysis; shared Magic-User spell)."},
+      {"name": "Polymorph Self", "range": "Self", "duration": "1 hour/lvl", "desc": "Assumes physical form of creature <= caster level HD (shared Magic-User spell)."},
+      {"name": "Wizard Eye", "range": "240'", "duration": "6 turns", "desc": "Creates an invisible floating sensory eye relaying sight to the caster (shared Magic-User spell)."}
+    ],
+    "5": [
+      {"name": "Cloudkill", "range": "100' + 10'/lvl", "duration": "6 rounds/lvl", "desc": "Moving 20' cube poison cloud; slays <=3 HD (4+ HD save vs. Poison or die; shared Magic-User spell)."},
+      {"name": "Commune", "range": "Self", "duration": "1 round/lvl", "desc": "Patron or spirits answer 1 yes/no question per caster level (1 turn ritual; shared Cleric spell)."},
+      {"name": "Feeblemind", "range": "180'", "duration": "Permanent", "desc": "Drops INT and CHA to 1 (save vs. Spells; -4 for spellcasters; reversible: Restoremind; shared Magic-User spell)."},
+      {"name": "Hold Monster", "range": "180'", "duration": "2d8 turns", "desc": "As Hold Person, affects any living creature (save vs. Spells; shared Magic-User spell)."},
+      {"name": "Insect Plague", "range": "300' + 30'/lvl", "duration": "1 round/lvl", "desc": "Summons 1 locust swarm per 3 caster levels (max 6 swarms; shared Cleric spell)."},
+      {"name": "Magic Jar", "range": "60'", "duration": "Special", "desc": "Stores soul in a vessel to attempt possession of living hosts (save vs. Spells; shared Magic-User spell)."},
+      {"name": "Symbol of Pain", "range": "See text", "duration": "See text", "desc": "Inscribes an occult rune that blasts viewers with wracking agony and penalties."},
+      {"name": "Wall of Thorns", "range": "80'", "duration": "1 turn/lvl", "desc": "Raises a dense hedge of razor-sharp briars blocking passage and injuring intruders."}
+    ],
+    "6": [
+      {"name": "Anti-Magic Shell", "range": "10' radius", "duration": "1 turn/lvl", "desc": "Suppresses all magic and spellcasting within a 10' radius (shared Magic-User spell)."},
+      {"name": "Death Spell", "range": "240'", "duration": "Instant", "desc": "Slays 3d12 HD of creatures (<=7 HD) in a 30' radius (save vs. Death Ray; shared Magic-User spell)."},
+      {"name": "Find the Path", "range": "Touch", "duration": "1 turn/lvl", "desc": "Reveals shortest route, secret doors, and passwords to a named destination (shared Cleric spell)."},
+      {"name": "Flesh to Stone", "range": "30'/lvl", "duration": "Permanent", "desc": "Petrifies a target into solid stone (save vs. Petrification; reversible: Stone to Flesh; shared Magic-User spell)."},
+      {"name": "Geas", "range": "5'/lvl", "duration": "Special", "desc": "Compels task or service (save vs. Spells; -2 all abilities/day up to -8 if disobeyed; shared Magic-User spell)."},
+      {"name": "Permanency", "range": "10'", "duration": "Permanent", "desc": "Makes an eligible spell effect permanent at significant personal cost."},
+      {"name": "Reincarnate", "range": "Touch", "duration": "Special", "desc": "Returns a dead spirit to life in a newly formed body (shared Magic-User spell)."},
+      {"name": "Reveal Magic", "range": "5'", "duration": "1 min", "desc": "Unveils hidden enchantments, curses, wards, and magical properties in detail."}
+    ]
+  }
+}

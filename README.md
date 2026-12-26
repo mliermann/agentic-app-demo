@@ -12,13 +12,17 @@ The application is built entirely with Python 3.11+ standard library modules (`d
 
 All project documentation is located in the [`docs/`](docs/) subdirectory:
 
+- **[Agent Handover Guide (`AGENT-HANDOVER.md`)](AGENT-HANDOVER.md)** — Complete technical handover for continuing development: current state snapshot, architectural invariants, core subsystems, data models, HTTP/REST surface, plugin inventory, known caveats, and refactoring opportunities.
 - **[Application Guide (`docs/APP-README.md`)](docs/APP-README.md)** — Comprehensive documentation of features, web interface views, JSON REST API endpoints, multi-backend storage (`json` vs. `sqlite`), Prometheus metrics, and test suite execution.
 - **[Prompts & Design Decisions (`docs/PROMPTS.md`)](docs/PROMPTS.md)** — Chronological record of prompts used to build this project (#1–#21), core architectural decisions, a decisions retrospective on rules/extensibility challenges, and the optimal agentic prompt blueprint.
 - **[Product Roadmap (`docs/ROADMAP.md`)](docs/ROADMAP.md)** — Research findings across Basic Fantasy downloads and OSR variants, architectural audit, and implementation roadmap (Milestones v1.3 through v2.0).
-- **[Developer Diary (`docs/DEV_DIARY.md`)](docs/DEV_DIARY.md)** — Architectural trade-offs, mathematical invariants, zero-JS HTML/form patterns, and design decisions behind Milestone 1.3 (house rules, guided advancement, slot encumbrance, offline typography, and ink-saver print theme).
+- **[Developer Diary (`docs/DEV_DIARY.md`)](docs/DEV_DIARY.md)** — Architectural trade-offs, mathematical invariants, zero-JS HTML/form patterns, and design decisions behind Milestones 1.3 and 1.4 (`ADR-0001`–`ADR-0002`).
 - **[Plugin Architecture (`docs/PLUGIN_ARCHITECTURE.md`)](docs/PLUGIN_ARCHITECTURE.md)** — Authoring guide, schema definitions, and runtime loading mechanics for declarative JSON plugin bundles and Python hooks.
 - **[Postmortem & Case Study (`docs/POSTMORTEM.md`)](docs/POSTMORTEM.md)** — Retrospective analysis of the agentic development process implementing text-documented rules and logic, detailing what went well and what did not, establishing best practices for agentic application engineering.
 - **[ADR 0001: Milestone 1.4 Plan (`docs/ADR-0001-milestone-1.4-supplements-and-funnel-play.md`)](docs/ADR-0001-milestone-1.4-supplements-and-funnel-play.md)** — Architectural decision record planning Milestone 1.4 (Level-0 funnel play, quasi-classes, cantrips, point-buy, gold shop, and monster-as-PC schema).
+- **[ADR 0002: Quasi-Classes (`docs/ADR-0002-pr-2.2-quasi-classes.md`)](docs/ADR-0002-pr-2.2-quasi-classes.md)** — Approved/implemented design for declarative quasi-class overlays (`quasi_classes/*.json`), flat `xp_surcharge_pct`, and read-only `/extensions` discovery.
+- **[ADR 0003: Secondary Skills & Cantrips (`docs/ADR-0003-pr-2.3-mechanical-backgrounds-and-cantrips.md`)](docs/ADR-0003-pr-2.3-mechanical-backgrounds-and-cantrips.md)** — Approved/implemented design for opt-in secondary skills badges and 0-level cantrips/orisons (`char["cantrips_known"]`).
+- **[Summary: Illusionist & Expanded Spells (`docs/SUMMARY-illusionist-and-expanded-spells.md`)](docs/SUMMARY-illusionist-and-expanded-spells.md)** — Summary of the Illusionist supplement bundle and initial Druid/Necromancer spell expansions (plus post-alignment notes).
 
 ---
 

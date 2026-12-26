@@ -34,8 +34,8 @@
       {
         "name": "Purify Food and Water",
         "range": "10'",
-        "duration": "Permanent",
-        "desc": "Renders spoiled or poisoned rations and water safe to consume (shared Cleric spell)."
+        "duration": "Instant",
+        "desc": "Purifies ~2 lbs of food/drink per caster level; ruins unholy water (shared Cleric spell)."
       },
       {
         "name": "Shillelagh",
@@ -45,9 +45,9 @@
       },
       {
         "name": "Speak with Animals",
-        "range": "30'",
-        "duration": "6 turns",
-        "desc": "Allows simple conversation with normal beasts (shared Cleric spell)."
+        "range": "Special",
+        "duration": "1 turn/4 lvls",
+        "desc": "Speak with normal or giant animals in sight and hearing; switch species 1/round (shared Cleric spell)."
       },
       {
         "name": "Animal Friendship",
@@ -59,19 +59,19 @@
         "name": "Create Water",
         "range": "10'",
         "duration": "Permanent",
-        "desc": "Conjures 2 gallons of clean, drinkable spring water per caster level."
+        "desc": "Creates 1 gallon of clean, drinkable water per caster level (shared Cleric spell)."
       },
       {
         "name": "Detect Magic",
         "range": "60'",
         "duration": "2 turns",
-        "desc": "Reveals magical enchantments and auras within range (shared Cleric & Magic-User spell)."
+        "desc": "Reveals enchanted objects and creatures with a pale glow; invisible things show as amorphous fog (-2 to attack; shared Cleric & Magic-User spell)."
       },
       {
         "name": "Light",
         "range": "120'",
         "duration": "6 turns + 1/lvl",
-        "desc": "Creates bright illumination (20' radius) or blinds a creature (save vs. Spells; shared Cleric & Magic-User spell)."
+        "desc": "Creates 30' bright + 20' dim radius, or blinds a target (save vs. Death Ray; reversible: Darkness; shared Cleric & Magic-User spell)."
       },
       {
         "name": "Predict Weather",
@@ -81,9 +81,9 @@
       },
       {
         "name": "Resist Cold",
-        "range": "30'",
-        "duration": "6 turns",
-        "desc": "Grants +2 saves vs. cold and halves cold damage (shared Cleric spell)."
+        "range": "Touch",
+        "duration": "1 round/lvl",
+        "desc": "Immunity to normal cold; +3 saves and half damage vs. magical cold (1/4 on save; shared Cleric spell)."
       }
     ],
     "2": [
@@ -92,6 +92,12 @@
         "range": "Touch",
         "duration": "4 rounds + 1/lvl",
         "desc": "Hardens skin like oak bark for +1 AC and saves."
+      },
+      {
+        "name": "Charm Animal",
+        "range": "60'",
+        "duration": "lvl + 1d4 rounds",
+        "desc": "Charms 1 HD of normal or giant animals per caster level (no save for normal/giant; shared Cleric spell)."
       },
       {
         "name": "Charm Person or Mammal",
@@ -103,7 +109,7 @@
         "name": "Cure Light Wounds",
         "range": "Touch",
         "duration": "Instant",
-        "desc": "Restores 1d6+1 hit points (shared Cleric spell)."
+        "desc": "Heals 1d6+1 HP (reversible: Cause Light Wounds, attack roll, 1d6+1 dmg; inverted on undead; shared Cleric spell)."
       },
       {
         "name": "Heat Metal",
@@ -113,21 +119,21 @@
       },
       {
         "name": "Detect Evil",
-        "range": "120'",
-        "duration": "6 turns",
-        "desc": "Highlights evil intent, traps, or enchanted objects (shared Cleric spell)."
+        "range": "60'",
+        "duration": "1 round/lvl",
+        "desc": "Reveals overwhelming evil aura on creatures, objects, or areas (reversible: Detect Good; shared Cleric & Magic-User spell)."
       },
       {
         "name": "Find Traps",
         "range": "30'",
-        "duration": "2 turns",
-        "desc": "Causes magical and mechanical traps to glow dimly (shared Cleric spell)."
+        "duration": "3 turns",
+        "desc": "Mechanical and magical traps glow greenish-blue within 30' (shared Cleric spell)."
       },
       {
         "name": "Hold Person",
         "range": "180'",
-        "duration": "9 turns",
-        "desc": "Paralyzes up to 1d4 humanoids (save vs. Spells; shared Cleric spell)."
+        "duration": "2d8 turns",
+        "desc": "Paralyzes 1 humanoid (save -2) or 1d4 humanoids of ogre size or smaller (shared Cleric & Magic-User spell)."
       },
       {
         "name": "Obscuring Mist",
@@ -142,10 +148,16 @@
         "desc": "Creates a bright flame in the caster's palm that sheds light or can be hurled for 1d4+1 fire damage."
       },
       {
+        "name": "Resist Fire",
+        "range": "Touch",
+        "duration": "1 round/lvl",
+        "desc": "Immunity to normal heat/fire; +3 saves and half damage vs. magical fire (1/4 on save; shared Cleric spell)."
+      },
+      {
         "name": "Silence 15' Radius",
-        "range": "180'",
-        "duration": "12 turns",
-        "desc": "Prevents all sound and spellcasting inside the zone (shared Cleric spell)."
+        "range": "360'",
+        "duration": "2 rounds/lvl",
+        "desc": "15' radius total silence blocking sound and spellcasting (save vs. Spells if unwilling/held; shared Cleric spell)."
       },
       {
         "name": "Slow Poison",
@@ -168,6 +180,12 @@
         "desc": "Summons outdoor lightning bolts dealing 2d8 + 1d8/lvl damage."
       },
       {
+        "name": "Growth of Animals",
+        "range": "60' + 10'/lvl",
+        "duration": "1 turn/lvl",
+        "desc": "Doubles animal size (8x weight), 2x damage, +2 AC, and 2x carrying capacity (shared Cleric spell)."
+      },
+      {
         "name": "Hold Animal",
         "range": "80'",
         "duration": "2 rounds/lvl",
@@ -183,25 +201,25 @@
         "name": "Cure Disease",
         "range": "Touch",
         "duration": "Instant",
-        "desc": "Cures any mundane or magical affliction (shared Cleric spell)."
+        "desc": "Cures diseases and parasites (reversible: Cause Disease, 1d10 days, -2 atk/AC/saves; shared Cleric spell)."
       },
       {
         "name": "Locate Object",
-        "range": "120'",
-        "duration": "6 turns",
-        "desc": "Senses the direction of a known or described item (shared Cleric spell)."
+        "range": "360'",
+        "duration": "1 round/lvl",
+        "desc": "Senses direction to a known or clearly pictured object; blocked by thin lead or gold (shared Cleric & Magic-User spell)."
       },
       {
-        "name": "Plant Growth",
+        "name": "Growth of Plants",
         "range": "120'",
         "duration": "Permanent",
-        "desc": "Causes normal brush and vines to swell into an impassable thorny thicket."
+        "desc": "Overgrows 1,000 sq ft per 5 levels, slowing movement to 5'/round (reversible: Shrink Plants; shared Magic-User spell)."
       },
       {
         "name": "Remove Curse",
         "range": "Touch",
         "duration": "Instant",
-        "desc": "Breaks a single curse on a creature or item (shared Cleric spell)."
+        "desc": "Removes curses (reversible: Bestow Curse, save vs. Spells; shared Cleric & Magic-User spell)."
       },
       {
         "name": "Snare",
@@ -211,15 +229,15 @@
       },
       {
         "name": "Speak with Plants",
-        "range": "30'",
-        "duration": "3 turns",
-        "desc": "Allows simple conversation with normal plants and commands minor undergrowth."
+        "range": "20'",
+        "duration": "1 turn",
+        "desc": "Allows conversation with a single normal or animate plant (shared Cleric spell)."
       },
       {
         "name": "Water Breathing",
-        "range": "30'",
+        "range": "Touch",
         "duration": "6 turns/lvl",
-        "desc": "Enables the recipient to breathe underwater freely as if on land."
+        "desc": "Enables the recipient to breathe underwater freely as if on land (shared Magic-User spell)."
       }
     ],
     "4": [
@@ -227,13 +245,13 @@
         "name": "Cure Serious Wounds",
         "range": "Touch",
         "duration": "Instant",
-        "desc": "Restores 2d6+2 hit points (shared Cleric spell)."
+        "desc": "Heals 2d6 + 1/lvl HP (reversible: Cause Serious Wounds, attack roll; shared Cleric spell)."
       },
       {
         "name": "Dispel Magic",
         "range": "120'",
         "duration": "Instant",
-        "desc": "Cancels magical effects in a 20' cube (shared Magic-User spell)."
+        "desc": "Cancels magic on a target or 20' cube (5% failure chance per level above caster; shared Cleric & Magic-User spell)."
       },
       {
         "name": "Hallucinatory Forest",
@@ -255,35 +273,41 @@
       },
       {
         "name": "Ice Storm",
-        "range": "120'",
+        "range": "300' + 30'/lvl",
         "duration": "1 round",
-        "desc": "Pummels a 20' area with hail dealing 3d6 cold damage (shared Magic-User spell)."
+        "desc": "20' radius by 40' tall hailstorm dealing 5d6 cold damage (save vs. Spells for half; shared Magic-User spell)."
       },
       {
         "name": "Neutralize Poison",
         "range": "Touch",
         "duration": "Instant",
-        "desc": "Detoxifies venoms and saves poisoned victims (shared Cleric spell)."
+        "desc": "Neutralizes poison; revives slain within 10 rounds at 1 HP (reversible: Poison; shared Cleric spell)."
       },
       {
         "name": "Polymorph Self",
         "range": "Self",
-        "duration": "6 turns + 1/lvl",
-        "desc": "Transforms the caster into another creature form (shared Magic-User spell)."
+        "duration": "1 hour/lvl",
+        "desc": "Assumes physical form of a creature up to caster level HD (no breath or spell abilities; shared Magic-User spell)."
       },
       {
         "name": "Protection from Evil 10' Radius",
         "range": "Touch",
-        "duration": "12 turns",
-        "desc": "Shields a group against evil creatures (shared Cleric spell)."
+        "duration": "1 turn/lvl",
+        "desc": "As Protection from Evil in a 10' radius (reversible: Protection from Good 10' Radius; shared Cleric & Magic-User spell)."
+      },
+      {
+        "name": "Sticks to Snakes",
+        "range": "120'",
+        "duration": "6 turns",
+        "desc": "Turns sticks into 1d4 HD of normal snakes per 4 caster levels (shared Cleric spell)."
       }
     ],
     "5": [
       {
         "name": "Insect Plague",
-        "range": "360'",
-        "duration": "1 turn/lvl",
-        "desc": "Summons a massive cloud of biting locusts."
+        "range": "300' + 30'/lvl",
+        "duration": "1 round/lvl",
+        "desc": "Summons 1 locust swarm per 3 caster levels (max 6 swarms; shared Cleric spell)."
       },
       {
         "name": "Transmute Rock to Mud",
@@ -300,8 +324,8 @@
       {
         "name": "Commune",
         "range": "Self",
-        "duration": "3 rounds",
-        "desc": "Ask three yes-or-no questions of nature spirits or the wild powers (shared Cleric spell)."
+        "duration": "1 round/lvl",
+        "desc": "Nature deity or spirit answers 1 yes/no question per caster level (1 turn ritual; shared Cleric spell)."
       },
       {
         "name": "Control Winds",
@@ -312,8 +336,14 @@
       {
         "name": "Reincarnate",
         "range": "Touch",
-        "duration": "Permanent",
-        "desc": "Returns a fallen spirit to life in a newly formed woodland creature or humanoid body."
+        "duration": "Instant",
+        "desc": "Returns a humanoid dead 7 days or less in a rolled new body (-1 level or -2 CON; shared Magic-User spell)."
+      },
+      {
+        "name": "Wall of Fire",
+        "range": "60'",
+        "duration": "Concentration",
+        "desc": "Creates a curtain or ring of fire blocking sight and burning those who pass through (shared Cleric & Magic-User spell)."
       },
       {
         "name": "Wall of Thorns",
@@ -350,14 +380,14 @@
       {
         "name": "Heal",
         "range": "Touch",
-        "duration": "Instant",
-        "desc": "Restores all but 1d4 lost hit points and clears maladies (shared Cleric spell)."
+        "duration": "Permanent",
+        "desc": "Cures all wounds (leaving 1d4 lost HP) and maladies (reversible: Harm; shared Cleric spell)."
       },
       {
         "name": "Speak with Monsters",
-        "range": "30'",
-        "duration": "3 turns",
-        "desc": "Converse with any intelligent or monstrous creature (shared Cleric spell)."
+        "range": "Special",
+        "duration": "1 turn/5 lvls",
+        "desc": "Speak with any living monster in sight and hearing; switch species 1/round (shared Cleric spell)."
       }
     ]
   }

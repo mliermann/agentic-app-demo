@@ -3850,7 +3850,9 @@ def render_spells_page(
             f'<td style="text-align:right;white-space:nowrap;">'
             f'<div class="spell-action-group">'
             f'<a href="/spells?sid={sid_q}&amp;list={quote(lid)}#spell-workspace" class="btn {"btn-primary" if lid == active_id else "btn-subtle"} btn-sm">{"Viewing" if lid == active_id else "View / Edit"}</a>'
-            f'<a href="/export/spells/json?list={quote(lid)}" class="btn btn-subtle btn-sm">Export JSON</a>'
+            f'<a href="/export/spells/html?list={quote(lid)}" class="btn btn-subtle btn-sm">Print</a>'
+            f'<a href="/export/spells/pdf?list={quote(lid)}" class="btn btn-subtle btn-sm">PDF</a>'
+            f'<a href="/export/spells/json?list={quote(lid)}" class="btn btn-subtle btn-sm">JSON</a>'
             f'{reset_or_del}'
             f'</div></td></tr>'
         )
@@ -4047,6 +4049,10 @@ def render_spells_page(
               </div>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <a href="/export/spells/html?list={quote(active_id)}" class="btn btn-primary btn-sm">Printable HTML</a>
+              <a href="/export/spells/html?list={quote(active_id)}&amp;print_mode=ink_saver" class="btn btn-subtle btn-sm">Ink-Saver Print</a>
+              <a href="/export/spells/pdf?list={quote(active_id)}" class="btn btn-subtle btn-sm">PDF</a>
+              <a href="/export/spells/pdf?list={quote(active_id)}&amp;print_mode=ink_saver" class="btn btn-subtle btn-sm">Ink-Saver PDF</a>
               <a href="/export/spells/json?list={quote(active_id)}" class="btn btn-subtle btn-sm">Export JSON</a>
               {header_reset_btn}
             </div>
@@ -4160,7 +4166,11 @@ def render_spells_page(
         <h1>Spell Lists</h1>
         <p class="masthead-lead">View, search, edit, clone, import, export, and create spell lists across all core, plugin, and custom traditions. Edits save safely to a writable overlay directory (<span class="mono">custom_spells/</span>) so core SRD and plugin files stay untouched and can always be reset.</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <a href="/export/spells/json" class="btn btn-primary">Export All Spell Lists (JSON)</a>
+          <a href="/export/spells/html" class="btn btn-primary">Printable All Lists</a>
+          <a href="/export/spells/html?print_mode=ink_saver" class="btn btn-subtle">Ink-Saver Print</a>
+          <a href="/export/spells/pdf" class="btn btn-subtle">PDF (All Lists)</a>
+          <a href="/export/spells/pdf?print_mode=ink_saver" class="btn btn-subtle">Ink-Saver PDF</a>
+          <a href="/export/spells/json" class="btn btn-subtle">Export All (JSON)</a>
           <a href="/extensions?sid={sid_q}" class="btn btn-subtle">Data &amp; Plugins</a>
           <a href="/?sid={sid_q}" class="btn btn-subtle">Back to Generator</a>
         </div>
@@ -4246,4 +4256,139 @@ def render_spells_page(
     {workspace_html}
     """
     return layout("Spell Lists", "spells", sid, body, notice)
+
+
+def render_spell_list_print_html(
+    game: GameData,
+    list_id: str = "",
+    print_mode: str = "standard",
+) -> str:
+    """Standalone archival US Letter printable HTML view for one or all spell lists (zero JS)."""
+    is_ink_saver = print_mode == "ink_saver"
+    body_cls = ' class="ink-saver"' if is_ink_saver else ""
+    target_id = list_id.strip().lower()
+
+    if target_id:
+        list_ids = [target_id] if target_id in game.spells else []
+        meta = game.spell_list_meta.get(target_id) or {}
+        doc_title = f"{meta.get('name') or target_id.replace('_', ' ').title()} Spell List"
+        q_part = f"?list={quote(target_id)}"
+        q_amp = f"{q_part}&amp;"
+    else:
+        list_ids = sorted(
+            game.spells.keys(),
+            key=lambda lid: (
+                {"core": 0, "plugin": 1, "custom": 2}.get(str((game.spell_list_meta.get(lid) or {}).get("origin", "custom")), 3),
+                str((game.spell_list_meta.get(lid) or {}).get("name", lid)).lower(),
+            ),
+        )
+        doc_title = "Complete Spell Lists Grimoire"
+        q_part = ""
+        q_amp = "?"
+
+    total_all_spells = sum(
+        len(v) for lid in list_ids for v in (game.spells.get(lid) or {}).values() if isinstance(v, list)
+    )
+
+    articles: list[str] = []
+    for idx, lid in enumerate(list_ids):
+        meta = game.spell_list_meta.get(lid) or {}
+        lname = str(meta.get("name") or lid.replace("_", " ").title())
+        ldesc = str(meta.get("description") or "")
+        lsource = str(meta.get("source") or "")
+        levels = game.spells.get(lid) or {}
+        lv_keys = sorted(levels.keys(), key=lambda x: int(x) if str(x).isdigit() else 999)
+        total_sp = sum(len(levels[k]) for k in lv_keys if isinstance(levels.get(k), list))
+        lv_summary = ", ".join(f"L{k}: {len(levels[k])}" for k in lv_keys if levels.get(k)) or "Empty"
+
+        sections: list[str] = []
+        for lv_k in lv_keys:
+            sp_list = levels.get(lv_k) or []
+            if not sp_list:
+                continue
+            heading = (
+                f"Level 0 — Cantrips &amp; Orisons ({len(sp_list)})"
+                if str(lv_k) == "0"
+                else f"Level {e(lv_k)} Spells ({len(sp_list)})"
+            )
+            rows = "".join(
+                f'<tr>'
+                f'<td style="width:20%;white-space:nowrap;"><strong>{e(sp.get("name", ""))}</strong></td>'
+                f'<td class="mono" style="width:12%;white-space:nowrap;font-size:0.72rem;">{e(sp.get("range", "") or "—")}</td>'
+                f'<td class="mono" style="width:14%;white-space:nowrap;font-size:0.72rem;">{e(sp.get("duration", "") or "—")}</td>'
+                f'<td style="font-size:0.75rem;line-height:1.35;">{e(sp.get("desc", ""))}</td>'
+                f'</tr>'
+                for sp in sp_list
+            )
+            sections.append(
+                f'<div class="cs-block spell-print-section">'
+                f'<div class="cs-block-title">{heading}</div>'
+                f'<table class="spell-print-table">'
+                f'<thead><tr><th>Spell</th><th>Range</th><th>Duration</th><th>Description</th></tr></thead>'
+                f'<tbody>{rows}</tbody>'
+                f'</table></div>'
+            )
+
+        if not sections:
+            sections.append('<p style="font-size:0.86rem;color:var(--ink-muted);">No spells recorded in this spell list.</p>')
+
+        break_cls = " spell-print-page-break" if idx > 0 else ""
+        articles.append(
+            f'<article class="spell-print-sheet{break_cls}">'
+            f'<div class="po-header">'
+            f'<div>'
+            f'<div class="cs-name" style="font-size:1.55rem;">{e(lname)} Spell List</div>'
+            f'<div class="cs-meta">'
+            f'ID: <span class="mono">{e(lid)}</span>'
+            f'{(" · " + e(lsource)) if lsource else ""}'
+            f'{("<br>" + e(ldesc)) if ldesc else ""}'
+            f'</div></div>'
+            f'<div class="cs-xp-box" style="min-width:170px;">'
+            f'Total Spells: {total_sp}<br>'
+            f'Levels: {e(lv_summary)}<br>'
+            f'Origin: {e(str(meta.get("origin", "custom")).title())}'
+            f'</div></div>'
+            f'{"".join(sections)}'
+            f'<div class="cs-footer">'
+            f'<span>Basic Fantasy RPG · {e(lname)} Spell List</span>'
+            f'<span>{total_sp} spell{"s" if total_sp != 1 else ""} · Print Mode: {"Ink-Saver B&W" if is_ink_saver else "Standard"}</span>'
+            f'</div></article>'
+        )
+
+    other_mode_href = (
+        f"/export/spells/html{q_part}"
+        if is_ink_saver
+        else f"/export/spells/html{q_amp}print_mode=ink_saver"
+    )
+    other_mode_lbl = "Standard Print" if is_ink_saver else "Ink-Saver B&W"
+    pdf_href = f"/export/spells/pdf{q_amp}print_mode=ink_saver" if is_ink_saver else f"/export/spells/pdf{q_part}"
+    pdf_other_href = f"/export/spells/pdf{q_part}" if is_ink_saver else f"/export/spells/pdf{q_amp}print_mode=ink_saver"
+    pdf_other_lbl = "Standard PDF" if is_ink_saver else "Ink-Saver PDF"
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{e(doc_title)} — Basic Fantasy Spell Lists</title>
+  <style>{CSS}</style>
+</head>
+<body{body_cls} style="background:#FFFFFF;padding:16px;">
+  <div class="sheet-toolbar">
+    <div>
+      <strong>{e(doc_title)}</strong><br>
+      <span style="font-size:0.84rem;color:var(--ink-2);">
+        {len(list_ids)} list{"s" if len(list_ids) != 1 else ""} · {total_all_spells} total spell{"s" if total_all_spells != 1 else ""} · {'Ink-Saver B&W Mode' if is_ink_saver else 'Standard Archival Mode'}
+      </span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+      <a href="{other_mode_href}" class="btn btn-subtle btn-sm">{other_mode_lbl}</a>
+      <a href="{pdf_href}" class="btn btn-primary btn-sm">Download PDF</a>
+      <a href="{pdf_other_href}" class="btn btn-subtle btn-sm">{pdf_other_lbl}</a>
+      <span class="mono" style="font-size:0.78rem;color:var(--ink-muted);margin-left:6px;">Ctrl+P / Cmd+P to print</span>
+    </div>
+  </div>
+  {''.join(articles) or '<article class="spell-print-sheet"><p>Spell list not found.</p></article>'}
+</body>
+</html>"""
+
 

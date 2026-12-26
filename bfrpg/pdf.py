@@ -1128,3 +1128,170 @@ def export_funnel_squad_pdf(
         _draw_peon_card_on_canvas(canvas, x, y, card_w, card_h, peon, game, card_num=idx + 1)
 
     return canvas.to_bytes()
+
+
+def _draw_spell_list_on_canvas(
+    c: _PdfCanvas,
+    game: GameData,
+    list_id: str,
+    page_footer_label: str = "Basic Fantasy RPG · Spell Lists Grimoire",
+) -> None:
+    """Render one spell list (levels sorted numerically) onto the PDF canvas with pagination."""
+    meta = game.spell_list_meta.get(list_id) or {}
+    lname = str(meta.get("name") or list_id.replace("_", " ").title())
+    ldesc = str(meta.get("description") or "")
+    lsource = str(meta.get("source") or "")
+    levels = game.spells.get(list_id) or {}
+    lv_keys = sorted(levels.keys(), key=lambda x: int(x) if str(x).isdigit() else 999)
+    total_sp = sum(len(levels[k]) for k in lv_keys if isinstance(levels.get(k), list))
+
+    x0 = MARGIN_X
+    y = MARGIN_TOP
+    footer_y = PAGE_HEIGHT - MARGIN_BOTTOM - 12.0
+
+    def draw_footer(cont: bool = False) -> None:
+        c.line(x0, footer_y - 5.0, x0 + CONTENT_WIDTH, footer_y - 5.0, color=c.clr_rule, width=0.5)
+        lbl = f"{page_footer_label} (continued)" if cont else page_footer_label
+        c.text(x0, footer_y, lbl, font_key="mono", size=7.2, color=c.clr_muted)
+        c.text(x0 + CONTENT_WIDTH, footer_y, f"{lname}  ·  {total_sp} spells", font_key="mono", size=7.2, color=c.clr_muted, align="right")
+
+    # Header band
+    box_w = 148.0
+    title_w = CONTENT_WIDTH - box_w - 12.0
+    c.text(
+        x0,
+        y,
+        _truncate_text(f"{lname} Spell List", title_w, "serif_bold", 18.0),
+        font_key="serif_bold",
+        size=18.0,
+        color=c.clr_ink,
+    )
+    meta_line = f"ID: {list_id}" + (f"  |  {lsource}" if lsource else "")
+    c.text(x0, y + 23.0, _truncate_text(meta_line, title_w, "sans_bold", 8.2), font_key="sans_bold", size=8.2, color=c.clr_ink_2)
+    if ldesc:
+        c.text(x0, y + 34.5, _truncate_text(ldesc, title_w, "sans", 7.8), font_key="sans", size=7.8, color=c.clr_muted)
+
+    rx = x0 + CONTENT_WIDTH - box_w
+    lv_summary = ", ".join(f"L{k}:{len(levels[k])}" for k in lv_keys if levels.get(k)) or "Empty"
+    c.rect(rx, y, box_w, 44.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.7)
+    c.text(rx + 8, y + 5.5, f"Total Spells: {total_sp}", font_key="mono_bold", size=7.8, color=c.clr_accent)
+    c.text(rx + 8, y + 17.5, _truncate_text(f"Levels: {lv_summary}", box_w - 16, "mono", 6.8), font_key="mono", size=6.8, color=c.clr_ink)
+    c.text(rx + 8, y + 29.5, f"Origin: {str(meta.get('origin', 'custom')).title()}", font_key="mono", size=6.8, color=c.clr_muted)
+
+    y += 50.0
+    c.line(x0, y, x0 + CONTENT_WIDTH, y, color=c.clr_accent, width=1.4)
+    y += 10.0
+
+    cols = [
+        ("Spell", 118.0),
+        ("Range", 66.0),
+        ("Duration", 74.0),
+        ("Description", CONTENT_WIDTH - 258.0),
+    ]
+
+    def draw_table_header() -> None:
+        nonlocal y
+        c.rect(x0, y, CONTENT_WIDTH, 14.0, fill=c.clr_bg_box, stroke=c.clr_rule, line_width=0.5)
+        cx = x0
+        for label, cw in cols:
+            c.text(cx + 4, y + 3.2, label, font_key="sans_bold", size=7.2, color=c.clr_ink)
+            cx += cw
+        y += 14.0
+
+    def ensure_space(needed_h: float, repeat_header: bool = True) -> None:
+        nonlocal y
+        if y + needed_h > footer_y - 10.0 and y > MARGIN_TOP + 40.0:
+            draw_footer(cont=True)
+            c.new_page()
+            y = MARGIN_TOP
+            c.text(x0, y, f"{lname} Spell List (continued)", font_key="serif_bold", size=11.5, color=c.clr_ink)
+            y += 15.0
+            c.line(x0, y, x0 + CONTENT_WIDTH, y, color=c.clr_rule, width=0.7)
+            y += 7.0
+            if repeat_header:
+                draw_table_header()
+
+    if not lv_keys:
+        c.text(x0 + 4, y + 6.0, "No spells recorded in this spell list.", font_key="sans", size=8.5, color=c.clr_muted)
+        draw_footer(cont=False)
+        return
+
+    for lv_k in lv_keys:
+        sp_list = levels.get(lv_k) or []
+        if not sp_list:
+            continue
+        heading = (
+            f"Level 0 -- Cantrips & Orisons ({len(sp_list)})"
+            if str(lv_k) == "0"
+            else f"Level {lv_k} Spells ({len(sp_list)})"
+        )
+        ensure_space(46.0, repeat_header=False)
+        y = c.section_title(x0, y, CONTENT_WIDTH, heading)
+        draw_table_header()
+
+        for idx, sp in enumerate(sp_list):
+            sp_name = str(sp.get("name") or "")
+            sp_range = str(sp.get("range") or "-")
+            sp_dur = str(sp.get("duration") or "-")
+            sp_desc = str(sp.get("desc") or "")
+
+            name_lines = _wrap_text(sp_name, cols[0][1] - 8.0, "sans_bold", 7.3)
+            range_lines = _wrap_text(sp_range, cols[1][1] - 8.0, "mono", 6.6)
+            dur_lines = _wrap_text(sp_dur, cols[2][1] - 8.0, "mono", 6.6)
+            desc_lines = _wrap_text(sp_desc, cols[3][1] - 8.0, "sans", 7.0)
+            max_lines = max(len(name_lines), len(range_lines), len(dur_lines), len(desc_lines), 1)
+            row_h = max(14.0, max_lines * 9.0 + 5.0)
+
+            ensure_space(row_h, repeat_header=True)
+            bg = c.clr_bg_alt if idx % 2 == 0 else c.clr_white
+            c.rect(x0, y, CONTENT_WIDTH, row_h, fill=bg, stroke=c.clr_rule_light, line_width=0.35)
+
+            cx = x0
+            for ln_i, ln in enumerate(name_lines):
+                c.text(cx + 4, y + 3.0 + ln_i * 9.0, ln, font_key="sans_bold", size=7.3, color=c.clr_ink)
+            cx += cols[0][1]
+            for ln_i, ln in enumerate(range_lines):
+                c.text(cx + 4, y + 3.3 + ln_i * 9.0, ln, font_key="mono", size=6.6, color=c.clr_ink_2)
+            cx += cols[1][1]
+            for ln_i, ln in enumerate(dur_lines):
+                c.text(cx + 4, y + 3.3 + ln_i * 9.0, ln, font_key="mono", size=6.6, color=c.clr_ink_2)
+            cx += cols[2][1]
+            for ln_i, ln in enumerate(desc_lines):
+                c.text(cx + 4, y + 3.2 + ln_i * 9.0, ln, font_key="sans", size=7.0, color=c.clr_ink_2)
+            y += row_h
+        y += 8.0
+
+    draw_footer(cont=False)
+
+
+def export_spells_pdf(
+    game: GameData,
+    list_id: str = "",
+    ink_saver: bool = False,
+) -> bytes:
+    """Render one spell list (or all loaded spell lists) as a printable US Letter PDF."""
+    target_id = list_id.strip().lower()
+    if target_id:
+        meta = game.spell_list_meta.get(target_id) or {}
+        lname = str(meta.get("name") or target_id.replace("_", " ").title())
+        canvas = _PdfCanvas(title=f"{lname} Spell List - Basic Fantasy RPG", ink_saver=ink_saver)
+        _draw_spell_list_on_canvas(canvas, game, target_id)
+        return canvas.to_bytes()
+
+    all_ids = sorted(
+        game.spells.keys(),
+        key=lambda lid: (
+            {"core": 0, "plugin": 1, "custom": 2}.get(str((game.spell_list_meta.get(lid) or {}).get("origin", "custom")), 3),
+            str((game.spell_list_meta.get(lid) or {}).get("name", lid)).lower(),
+        ),
+    )
+    canvas = _PdfCanvas(title="Basic Fantasy RPG - All Spell Lists", ink_saver=ink_saver)
+    if not all_ids:
+        canvas.text(MARGIN_X, MARGIN_TOP, "No spell lists loaded.", font_key="serif_bold", size=14.0, color=canvas.clr_ink)
+        return canvas.to_bytes()
+    for idx, lid in enumerate(all_ids):
+        if idx > 0:
+            canvas.new_page()
+        _draw_spell_list_on_canvas(canvas, game, lid, page_footer_label="Basic Fantasy RPG · Complete Spell Lists Grimoire")
+    return canvas.to_bytes()
+

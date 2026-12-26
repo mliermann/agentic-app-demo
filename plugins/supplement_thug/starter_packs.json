@@ -1,0 +1,22 @@
+{
+  "thug": {
+    "label": "Thug Pack",
+    "armor": "leather",
+    "shield": "none",
+    "weapons": [
+      "club",
+      "shortsword",
+      "dagger"
+    ],
+    "gear": [
+      "backpack",
+      "crowbar",
+      "rope_50",
+      "torches_6",
+      "rations_dry",
+      "waterskin",
+      "flint_steel",
+      "sack_large"
+    ]
+  }
+}

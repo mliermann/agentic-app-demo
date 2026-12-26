@@ -22,11 +22,13 @@ plugins/
   <bundle_id>/            Declarative JSON supplement bundle (zero Python!)
     plugin.json           Required manifest
     classes/*.json        Optional class definitions (same schema as data/classes/)
+    quasi_classes/*.json  Optional quasi-class overlay definitions (ADR-0002)
     races/*.json          Optional race definitions (same schema as data/races/)
     encounters/*.json     Optional encounter definitions (same schema as data/encounters/)
     random_tables/*.json  Optional random table sets handled by RandomTableHandler
     random_tables.json    Optional JSON array of random table sets
     hit_dice_overrides.json Optional {class_id: hit_die_int} overrides (disables race HD cap)
+    cantrip_slots.json    Optional 0-level cantrip/orison slot tables (ADR-0003)
     spells.json           Optional spellbooks keyed by spell_type -> level -> list
     starter_packs.json    Optional starter packs keyed by class_id
     weapons.json          Optional array of extra weapon definitions
@@ -34,6 +36,8 @@ plugins/
     roll_methods.json     Optional array of extra ability-roll method definitions
   <hook_id>.py            Optional Python hook plugin (e.g. class_familiars.py) for dynamic rules/callbacks
 ```
+
+Custom editable spell list overlays live under `BFRPG_STORAGE_DIR/custom_data/spells/` in split-storage deployments (or `data/custom_spells/` when storage and data directories coincide) and layer over `data/spells.json` and plugin spell lists without mutating read-only files.
 
 ### Runtime Loading Pipeline
 
@@ -132,17 +136,28 @@ Generic validator, roller, and formatter powering both JSON plugin table sets an
 | --- | --- | --- | --- |
 | `plugins/supplement_assassin/` | `supplement_assassin` | JSON Bundle | Assassin class (L1–20), starter pack |
 | `plugins/supplement_barbarian/` | `supplement_barbarian` | JSON Bundle | Barbarian class (L1–20), starter pack |
+| `plugins/supplement_cantrips/` | `supplement_cantrips` | JSON Bundle | 0-Level Cantrips & Orisons (`magic_user`, `cleric`, `druid`, `necromancer`) + `cantrip_slots.json` |
+| `plugins/supplement_dokkalfar/` | `supplement_dokkalfar` | JSON Bundle | Dokkalfar race |
 | `plugins/supplement_druid/` | `supplement_druid` | JSON Bundle | Druid class (L1–20), Druid spells (L1–6), starter pack |
+| `plugins/supplement_extra_classes/` | `supplement_extra_classes` | JSON Bundle | Atlantean System extra races (3: `druas`, `nethermen`, `zephyr`) & classes (28) |
 | `plugins/supplement_gnome/` | `supplement_gnome` | JSON Bundle | Gnome race |
+| `plugins/supplement_half_humans/` | `supplement_half_humans` | JSON Bundle | Half-Elf, Half-Ogre & Half-Orc races (3) |
+| `plugins/supplement_illusionist/` | `supplement_illusionist` | JSON Bundle | Illusionist class (L1–20), 60 Illusionist spells (L1–6), starter pack |
 | `plugins/supplement_necromancer/` | `supplement_necromancer` | JSON Bundle | Necromancer class (L1–20), Necromancer spells (L1–6), starter pack |
+| `plugins/supplement_new_races/` | `supplement_new_races` | JSON Bundle | Bisren, Canein, Chelonian, Faun & Phaerim races (5) |
+| `plugins/supplement_quasi_classes/` | `supplement_quasi_classes` | JSON Bundle | 7 curated quasi-class overlays (`archer`, `bard`, `holy`, `militia`, `mystic`, `scout`, `swashbuckler`) |
 | `plugins/supplement_rangers_paladins/` | `supplement_rangers_paladins` | JSON Bundle | Ranger & Paladin classes (L1–20), starter packs |
+| `plugins/supplement_secondary_skills/` | `supplement_secondary_skills` | JSON Bundle | Opt-in Secondary Skills & Specialties random table with informational badges |
+| `plugins/supplement_thug/` | `supplement_thug` | JSON Bundle | Thug class (L1–20), starter pack |
+| `plugins/supplement_warlock_bfrpg/` | `supplement_warlock_bfrpg` | JSON Bundle | Warlock (BFRPG) class (L1–20), 52 spells (L1–6, no *Read Magic*), starter pack |
+| `plugins/supplement_witch_bfrpg/` | `supplement_witch_bfrpg` | JSON Bundle | Witch (BFRPG) class (L1–20), 66 spells (L1–6, incl. *Read Magic*), starter pack |
 | `plugins/bx_race_as_class/` | `bx_race_as_class` | JSON Bundle | B/X Dwarf (L1–12), Elf (L1–10, arcane spells L1–5), Halfling (L1–8) |
-| `plugins/adnd_hit_dice/` | `adnd_hit_dice` | JSON Bundle | Optional AD&D Hit Dice overrides (d12 Barbarian, d10 Fighter/Ranger, d8 Cleric/Druid, d6 Thief/Assassin/Bard, d4 Mage/Illusionist/Necromancer) |
+| `plugins/adnd_hit_dice/` | `adnd_hit_dice` | JSON Bundle | Optional AD&D Hit Dice overrides (12 classes) |
 | `plugins/encounter_wilderness_tribes/` | `encounter_wilderness_tribes` | JSON Bundle | Gnoll Pack, Kobold Scouts, Bugbear Band encounters |
 | `plugins/encounter_frontier_folk/` | `encounter_frontier_folk` | JSON Bundle | Nomads, Northern Berserkers, Wandering Cultists encounters |
-| `plugins/encounter_border_raiders/` | `encounter_border_raiders` | JSON Bundle | Optional Lizardfolk Marsh-Raiders & Ogre Toll-Keepers encounters |
+| `plugins/encounter_border_raiders/` | `encounter_border_raiders` | JSON Bundle | Lizardfolk Marsh-Raiders & Ogre Toll-Keepers encounters |
 | `plugins/backgrounds_quirks/` | `backgrounds_quirks` | JSON Bundle | Extended Origins (24), Keepsakes (20), Quirks (16) & Motives (12) + `pocket_curiosities` treasure/trinket tables |
-| `plugins/class_familiars.py` | `class_familiars` | Python Hook | Optional class-appropriate familiars for Magic-Users, Necromancers, Druids & Elven casters (level-scaled HP & link range) |
+| `plugins/class_familiars.py` | `class_familiars` | Python Hook | Optional class-appropriate familiars for Magic-Users, Necromancers, Druids, Illusionists & Elven casters (level-scaled HP & link range) |
 
 ---
 

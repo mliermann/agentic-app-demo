@@ -252,9 +252,15 @@ class GameData:
                     if origin == "core+plugin"
                     else ("Enabled Plugin" if origin == "plugin" else "Core SRD (data/spells.json)")
                 )
+                matched_cls = self.classes.get(sid_key)
+                display_name = (
+                    str(matched_cls["name"])
+                    if isinstance(matched_cls, dict) and matched_cls.get("name")
+                    else sid_key.replace("_", " ").title()
+                )
                 self.spell_list_meta[sid_key] = {
                     "id": sid_key,
-                    "name": sid_key.replace("_", " ").title(),
+                    "name": display_name,
                     "description": "",
                     "origin": origin,
                     "has_override": False,

@@ -29,7 +29,7 @@ Web research across the **Basic Fantasy RPG SRD**, the official **Basic Fantasy 
 Examining `server.py`, `bfrpg/`, `data/`, `plugins/`, and `charts/bfrpg-folio/` shows a remarkably clean core engine (`rules.py`, `plugins.py`, `random_tables.py`, `pdf.py`), alongside specific structural friction points as the codebase has grown:
 
 1. **Monolithic UI & Router Modules:**
-   - `bfrpg/templates.py` (~2,905 lines, ~145 KB) and `server.py` (~1,992 lines, ~91 KB) combine layout chrome, 6 distinct UI views, printable sheets, form action dispatch, export streaming, and JSON REST APIs in two files. Splitting these into focused sub-modules will significantly reduce merge conflicts and cognitive load as new views and exports are added.
+   - `bfrpg/templates.py` (4,394 lines) and `server.py` (3,007 lines) combine layout chrome, 7 distinct UI views, printable sheets, form action dispatch, export streaming, and JSON REST APIs in two files. Splitting these into focused sub-modules will significantly reduce merge conflicts and cognitive load as new views and exports are added.
 2. **Half-Wired Rule Flags & Unmodeled Mechanics:**
    - `char["strict_rules"]` is initialized in `create_random_character()` (`bfrpg/rules.py:395`) but never read or toggled.
    - `char["max_hp_first"]` exists in manual sheet editing (`bfrpg/templates.py:1062`) and `roll_hit_points()`, but is omitted from random generation, `generate_party()`, and `GET|POST /api/{character,party}`.
@@ -103,11 +103,11 @@ Examining `server.py`, `bfrpg/`, `data/`, `plugins/`, and `charts/bfrpg-folio/` 
   - **Built-in Bundle:** Optional, disabled-by-default `plugins/supplement_quasi_classes/` containing 7 curated overlays (`archer`, `bard`, `holy`, `militia`, `mystic`, `scout`, `swashbuckler`; `barbarian` omitted to avoid duplicating `plugins/supplement_barbarian/`).
   - **API, Exports & Metrics:** Added `/api/options` list, `/api/character` validation, JSON/Text/CSV (`Quasi_Class`, `XP_Surcharge_Pct`)/Party/PDF output, conditional generator selector, and `bfrpg_loaded_quasi_classes` metric.
 
-#### 2.3 Mechanical Backgrounds / Secondary Skills & 0-Level Cantrips (`PR 2.3` — ADR Proposed: `docs/ADR-0003-pr-2.3-mechanical-backgrounds-and-cantrips.md`)
+#### 2.3 Mechanical Backgrounds / Secondary Skills & 0-Level Cantrips (`PR 2.3` — Completed per `docs/ADR-0003-pr-2.3-mechanical-backgrounds-and-cantrips.md`)
 - **User Need:** BFRPG *Backgrounds & Specialties* grant mechanical bonuses (`+5` on relevant d20 ability checks), and *0-Level Spells (Cantrips)* give low-level casters utility tricks without unbalancing combat.
-- **Proposed Change (awaiting ADR-0003 review):**
-  - Extend `RandomTableHandler` (`bfrpg/random_tables.py`) to optionally carry `"mechanical_effect"` / `"skill_bonus"` tags so custom or built-in Secondary Skill / Specialty JSON tables render in a **Secondary Skills & Specialties** sheet section alongside narrative notes.
-  - Extend `get_spell_slots()` (`bfrpg/rules.py`) and `spells.json` plugin schema to recognize spell level `"0"` (Cantrips / Orisons), unlocked via a toggleable `plugins/supplement_cantrips/` JSON bundle without clobbering core `classes/*.json` tables.
+- **Implemented:**
+  - Extended `RandomTableHandler` (`bfrpg/random_tables.py`) with optional `"mechanical_effect"` / `"skill_bonus"` informational badges and added opt-in `plugins/supplement_secondary_skills/` (disabled by default) plus trailing `Secondary_Skills` CSV column.
+  - Extended `get_spell_slots()` (`bfrpg/rules.py`), `PluginRegistry.cantrip_slot_rules`, and `spells.json` schema for Level `"0"` cantrips/orisons stored separately in `char["cantrips_known"]` (Option B), shipped via `plugins/supplement_cantrips/` (4 traditions: `magic_user`, `cleric` with 1 Orison at L1, `druid`, `necromancer`). Level-0 peons receive neither.
 
 #### 2.4 Point-Buy Ability Methods, Interactive Gold Shop & Monsters-as-PCs Schema
 - **User Need:** Players want OSR-friendly point buy alongside rolled methods, a way to spend starting gold piece-by-piece in the UI, and support for *Monsters as Player Characters*.
@@ -151,7 +151,7 @@ Examining `server.py`, `bfrpg/`, `data/`, `plugins/`, and `charts/bfrpg-folio/` 
 ### Phase 4 — Architectural Refactoring, Storage Scaling & Multi-Replica Ops (`v2.0`)
 
 #### 4.1 Package Modularization (`bfrpg/ui/` and `bfrpg/routes/`)
-- **Problem:** `bfrpg/templates.py` (2,905 lines) and `server.py` (1,992 lines) have become large monoliths covering every UI route, form action, and REST endpoint.
+- **Problem:** `bfrpg/templates.py` (4,394 lines) and `server.py` (3,007 lines) have become large monoliths covering every UI route, form action, and REST endpoint.
 - **Proposed Change:** Split cleanly into cohesive stdlib subpackages without changing external URLs, CLI entrypoints (`server:main`), or test imports:
   - `bfrpg/ui/` (`common.py`, `generator.py`, `sheet.py`, `party.py`, `encounters.py`, `roster.py`, `extensions.py`) with thin re-exports in `bfrpg/templates.py` for backward compatibility.
   - `bfrpg/routes/` (`actions.py`, `exports.py`, `api.py`) wired into `FolioHandler` in `server.py`.
@@ -177,6 +177,6 @@ Examining `server.py`, `bfrpg/`, `data/`, `plugins/`, and `charts/bfrpg-folio/` 
 | Milestone | Scope | Key Deliverables | Verification Gate (`tests/`) |
 |---|---|---|---|
 | **v1.3 — Core Variants & Advancement** | Phase 1 (1.1–1.4) **Completed** | House-rule toggles (`max_hp_first`, `wis_mental_saves`, `show_dac`, `strict_rules`, coin weight), Level-Up workflow, Slot encumbrance, Offline fonts & Ink-Saver print | Covered in `test_rules.py`, `test_exporters_and_storage.py`, `test_server_api.py` |
-| **v1.4 — Supplements & Funnel Play** | Phase 2 (2.1–2.2 **Completed**, 2.3 **ADR Proposed**, 2.4 Planned) | Level-0 Funnel squad + 4-up sheets (`ADR-0001`), race supplement bundles, `quasi_classes/*.json` (`ADR-0002`), mechanical secondary skills & `0`-level cantrips (`ADR-0003`), point-buy, gold shop, Monsters-as-PCs schema | 101/101 tests passing post PR 2.2; PR 2.3 & 2.4 tests planned in ADRs |
+| **v1.4 — Supplements & Funnel Play** | Phase 2 (2.1–2.3 **Completed**, 2.4 Planned) | Level-0 Funnel squad + 4-up sheets (`ADR-0001`), race & class supplement bundles (`extra_classes`, `illusionist`, `thug`, `warlock_bfrpg`, `witch_bfrpg`), `quasi_classes/*.json` (`ADR-0002`), mechanical secondary skills & `0`-level cantrips (`ADR-0003`), Spell Lists Manager & Print/PDF, point-buy, gold shop, Monsters-as-PCs schema | 118/118 tests passing |
 | **v1.5 — VTT, Spells & GM Kits** | Phase 3 (3.1–3.4) Planned | Optional Spell Reference sheet, Foundry VTT & Markdown exports, A4 PDF geometry, `/c/<id>` & `/r/<id>` permalinks, marching order & watch schedules | Expand `test_exporters_and_storage.py` and `test_server_api.py` (Foundry JSON schema, A4 page boxes, read-only permalink isolation) |
 | **v2.0 — Modularity & Multi-Pod Scale** | Phase 4 (4.1–4.3) Planned | `bfrpg/ui/` + `bfrpg/routes/` refactor, TTL session pruning, indexed JSON & thread-local SQLite, cross-replica `ensure_fresh()`, `custom_plugins/` PVC overlay | Full `unittest` regression suite + `test_packaging_and_helm.py` + multi-worker concurrent read/write & cross-instance reload tests |

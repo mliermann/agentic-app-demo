@@ -54,6 +54,8 @@ EXACT_ROUTES: frozenset[str] = frozenset(
         "/export/html",
         "/export/pdf",
         "/export/spells/json",
+        "/export/spells/html",
+        "/export/spells/pdf",
         "/export/party/json",
         "/export/party/text",
         "/export/party/csv",

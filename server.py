@@ -44,7 +44,7 @@ from bfrpg.metrics import (
     normalize_route_path,
 )
 from bfrpg.party import build_party_from_members, generate_party
-from bfrpg.pdf import export_character_pdf, export_funnel_squad_pdf, export_party_pdf
+from bfrpg.pdf import export_character_pdf, export_funnel_squad_pdf, export_party_pdf, export_spells_pdf
 from bfrpg.plugins import (
     invoke_background_roller,
     is_roller_eligible,
@@ -92,6 +92,7 @@ from bfrpg.templates import (
     render_party_print_html,
     render_roster_page,
     render_sheet_page,
+    render_spell_list_print_html,
     render_spells_page,
 )
 
@@ -1603,6 +1604,39 @@ class FolioHandler(BaseHTTPRequestHandler):
                 GAME.export_all_spells_json(),
                 "application/json; charset=utf-8",
                 headers={"Content-Disposition": 'attachment; filename="bfrpg_spell_lists.json"'},
+            )
+            return
+
+        if path == "/export/spells/html":
+            req_list = self._first(qs, "list", "").strip().lower()
+            print_mode = self._resolve_print_mode(qs)
+            if req_list and req_list not in GAME.spells:
+                self._send_json(
+                    {"error": f"Unknown spell list '{req_list}'."},
+                    status=404,
+                )
+                return
+            self._send(render_spell_list_print_html(GAME, list_id=req_list, print_mode=print_mode))
+            return
+
+        if path == "/export/spells/pdf":
+            req_list = self._first(qs, "list", "").strip().lower()
+            print_mode = self._resolve_print_mode(qs)
+            is_ink_saver = print_mode == "ink_saver"
+            if req_list and req_list not in GAME.spells:
+                self._send_json(
+                    {"error": f"Unknown spell list '{req_list}'."},
+                    status=404,
+                )
+                return
+            pdf_bytes = export_spells_pdf(GAME, list_id=req_list, ink_saver=is_ink_saver)
+            suffix = "_ink_saver" if is_ink_saver else ""
+            base = f"spells_{req_list}{suffix}" if req_list else f"bfrpg_spell_lists{suffix}"
+            fname = safe_filename(base, "pdf")
+            self._send(
+                pdf_bytes,
+                "application/pdf",
+                headers={"Content-Disposition": f'attachment; filename="{fname}"'},
             )
             return
 

@@ -4,8 +4,8 @@
       {
         "name": "Read Magic",
         "range": "Self",
-        "duration": "1 turn",
-        "desc": "Decipher magical inscriptions and scrolls. Every Illusionist begins with this spell (shared Magic-User spell)."
+        "duration": "Permanent",
+        "desc": "Decipher magical texts, scrolls, and spellbooks. Every Illusionist begins play knowing this spell (shared Magic-User spell)."
       },
       {
         "name": "Audible Glamer",
@@ -39,15 +39,15 @@
       },
       {
         "name": "Detect Invisible",
-        "range": "10'/lvl",
-        "duration": "6 turns",
-        "desc": "Reveals invisible creatures and objects within range (shared Magic-User spell)."
+        "range": "60'",
+        "duration": "1 turn/lvl",
+        "desc": "Reveals invisible creatures and objects within range as transparent outlines (shared Magic-User spell)."
       },
       {
         "name": "Detect Magic",
         "range": "60'",
         "duration": "2 turns",
-        "desc": "Reveals magical enchantments on creatures, objects, or areas (shared Magic-User spell)."
+        "desc": "Reveals enchanted objects and creatures with a pale glow; invisible things show as amorphous fog (-2 to attack; shared Magic-User spell)."
       },
       {
         "name": "Gaze Reflection",
@@ -59,25 +59,25 @@
         "name": "Light",
         "range": "120'",
         "duration": "6 turns + 1/lvl",
-        "desc": "Creates bright illumination (20' radius) or blinds a creature (save vs. Spells; shared Magic-User spell)."
+        "desc": "Creates 30' bright + 20' dim illumination, or blinds a target (save vs. Death Ray; reversible: Darkness; shared Magic-User spell)."
       },
       {
         "name": "Magic Mouth",
         "range": "30'",
-        "duration": "Permanent until triggered",
-        "desc": "Places an enchanted mouth on an object that speaks a short message when a set condition occurs."
+        "duration": "Special",
+        "desc": "Programmed illusory mouth appears when triggered and speaks up to 3 words per caster level (shared Magic-User spell)."
       },
       {
         "name": "Mirror Image",
         "range": "Self",
-        "duration": "6 turns",
-        "desc": "Creates 1d4 illusory duplicates to draw enemy attacks (shared Magic-User spell)."
+        "duration": "1 turn/lvl",
+        "desc": "Creates 1d4 + 1 per 3 levels illusory duplicates (max 8) to draw attacks (shared Magic-User spell)."
       },
       {
         "name": "Ventriloquism",
         "range": "60'",
         "duration": "2 turns",
-        "desc": "Throws the caster's voice from a distant point, statue, or creature (shared Magic-User spell)."
+        "desc": "Throws the caster's voice up to 60' away from a distant point, statue, or creature (shared Magic-User spell)."
       }
     ],
     "2": [
@@ -127,7 +127,7 @@
         "name": "Invisibility",
         "range": "Touch",
         "duration": "Special",
-        "desc": "Makes target unseen until they attack or cast a spell (shared Magic-User spell)."
+        "desc": "Target is invisible up to 24 hours; ends if the target attacks or casts a spell (shared Magic-User spell)."
       },
       {
         "name": "Obscurement",
@@ -137,15 +137,15 @@
       },
       {
         "name": "Phantasmal Force",
-        "range": "240'",
+        "range": "180'",
         "duration": "Concentration",
-        "desc": "Conjures a convincing visual illusion that can deal illusory damage until disbelieved."
+        "desc": "Purely visual 20'x20'x20' illusion (AC 11; illusory damage heals after 2d8 rounds; shared Magic-User spell)."
       },
       {
         "name": "Read Languages",
-        "range": "Self",
-        "duration": "2 turns",
-        "desc": "Allows reading of any non-magical written language or cipher (shared Magic-User spell)."
+        "range": "0",
+        "duration": "Special",
+        "desc": "Read written texts (1 turn/lvl), a book (3 hrs/lvl), or one sheet/scroll (permanent; shared Magic-User spell)."
       },
       {
         "name": "Rope Trick",
@@ -159,7 +159,7 @@
         "name": "Dispel Magic",
         "range": "120'",
         "duration": "Instant",
-        "desc": "Cancels spells and magical effects in a 20' cube (shared Magic-User spell)."
+        "desc": "Cancels magic on a target or 20' cube (5% failure chance per level above caster; shared Magic-User spell)."
       },
       {
         "name": "Fear",
@@ -169,9 +169,9 @@
       },
       {
         "name": "Hallucinatory Terrain",
-        "range": "240'",
-        "duration": "Until touched",
-        "desc": "Makes natural terrain look, sound, and smell like an entirely different landscape."
+        "range": "400' + 40'/lvl",
+        "duration": "12 turns/lvl",
+        "desc": "Disguises one 10-yard cube/lvl of outdoor terrain with sight, sound, and smell (shared Magic-User spell)."
       },
       {
         "name": "Illusionary Script",
@@ -188,8 +188,8 @@
       {
         "name": "Invisibility 10' Radius",
         "range": "Touch",
-        "duration": "Special",
-        "desc": "Conceals all allies within 10' of the target until they attack or cast a spell."
+        "duration": "1 turn/lvl",
+        "desc": "All creatures within 10' of the target become invisible until attacking or casting (shared Magic-User spell)."
       },
       {
         "name": "Non-Detection",
@@ -225,15 +225,15 @@
     "4": [
       {
         "name": "Confusion",
-        "range": "120'",
-        "duration": "12 rounds",
-        "desc": "Causes enemies in a 30' area to act erratically (shared Magic-User spell)."
+        "range": "280' + 10'/lvl",
+        "duration": "2 rounds + 1/lvl",
+        "desc": "Up to 3d6 living creatures in a 30' radius act randomly on d10 table (save vs. Spells; shared Magic-User spell)."
       },
       {
         "name": "Dimension Door",
         "range": "10'",
         "duration": "Instant",
-        "desc": "Teleports caster or target up to 360' (shared Magic-User spell)."
+        "desc": "Teleports caster or target up to 200' + 20'/lvl (unwilling save vs. Spells; shared Magic-User spell)."
       },
       {
         "name": "Emotion",
@@ -249,9 +249,9 @@
       },
       {
         "name": "Massmorph",
-        "range": "240'",
-        "duration": "Special",
-        "desc": "Disguises an entire force of creatures as trees or brush until dismissed."
+        "range": "100' + 10'/lvl",
+        "duration": "1 hour/lvl",
+        "desc": "Disguises 1d4+1 creatures per 4 levels as natural terrain features such as trees (shared Magic-User spell)."
       },
       {
         "name": "Minor Creation",
@@ -313,7 +313,7 @@
         "name": "Projected Image",
         "range": "240'",
         "duration": "6 turns",
-        "desc": "Creates a distant illusory double through which the caster can speak and cast spells."
+        "desc": "Multisensory illusory double; the caster's spells appear to originate from it (shared Magic-User spell)."
       },
       {
         "name": "Shadow Evocation",
@@ -363,7 +363,7 @@
         "name": "True Seeing",
         "range": "Touch",
         "duration": "1 round/lvl",
-        "desc": "Reveals illusions, disguises, alignments, and hidden truths (shared Cleric spell)."
+        "desc": "Reveals illusions, disguises, alignments, invisibility, and secret doors (shared Cleric spell)."
       },
       {
         "name": "Veil",
